@@ -23,16 +23,19 @@ function ensureVapid(): boolean {
 }
 
 /**
- * Push `{ title, body, url }` to every subscribed browser. Silently drops
+ * Push `{ title, body, url }` to one account's subscribed browsers. Silently drops
  * dead subscriptions (410 Gone / 404 — the browser unsubscribed or the
  * endpoint expired) rather than retrying them. Returns how many sends
  * succeeded, so the caller can log/report it.
  */
-export async function sendPushToAll(payload: {
-  title: string;
-  body: string;
-  url?: string;
-}): Promise<{ sent: number; pruned: number; skipped: boolean }> {
+export async function sendPushToUser(
+  userId: string,
+  payload: {
+    title: string;
+    body: string;
+    url?: string;
+  },
+): Promise<{ sent: number; pruned: number; skipped: boolean }> {
   if (!ensureVapid()) {
     // Not configured yet (no VAPID_* env vars) — this is expected until
     // someone actually enables notifications in Settings. Don't throw; the
@@ -42,7 +45,7 @@ export async function sendPushToAll(payload: {
 
   const sql = await getSql();
   const subs = await sql<{ endpoint: string; keys: { p256dh: string; auth: string } }>`
-    select "endpoint", "keys" from "push_subscriptions"
+    select "endpoint", "keys" from "push_subscriptions" where "user_id" = ${userId}
   `;
 
   let sent = 0;
@@ -57,7 +60,10 @@ export async function sendPushToAll(payload: {
       } catch (err: unknown) {
         const statusCode = (err as { statusCode?: number } | undefined)?.statusCode;
         if (statusCode === 404 || statusCode === 410) {
-          await sql`delete from "push_subscriptions" where "endpoint" = ${sub.endpoint}`;
+          await sql`
+            delete from "push_subscriptions"
+            where "endpoint" = ${sub.endpoint} and "user_id" = ${userId}
+          `;
           pruned += 1;
         } else {
           console.error("[push] send failed:", err);

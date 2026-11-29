@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { authMiddleware } from "@/lib/auth/middleware";
 
 /**
  * The only place a real email actually gets sent. Called exclusively from
@@ -8,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
  */
 export const sendDraftedEmail = createServerFn({ method: "POST" })
   .validator((input: { to: string; subject: string; body: string }) => input)
+  .middleware([authMiddleware])
   .handler(async ({ data }) => {
     const apiKey = process.env.RESEND_API_KEY;
     const from = process.env.RESEND_FROM_EMAIL;
@@ -34,7 +36,11 @@ export const sendDraftedEmail = createServerFn({ method: "POST" })
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      return { ok: false as const, error: `Send failed (${res.status})`, detail: errText.slice(0, 240) };
+      return {
+        ok: false as const,
+        error: `Send failed (${res.status})`,
+        detail: errText.slice(0, 240),
+      };
     }
 
     return { ok: true as const };

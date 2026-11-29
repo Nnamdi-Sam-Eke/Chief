@@ -29,8 +29,9 @@ export function PresenceOrb({
       aria-label={`Chief is ${labels[state]}`}
       role="img"
     >
+      <img className="orb-art" src="/chief-orb.gif" alt="" aria-hidden="true" />
       <span className="orb-ring" />
-      <span className="orb-core" />
+      <span className="orb-wave" />
     </div>
   );
 }

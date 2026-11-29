@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { authMiddleware } from "@/lib/auth/middleware";
 import { CHIEF_SYSTEM } from "@/lib/companion/world-brief";
 import { getUpcomingEvents } from "@/lib/integrations/google-calendar.server";
 import type { CompanionReply } from "@/lib/companion/types";
@@ -42,7 +43,8 @@ function formatCalendar(events: Array<{ summary: string; start: string; end: str
   });
   return events
     .map((e) => {
-      const when = e.start && !Number.isNaN(Date.parse(e.start)) ? fmt.format(new Date(e.start)) : e.start;
+      const when =
+        e.start && !Number.isNaN(Date.parse(e.start)) ? fmt.format(new Date(e.start)) : e.start;
       return `- ${when}: ${e.summary}`;
     })
     .join("\n");
@@ -50,7 +52,8 @@ function formatCalendar(events: Array<{ summary: string; start: string; end: str
 
 export const talkToChief = createServerFn({ method: "POST" })
   .validator((input: ChatInput) => input)
-  .handler(async ({ data }) => {
+  .middleware([authMiddleware])
+  .handler(async ({ context, data }) => {
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
       return { ok: false as const, error: "Chief is not connected in this environment." };
@@ -65,27 +68,35 @@ export const talkToChief = createServerFn({ method: "POST" })
     // (no message at all) if Google Calendar isn't connected, rather than
     // telling the model "nothing's on the calendar" when really it just
     // can't see one at all.
-    const events = await getUpcomingEvents().catch(() => null);
+    const events = await getUpcomingEvents(context.userId).catch(() => null);
     const calendarMessages = events
-      ? [{ role: "system", content: `CALENDAR (next ${events.length} events)\n${formatCalendar(events)}` }]
+      ? [
+          {
+            role: "system",
+            content: `CALENDAR (next ${events.length} events)\n${formatCalendar(events)}`,
+          },
+        ]
       : [];
 
-    const contextText = typeof data.contextText === "string"
-      ? data.contextText.slice(0, 16000)
-      : "";
-    const imageDataUrl = typeof data.imageDataUrl === "string"
-      ? data.imageDataUrl
-      : "";
-    if (imageDataUrl && (
-      imageDataUrl.length > 900000 ||
-      !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(imageDataUrl)
-    )) {
-      return { ok: false as const, error: "The screen capture is invalid or too large. Please capture it again." };
+    const contextText =
+      typeof data.contextText === "string" ? data.contextText.slice(0, 16000) : "";
+    const imageDataUrl = typeof data.imageDataUrl === "string" ? data.imageDataUrl : "";
+    if (
+      imageDataUrl &&
+      (imageDataUrl.length > 900000 ||
+        !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(imageDataUrl))
+    ) {
+      return {
+        ok: false as const,
+        error: "The screen capture is invalid or too large. Please capture it again.",
+      };
     }
     const userText = [
       data.message.slice(0, 3000),
       contextText ? `USER-SELECTED FILE CONTEXT (read-only)\n${contextText}` : "",
-    ].filter(Boolean).join("\n\n");
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
     const userContent = imageDataUrl
       ? [

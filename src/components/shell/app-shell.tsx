@@ -1,19 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import {
-  Brain,
-  Compass,
-  LayoutGrid,
-  MessageSquare,
-  Settings,
-  Waypoints,
-} from "lucide-react";
+import { Brain, Compass, LayoutGrid, MessageSquare, Settings, Waypoints } from "lucide-react";
 import { Onboarding } from "@/components/onboarding/onboarding";
 import { CaptureDialog } from "@/components/capture/capture-dialog";
 import { PresenceOrb } from "@/components/presence/orb";
 import { WakeWordListener } from "@/components/companion/wake-word-listener";
 import { useCompanion } from "@/lib/companion/store";
 import { useCompanionSync } from "@/lib/companion/use-companion-sync";
+import { authEnabled } from "@/lib/auth/client";
+import { RedirectToSignIn, UserButton } from "@/lib/auth/gates";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { DEMO_EMAIL } from "@/lib/auth/demo-config";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -25,29 +23,65 @@ const NAV = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  if (pathname === "/demo") return <>{children}</>;
+
+  return <AuthenticatedAppShell>{children}</AuthenticatedAppShell>;
+}
+
+function AuthenticatedAppShell({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const hydrated = useCompanion((s) => s._hasHydrated);
   const onboarded = useCompanion((s) => s.onboarded);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { user, isPending: authPending } = useCurrentUserState();
 
   useEffect(() => {
     void useCompanion.persist.rehydrate();
     setReady(true);
   }, []);
 
-  // Loads the server (Neon/Postgres) copy of the world model once on start,
-  // and debounce-saves local changes back to it from then on.
-  useCompanionSync();
+  const sync = useCompanionSync(authPending ? null : (user?.id ?? null));
 
   // The standalone Electron orb must render immediately; waiting for browser
   // storage hydration would show the opaque app loading screen in its window.
-  if (pathname === "/orb") return <>{children}</>;
+  if (pathname === "/orb") {
+    if (authEnabled && (authPending || !user)) return null;
+    return <>{children}</>;
+  }
+
+  if (pathname === "/login") return <>{children}</>;
+
+  if (authEnabled && authPending) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-bg">
+        <PresenceOrb state="thinking" />
+      </div>
+    );
+  }
+
+  if (authEnabled && !user) return <RedirectToSignIn />;
 
   if (!ready || !hydrated) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-bg">
         <PresenceOrb state="thinking" />
       </div>
+    );
+  }
+
+  if (!sync.ready) {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg px-6 text-center">
+        <PresenceOrb state={sync.loadFailed ? "idle" : "thinking"} />
+        <p className="max-w-md text-sm text-muted">
+          {sync.loadFailed
+            ? `Chief couldn't load this account's workspace. ${sync.error ?? ""}`
+            : "Loading your private workspace…"}
+        </p>
+        {sync.loadFailed && <Button onClick={sync.retry}>Try again</Button>}
+      </main>
     );
   }
 
@@ -63,7 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div>
               <div className="font-display text-lg leading-none">Chief</div>
               <div className="mt-1 text-[0.65rem] tracking-[0.2em] text-subtle uppercase">
-                Partner
+                {user?.primaryEmail === DEMO_EMAIL ? "Guest demo" : "Partner"}
               </div>
             </div>
           </Link>
@@ -89,6 +123,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
           </nav>
           <div className="space-y-1">
+            <div className="border-t border-border px-2 py-3">
+              <UserButton />
+            </div>
             <div className="px-1">
               <CaptureDialog />
             </div>
@@ -125,6 +162,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           <main className="flex-1 px-4 py-5 pb-24 md:px-8 md:py-8 md:pb-8">{children}</main>
         </div>
       </div>
+
+      {sync.error && (
+        <div
+          role="alert"
+          className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-danger/30 bg-bg p-3 text-sm shadow-lg md:bottom-4"
+        >
+          <span className="text-muted">Sync issue: {sync.error}</span>
+          <Button size="sm" variant="outline" onClick={sync.retrySave}>
+            Retry
+          </Button>
+        </div>
+      )}
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/95 md:hidden">
         <div className="grid grid-cols-5">

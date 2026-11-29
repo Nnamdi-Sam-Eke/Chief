@@ -9,12 +9,15 @@
 // http://localhost:8080 for local development. In unpackaged development,
 // the main project server is started automatically when this URL is down.
 // Defaults to the deployed Vercel app if unset.
-const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, nativeImage, shell, desktopCapturer, dialog } = require("electron");
-const { spawn, execFileSync } = require("node:child_process");
+const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, nativeImage, shell, desktopCapturer, dialog, powerMonitor } = require("electron");
+const { spawn, execFileSync, execFile } = require("node:child_process");
+const { promisify } = require("node:util");
 const fs = require("node:fs");
 const http = require("node:http");
 const https = require("node:https");
 const path = require("node:path");
+
+const execFileAsync = promisify(execFile);
 
 const APP_URL = process.env.CHIEF_APP_URL || "https://chief-rho.vercel.app";
 const APP_ORIGIN = new URL(APP_URL).origin;
@@ -237,6 +240,58 @@ function getLaunchOnStartup() {
   return Boolean(app.getLoginItemSettings?.(settings).openAtLogin);
 }
 
+const ACTIVE_WINDOW_TIMEOUT_MS = 1500;
+
+/**
+ * Foreground app NAME only — never a window title, never page/document
+ * contents. Used by the opt-in "ambient window awareness" setting (see
+ * activeWindowAwarenessEnabled in src/lib/companion/types.ts) so Chief can
+ * notice "you've been in the same app a long time" without reading anything
+ * about what's actually on screen. Shells out with a short timeout rather
+ * than adding a native dependency (`active-win` or similar) the project
+ * doesn't currently have — swap this for that package later if broader
+ * Linux support is worth the added dependency.
+ */
+async function getForegroundAppName() {
+  try {
+    if (process.platform === "darwin") {
+      const { stdout } = await execFileAsync(
+        "osascript",
+        ["-e", 'tell application "System Events" to get name of first application process whose frontmost is true'],
+        { timeout: ACTIVE_WINDOW_TIMEOUT_MS },
+      );
+      return stdout.trim() || null;
+    }
+    if (process.platform === "win32") {
+      // No extra npm dependency: resolves the foreground window's owning
+      // process name via the Win32 API through a small inline PowerShell
+      // script.
+      const script = [
+        "Add-Type -Name W -Namespace W -MemberDefinition '",
+        '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();',
+        '[DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(System.IntPtr hWnd, out int pid);',
+        "';",
+        "$h = [W.W]::GetForegroundWindow(); $procId = 0;",
+        "[W.W]::GetWindowThreadProcessId($h, [ref]$procId) | Out-Null;",
+        "(Get-Process -Id $procId).ProcessName",
+      ].join(" ");
+      const { stdout } = await execFileAsync(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-Command", script],
+        { timeout: ACTIVE_WINDOW_TIMEOUT_MS },
+      );
+      return stdout.trim() || null;
+    }
+    // Linux: no dependency-free equivalent available everywhere (xdotool/
+    // wmctrl aren't guaranteed installed), so leave this null rather than
+    // guess. Idle time below still works on every platform via Electron's
+    // own powerMonitor.
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function createTray() {
   // A blank/placeholder icon — Electron requires SOME image; swap in a real
   // one at electron/icon.png (16x16 or 32x32) before packaging a real build.
@@ -363,6 +418,11 @@ app.whenReady().then(async () => {
   ipcMain.handle("set-background-presence", (_event, enabled) =>
     setBackgroundPresence(enabled),
   );
+  ipcMain.handle("get-active-window-context", async () => {
+    const idleSeconds = powerMonitor.getSystemIdleTime();
+    const appName = await getForegroundAppName();
+    return { appName, idleSeconds };
+  });
 
   if (SHOULD_START_HIDDEN) {
     setOrbVisible(backgroundPresenceEnabled);

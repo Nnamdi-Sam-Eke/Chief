@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight, Check, Circle, Scale, Sparkles, TriangleAlert, X } from "lucide-react";
 import { PresenceOrb } from "@/components/presence/orb";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -9,8 +9,44 @@ import { LOOP, lifecycleTone, severityTone } from "@/components/status";
 import { detectAmbientContext } from "@/lib/companion/ambient-context";
 import { summarizeAmbientState } from "@/lib/companion/ambient-summary";
 import { suggestedPrompts } from "@/lib/companion/insights";
+import { useActiveWindowSignal } from "@/lib/companion/window-awareness";
+import { getCalendarBriefing } from "@/lib/integrations/google-oauth";
 import { useCompanion } from "@/lib/companion/store";
+import type { CalendarEvent } from "@/lib/integrations/google-calendar.server";
+import type { DailyBrief, DailyBriefLine } from "@/lib/companion/types";
 import { cn } from "@/lib/utils";
+
+/** Staggered entrance delay for a Command-page section — see .pop-in in styles.css. */
+function popStyle(stepMs: number): CSSProperties {
+  return { "--pop-delay": `${stepMs}ms` } as CSSProperties;
+}
+
+/** Animates a number counting up to `value` on mount/change — skips straight to the final value for prefers-reduced-motion. */
+function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
+  const [display, setDisplay] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setDisplay(value);
+      return;
+    }
+    let raf: number;
+    const start = performance.now();
+    const duration = 700;
+    function tick(now: number) {
+      const t = Math.min(1, (now - start) / duration);
+      setDisplay(Math.round(value * t));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return (
+    <>
+      {display}
+      {suffix}
+    </>
+  );
+}
 
 function hourGreeting() {
   const h = new Date().getHours();
@@ -28,8 +64,35 @@ function safeDate(iso?: string) {
   }
 }
 
+function formatEventTime(value: string) {
+  const date = safeDate(value);
+  if (!date) return value || "Time not set";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return format(date, "EEE, d MMM");
+  return format(date, "EEE, d MMM · h:mm a");
+}
+
 export function CommandPage() {
   const world = useCompanion();
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
+  const [calendarConnected, setCalendarConnected] = useState(false);
+  const [calendarError, setCalendarError] = useState<string | null>(null);
+  const [calendarLoading, setCalendarLoading] = useState(true);
+  // Insights mid-exit animation (see .insight-exit in styles.css): the
+  // actual store mutation is deferred until the animation finishes, so the
+  // item stays rendered (and visible sliding away) instead of vanishing the
+  // instant you click.
+  const [exitingInsightIds, setExitingInsightIds] = useState<Set<string>>(new Set());
+  const exitInsight = useCallback((id: string, commit: () => void) => {
+    setExitingInsightIds((prev) => new Set(prev).add(id));
+    setTimeout(() => {
+      commit();
+      setExitingInsightIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }, 260);
+  }, []);
   const name = world.profile.name.split(" ")[0] || "there";
   const insights = Array.isArray(world.insights) ? world.insights.filter((i) => !i.dismissed) : [];
   const pending = Array.isArray(world.commitments) ? world.commitments.filter((c) => c.status === "pending") : [];
@@ -47,12 +110,14 @@ export function CommandPage() {
     projects: activeProjects,
     insights,
   });
+  const activeWindow = useActiveWindowSignal(world.activeWindowAwarenessEnabled);
   const liveContext = detectAmbientContext({
     currentFocus: world.profile.currentFocus,
     presence: world.presence,
     blockerCount: activeProjects.reduce((total, project) => total + (project.blockers?.length ?? 0), 0),
     insightCount: insights.length,
     activeProjectCount: activeProjects.length,
+    activeWindow,
   });
 
   const take =
@@ -61,9 +126,31 @@ export function CommandPage() {
       ? "The world model is live. Start with the highest-leverage next action, not the most pleasant one."
       : "The board is empty. Tell me what you’re building.");
 
+  const refreshCalendar = useCallback(async () => {
+    setCalendarLoading(true);
+    setCalendarError(null);
+    try {
+      const briefing = await getCalendarBriefing();
+      setCalendarConnected(briefing.connected);
+      setCalendarEvents(briefing.events);
+      setCalendarError(briefing.error ?? null);
+    } catch {
+      setCalendarError("Chief couldn't load your calendar. Try again in a moment.");
+    } finally {
+      setCalendarLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCalendar();
+  }, [refreshCalendar]);
+
   return (
     <div className="space-y-8">
-      <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <header
+        className="pop-in flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between"
+        style={popStyle(0)}
+      >
         <div className="max-w-2xl">
           <p className="text-xs tracking-[0.28em] text-muted uppercase">{hourGreeting()}</p>
           <h1 className="mt-2 font-display text-4xl leading-[1.05] text-fg sm:text-5xl">
@@ -76,7 +163,7 @@ export function CommandPage() {
           </p>
         </div>
         <div className="flex items-center gap-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
-          <PresenceOrb />
+          <PresenceOrb state={world.presence} />
           <div className="max-w-sm">
             <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">Chief</div>
             <p className="mt-1 text-sm leading-snug text-fg">{take}</p>
@@ -84,16 +171,21 @@ export function CommandPage() {
         </div>
       </header>
 
-      <LoopRail />
+      <div className="pop-in" style={popStyle(150)}>
+        <LoopRail />
+      </div>
 
-      <section className="grid gap-4 lg:grid-cols-[1.45fr_0.9fr]">
-        <div className="rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
+      <section className="pop-in grid gap-4 lg:grid-cols-[1.45fr_0.9fr]" style={popStyle(300)}>
+        <div className="lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">Ambient state</div>
               <h2 className="mt-2 font-display text-2xl text-fg">What Chief sees</h2>
             </div>
-            <Badge tone={insights.some((i) => i.severity === "urgent") ? "danger" : "ok"}>
+            <Badge
+              tone={insights.some((i) => i.severity === "urgent") ? "danger" : "ok"}
+              className={insights.some((i) => i.severity === "urgent") ? "badge-pulse" : undefined}
+            >
               {ambientSummary.statusLabel}
             </Badge>
           </div>
@@ -108,7 +200,7 @@ export function CommandPage() {
           </div>
         </div>
 
-        <div className="rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
+        <div className="lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
           <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">Detected mode</div>
           <h3 className="mt-2 font-display text-xl text-fg">{liveContext.mode}</h3>
           <p className="mt-3 text-sm leading-relaxed text-muted">{liveContext.guidance}</p>
@@ -117,7 +209,7 @@ export function CommandPage() {
           </div>
           <button
             type="button"
-            className="mt-5 inline-flex items-center justify-center rounded-[var(--radius-md)] bg-primary px-4 py-2 text-sm font-medium text-primary-fg"
+            className="press mt-5 inline-flex items-center justify-center rounded-[var(--radius-md)] bg-primary px-4 py-2 text-sm font-medium text-primary-fg"
             onClick={() => {
               const focus = ambientSummary.focusText === "Set a primary focus" && activeProjects[0]
                 ? activeProjects[0].name
@@ -130,8 +222,65 @@ export function CommandPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-3">
+      {world.dailyBrief ? (
+        <div className="pop-in" style={popStyle(450)}>
+          <DailyBriefPanel brief={world.dailyBrief} />
+        </div>
+      ) : null}
+
+      <section className="pop-in grid gap-4 lg:grid-cols-3" style={popStyle(600)}>
         <Panel title="Today" hint="Commitments and next actions">
+          <div className="mb-5 border-b border-border pb-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-[0.65rem] tracking-[0.18em] text-subtle uppercase">
+                Calendar · next up
+              </div>
+              {calendarConnected && (
+                <button
+                  type="button"
+                  className="press text-xs text-muted hover:text-fg"
+                  onClick={() => void refreshCalendar()}
+                  disabled={calendarLoading}
+                >
+                  Refresh
+                </button>
+              )}
+            </div>
+            {calendarLoading ? (
+              <p className="mt-2 text-sm text-muted">Checking your calendar…</p>
+            ) : calendarError ? (
+              <div className="mt-2">
+                <p role="alert" className="text-sm text-muted">{calendarError}</p>
+                <button
+                  type="button"
+                  className="press mt-2 text-xs text-fg underline underline-offset-4"
+                  onClick={() => void refreshCalendar()}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : !calendarConnected ? (
+              <p className="mt-2 text-sm text-muted">
+                <Link to="/settings" className="text-fg underline underline-offset-4">
+                  Connect Google Calendar
+                </Link>{" "}
+                for a read-only view of what’s coming up.
+              </p>
+            ) : calendarEvents.length === 0 ? (
+              <p className="mt-2 text-sm text-muted">Nothing upcoming. Your schedule is clear.</p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {calendarEvents.slice(0, 3).map((event, index) => (
+                  <li key={`${event.start}-${event.summary}-${index}`} className="flex gap-3">
+                    <span className="w-24 shrink-0 text-xs text-subtle">
+                      {formatEventTime(event.start)}
+                    </span>
+                    <span className="min-w-0 text-sm text-fg">{event.summary}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           {pending.length === 0 ? (
             <Empty>No open commitments.</Empty>
           ) : (
@@ -164,36 +313,46 @@ export function CommandPage() {
             <Empty>Quiet. No contradictions detected.</Empty>
           ) : (
             <ul className="space-y-3">
-              {insights.slice(0, 4).map((i) => (
-                <li key={i.id} className="flex gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <Badge tone={severityTone(i.severity)}>{i.severity}</Badge>
-                      <span className="truncate text-sm text-fg">{i.title}</span>
+              {insights.slice(0, 4).map((i) => {
+                const exiting = exitingInsightIds.has(i.id);
+                return (
+                  <li key={i.id} className={cn("flex gap-2", exiting && "insight-exit")}>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          tone={severityTone(i.severity)}
+                          className={i.severity === "urgent" ? "badge-pulse" : undefined}
+                        >
+                          {i.severity}
+                        </Badge>
+                        <span className="truncate text-sm text-fg">{i.title}</span>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-muted">{i.body}</p>
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-muted">{i.body}</p>
-                  </div>
-                  {i.pendingKind ? (
+                    {i.pendingKind ? (
+                      <button
+                        type="button"
+                        className="press inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-subtle hover:text-fg"
+                        aria-label="Approve"
+                        title="Go ahead"
+                        disabled={exiting}
+                        onClick={() => exitInsight(i.id, () => world.approveInsight(i.id))}
+                      >
+                        <Check className="size-3.5" />
+                      </button>
+                    ) : null}
                     <button
                       type="button"
-                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-subtle hover:text-fg"
-                      aria-label="Approve"
-                      title="Go ahead"
-                      onClick={() => world.approveInsight(i.id)}
+                      className="press inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-subtle hover:text-fg"
+                      aria-label="Dismiss"
+                      disabled={exiting}
+                      onClick={() => exitInsight(i.id, () => world.dismissInsight(i.id))}
                     >
-                      <Check className="size-3.5" />
+                      <X className="size-3.5" />
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-subtle hover:text-fg"
-                    aria-label="Dismiss"
-                    onClick={() => world.dismissInsight(i.id)}
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Panel>
@@ -204,7 +363,9 @@ export function CommandPage() {
               <p className="text-sm leading-relaxed text-muted">{topGoal.why}</p>
               <div className="mt-4 flex items-center justify-between text-xs text-subtle">
                 <span>P{topGoal.priority}</span>
-                <span className="tabular-nums">{topGoal.progress}%</span>
+                <span className="tabular-nums">
+                  <CountUp value={topGoal.progress} suffix="%" />
+                </span>
               </div>
               <Progress value={topGoal.progress} className="mt-2" />
               {topGoal.deadline && (
@@ -219,7 +380,7 @@ export function CommandPage() {
         </Panel>
       </section>
 
-      <section>
+      <section className="pop-in" style={popStyle(750)}>
         <div className="mb-4 flex items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl text-fg">Active work</h2>
@@ -235,7 +396,7 @@ export function CommandPage() {
               key={p.id}
               to="/work/$id"
               params={{ id: p.id }}
-              className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)] transition-[box-shadow] duration-[var(--motion-quick)] hover:shadow-[var(--shadow-border-hover)]"
+              className="lift-on-hover rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)] transition-[box-shadow] duration-[var(--motion-quick)] hover:shadow-[var(--shadow-border-hover)]"
             >
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-sm font-medium text-fg">{p.name}</h3>
@@ -243,7 +404,9 @@ export function CommandPage() {
               </div>
               <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted">{p.nextAction}</p>
               <div className="mt-4 flex items-center justify-between text-xs text-subtle">
-                <span className="tabular-nums">{p.progress}%</span>
+                <span className="tabular-nums">
+                  <CountUp value={p.progress} suffix="%" />
+                </span>
                 {p.blockers[0] && <span className="truncate text-warn">Blocked</span>}
               </div>
               <Progress value={p.progress} className="mt-2" />
@@ -253,7 +416,10 @@ export function CommandPage() {
         </div>
       </section>
 
-      <section className="rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
+      <section
+        className="pop-in rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]"
+        style={popStyle(900)}
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-display text-2xl">Talk to Chief</h2>
@@ -304,6 +470,61 @@ function LoopRail() {
   );
 }
 
+const BRIEF_LINE_ICON: Record<DailyBriefLine["kind"], typeof Circle> = {
+  commitment: TriangleAlert,
+  blocker: TriangleAlert,
+  insight: Sparkles,
+  "next-action": ArrowRight,
+  portfolio: Scale,
+};
+
+/**
+ * Built once a day by the diagnostics cron (daily-brief.ts), not re-derived
+ * client-side — this just renders whatever world.dailyBrief holds, so it
+ * matches exactly what the push notification already told you.
+ */
+function DailyBriefPanel({ brief }: { brief: DailyBrief }) {
+  return (
+    <section className="lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">Today's brief</div>
+          <h2 className="mt-2 font-display text-xl text-fg">{brief.headline}</h2>
+        </div>
+        <Badge tone="ok">{brief.date}</Badge>
+      </div>
+      {brief.lines.length > 1 ? (
+        <ul className="mt-4 space-y-2.5">
+          {brief.lines.slice(1).map((line, index) => {
+            const Icon = BRIEF_LINE_ICON[line.kind];
+            const content = (
+              <>
+                <Icon className="mt-0.5 size-3.5 shrink-0 text-subtle" />
+                <span className="text-sm text-fg">{line.text}</span>
+              </>
+            );
+            return (
+              <li key={`${line.kind}-${index}`} className="flex items-start gap-2">
+                {line.href ? (
+                  // Plain anchor rather than the router's typed <Link>: href
+                  // here is an arbitrary string built in daily-brief.ts
+                  // (/work/$id, /memory), not one of the route literals
+                  // TanStack Router's generated types expect for `to`.
+                  <a href={line.href} className="flex items-start gap-2 hover:text-fg">
+                    {content}
+                  </a>
+                ) : (
+                  content
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 function Panel({
   title,
   hint,
@@ -314,7 +535,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
+    <section className="lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
       <h2 className="text-sm font-medium text-fg">{title}</h2>
       <p className="mt-1 text-xs text-subtle">{hint}</p>
       <div className="mt-4">{children}</div>

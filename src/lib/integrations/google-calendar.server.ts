@@ -14,10 +14,11 @@ interface StoredToken {
   expires_at: string;
 }
 
-async function getValidAccessToken(): Promise<string | null> {
+async function getValidAccessToken(userId: string): Promise<string | null> {
   const sql = await getSql();
   const rows = await sql<StoredToken>`
-    select "access_token", "refresh_token", "expires_at" from "oauth_tokens" where "provider" = 'google'
+    select "access_token", "refresh_token", "expires_at" from "oauth_tokens"
+    where "provider" = 'google' and "user_id" = ${userId}
   `;
   const row = rows[0];
   if (!row) return null;
@@ -49,7 +50,7 @@ async function getValidAccessToken(): Promise<string | null> {
   await sql`
     update "oauth_tokens"
     set "access_token" = ${body.access_token}, "expires_at" = ${expiresAt}
-    where "provider" = 'google'
+    where "provider" = 'google' and "user_id" = ${userId}
   `;
   return body.access_token;
 }
@@ -61,8 +62,11 @@ export interface CalendarEvent {
 }
 
 /** Upcoming events, or null if Google Calendar isn't connected / token refresh failed. */
-export async function getUpcomingEvents(maxResults = 5): Promise<CalendarEvent[] | null> {
-  const accessToken = await getValidAccessToken();
+export async function getUpcomingEvents(
+  userId: string,
+  maxResults = 5,
+): Promise<CalendarEvent[] | null> {
+  const accessToken = await getValidAccessToken(userId);
   if (!accessToken) return null;
 
   const params = new URLSearchParams({

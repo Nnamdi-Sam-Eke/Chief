@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
+import { authMiddleware } from "@/lib/auth/middleware";
 
 export const speakChief = createServerFn({ method: "POST" })
   .validator((input: { text: string }) => input)
+  .middleware([authMiddleware])
   .handler(async ({ data }) => {
     // Reuses the same key chat.ts already authenticates with — no separate
     // TTS provider/signup needed. Groq's playai-tts is available on the same
@@ -36,7 +38,11 @@ export const speakChief = createServerFn({ method: "POST" })
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      return { ok: false as const, error: `Voice error ${res.status}`, detail: errText.slice(0, 240) };
+      return {
+        ok: false as const,
+        error: `Voice error ${res.status}`,
+        detail: errText.slice(0, 240),
+      };
     }
 
     const buf = Buffer.from(await res.arrayBuffer());

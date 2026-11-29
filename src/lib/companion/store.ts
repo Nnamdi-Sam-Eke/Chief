@@ -39,7 +39,7 @@ type Actions = {
   setPolicy: (patch: Partial<PermissionPolicy>) => void;
   setVoiceEnabled: (v: boolean) => void;
   setAlwaysListening: (v: boolean) => void;
-  setAmbientSettings: (patch: Partial<Pick<CompanionWorld, "ambientModeEnabled" | "launchOnStartup" | "screenContextEnabled" | "localFileAccessEnabled">>) => void;
+  setAmbientSettings: (patch: Partial<Pick<CompanionWorld, "ambientModeEnabled" | "launchOnStartup" | "screenContextEnabled" | "localFileAccessEnabled" | "activeWindowAwarenessEnabled">>) => void;
   addMessage: (msg: ChatMessage) => void;
   ingestReply: (
     userText: string,
@@ -110,6 +110,7 @@ export function toSyncedWorld(s: CompanionStore): Partial<CompanionWorld> {
     launchOnStartup: _launchOnStartup,
     screenContextEnabled: _screenContextEnabled,
     localFileAccessEnabled: _localFileAccessEnabled,
+    activeWindowAwarenessEnabled: _activeWindowAwarenessEnabled,
     ...world
   } = toPersistedWorld(s);
   return world;
@@ -143,7 +144,9 @@ function normalizeWorld(seed?: Partial<CompanionWorld> | null): CompanionWorld {
     launchOnStartup: Boolean(value.launchOnStartup),
     screenContextEnabled: Boolean(value.screenContextEnabled),
     localFileAccessEnabled: Boolean(value.localFileAccessEnabled),
+    activeWindowAwarenessEnabled: Boolean(value.activeWindowAwarenessEnabled),
     createdAt: value.createdAt ?? base.createdAt,
+    dailyBrief: value.dailyBrief,
   };
 }
 

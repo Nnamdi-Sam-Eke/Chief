@@ -1,67 +1,123 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { blankWorld } from "./seed";
 import { loadCompanionWorld, saveCompanionWorld } from "./persist";
 import { toSyncedWorld, useCompanion } from "./store";
 
 const SAVE_DEBOUNCE_MS = 1500;
 
+type SyncState = {
+  userId: string | null;
+  status: "idle" | "loading" | "ready" | "error";
+  error?: string;
+};
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "The workspace could not sync.";
+}
+
 /**
- * Bridges the client-only Zustand/localStorage store to the server-side
- * `companion_world` table. Mount this ONCE, near the app root, after
- * localStorage hydration has settled.
- *
- * - On first mount: fetch the server's copy. If one exists, it wins over
- *   localStorage (the server is the durable source of truth across devices)
- *   via `importWorld`. If none exists yet, push the current local world up
- *   instead, so existing on-device data isn't discarded.
- * - After that, any store change is saved back to the server, debounced so a
- *   burst of mutations (e.g. one chat reply touching several entities)
- *   produces one write instead of several.
- *
- * Single-user, no auth — see persist.ts. Does NOT attempt conflict
- * resolution across two simultaneously-open sessions (e.g. desktop + phone
- * open at once) — last save wins.
+ * Loads only the signed-in user's server copy before rendering workspace data.
+ * Changes are saved back after a short debounce; simultaneous edits on two
+ * devices still use last-save-wins.
  */
-export function useCompanionSync(): void {
+export function useCompanionSync(userId: string | null) {
+  const [sync, setSync] = useState<SyncState>({ userId: null, status: "idle" });
+  const [retryCount, setRetryCount] = useState(0);
   const loadedRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    void loadCompanionWorld().then((res) => {
-      const state = useCompanion.getState();
-      if (res.worldJson) {
-        // importWorld -> normalizeWorld() validates/defaults every field, so
-        // an untyped blob from the server is safe to hand off here.
-        const parsed: unknown = JSON.parse(res.worldJson);
-        const localSettings = {
-          ambientModeEnabled: state.ambientModeEnabled,
-          launchOnStartup: state.launchOnStartup,
-          screenContextEnabled: state.screenContextEnabled,
-          localFileAccessEnabled: state.localFileAccessEnabled,
-        };
-        state.importWorld({
-          ...(parsed as Parameters<typeof state.importWorld>[0]),
-          ...localSettings,
-        });
-      } else {
-        // Nothing saved server-side yet — seed it from whatever's already in
-        // the local store (fresh onboarding, or pre-existing localStorage
-        // data from before sync existed).
-        void saveCompanionWorld({ data: { worldJson: JSON.stringify(toSyncedWorld(state)) } });
-      }
-      loadedRef.current = true;
-    });
+    loadedRef.current = false;
+    if (!userId) {
+      setSync({ userId: null, status: "idle" });
+      return;
+    }
+
+    let active = true;
+    setSync({ userId, status: "loading" });
+
+    void loadCompanionWorld()
+      .then((res) => {
+        if (!active) return;
+        const state = useCompanion.getState();
+        if (res.worldJson) {
+          const parsed: unknown = JSON.parse(res.worldJson);
+          const localSettings = {
+            ambientModeEnabled: state.ambientModeEnabled,
+            launchOnStartup: state.launchOnStartup,
+            screenContextEnabled: state.screenContextEnabled,
+            localFileAccessEnabled: state.localFileAccessEnabled,
+            activeWindowAwarenessEnabled: state.activeWindowAwarenessEnabled,
+          };
+          state.importWorld({
+            ...(parsed as Parameters<typeof state.importWorld>[0]),
+            ...localSettings,
+          });
+        } else {
+          const emptyWorld = blankWorld("Founder");
+          emptyWorld.onboarded = false;
+          useCompanion.setState({ ...emptyWorld, _hasHydrated: true });
+        }
+        loadedRef.current = true;
+        setSync({ userId, status: "ready" });
+      })
+      .catch((error: unknown) => {
+        if (active) setSync({ userId, status: "error", error: errorMessage(error) });
+      });
 
     const unsubscribe = useCompanion.subscribe(() => {
       if (!loadedRef.current) return;
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => {
         const world = toSyncedWorld(useCompanion.getState());
-        void saveCompanionWorld({ data: { worldJson: JSON.stringify(world) } });
+        void saveCompanionWorld({
+          data: { worldJson: JSON.stringify(world), expectedUserId: userId },
+        })
+          .then((result) => {
+            if (!active) return;
+            setSync((current) =>
+              current.userId === userId
+                ? result.ok
+                  ? { userId, status: "ready" }
+                  : { userId, status: "ready", error: result.error }
+                : current,
+            );
+          })
+          .catch((error: unknown) => {
+            if (active) setSync({ userId, status: "ready", error: errorMessage(error) });
+          });
       }, SAVE_DEBOUNCE_MS);
     });
+
     return () => {
+      active = false;
+      loadedRef.current = false;
       unsubscribe();
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, []);
+  }, [userId, retryCount]);
+
+  const retry = useCallback(() => setRetryCount((count) => count + 1), []);
+  const retrySave = useCallback(() => {
+    if (!userId || sync.userId !== userId || sync.status !== "ready") return;
+    const world = toSyncedWorld(useCompanion.getState());
+    void saveCompanionWorld({
+      data: { worldJson: JSON.stringify(world), expectedUserId: userId },
+    })
+      .then((result) => {
+        if (result.ok) setSync({ userId, status: "ready" });
+        else setSync({ userId, status: "ready", error: result.error });
+      })
+      .catch((error: unknown) => {
+        setSync({ userId, status: "ready", error: errorMessage(error) });
+      });
+  }, [sync.status, sync.userId, userId]);
+
+  return {
+    ready: Boolean(userId && sync.userId === userId && sync.status === "ready"),
+    error: sync.userId === userId ? sync.error : undefined,
+    loadFailed: sync.userId === userId && sync.status === "error",
+    retry,
+    retrySave,
+  };
 }

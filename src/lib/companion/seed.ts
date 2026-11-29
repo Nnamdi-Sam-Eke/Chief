@@ -82,6 +82,7 @@ export function blankWorld(name: string): CompanionWorld {
     launchOnStartup: false,
     screenContextEnabled: false,
     localFileAccessEnabled: false,
+    activeWindowAwarenessEnabled: false,
     createdAt: created,
   };
 }
@@ -474,6 +475,7 @@ export function specWorld(name: string): CompanionWorld {
     launchOnStartup: false,
     screenContextEnabled: false,
     localFileAccessEnabled: false,
+    activeWindowAwarenessEnabled: false,
     createdAt: created,
   };
 }

@@ -16,4 +16,5 @@ contextBridge.exposeInMainWorld("chief", {
   setLaunchOnStartup: (enabled) => ipcRenderer.invoke("set-launch-on-startup", enabled),
   getBackgroundPresence: () => ipcRenderer.invoke("get-background-presence"),
   setBackgroundPresence: (enabled) => ipcRenderer.invoke("set-background-presence", enabled),
+  getActiveWindowContext: () => ipcRenderer.invoke("get-active-window-context"),
 });

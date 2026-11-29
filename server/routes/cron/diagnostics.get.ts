@@ -1,33 +1,9 @@
 import { defineHandler } from "nitro";
 import { getSql } from "@/lib/db";
 import { deriveInsights } from "@/lib/companion/insights";
-import { sendPushToAll } from "@/lib/push/send.server";
+import { buildDailyBrief, dailyBriefIsStale } from "@/lib/companion/daily-brief";
+import { sendPushToUser } from "@/lib/push/send.server";
 import type { CompanionWorld, Draft, Insight } from "@/lib/companion/types";
-
-/**
- * The background job that makes "notices things without the app being open"
- * real. Wired to Vercel Cron (see vercel.json — schedule and this path must
- * match). Single-user app: one row in companion_world (id = 'chief'), no
- * auth/user loop needed.
- *
- * On each run:
- *   1. Load the stored world.
- *   2. Re-run the SAME deriveInsights() the client already uses on every chat
- *      turn (src/lib/companion/insights.ts) — no separate "server logic" to
- *      keep in sync with the client's.
- *   3. Merge only NEW insights/drafts in (dedup by title+body / title) rather
- *      than replacing wholesale like the client's refreshInsights() does — a
- *      cron run happens unattended, so blindly replacing would resurrect
- *      insights already dismissed. The client path has this same
- *      resurrection quirk and is left as-is for now; this endpoint just
- *      doesn't repeat it.
- *   4. Save the merged world back.
- *
- * Deliberately doesn't send a notification when there's nothing new to
- * report — see sendPushToAll for what happens once VAPID keys are set up
- * (Settings > Notifications is where a browser actually subscribes).
- */
-const SINGLETON_ID = "chief";
 
 function dedupeKey(i: Pick<Insight, "title" | "body">): string {
   return `${i.title}::${i.body}`;
@@ -36,7 +12,6 @@ function dedupeKey(i: Pick<Insight, "title" | "body">): string {
 export default defineHandler(async (event) => {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
-    // Fail closed: an unconfigured secret must never mean "unprotected".
     return new Response("CRON_SECRET is not configured", { status: 500 });
   }
   const authHeader = event.req.headers.get("authorization");
@@ -45,49 +20,78 @@ export default defineHandler(async (event) => {
   }
 
   const sql = await getSql();
-  const rows = await sql<{ world: CompanionWorld }>`
-    select "world" from "companion_world" where "id" = ${SINGLETON_ID}
+  const rows = await sql<{ user_id: string; world: CompanionWorld }>`
+    select "user_id", "world" from "companion_world"
+    where "user_id" is not null
   `;
-  const world = rows[0]?.world;
-  if (!world || typeof world !== "object" || !Array.isArray(world.goals)) {
-    return Response.json({ ok: true, skipped: "no world saved yet" });
+  let processed = 0;
+  let insightsAdded = 0;
+  let draftsAdded = 0;
+  let briefsBuilt = 0;
+  let pushSent = 0;
+
+  for (const { user_id: userId, world } of rows) {
+    if (!world || typeof world !== "object" || !Array.isArray(world.goals)) continue;
+    processed += 1;
+
+    const derived = deriveInsights(world);
+    const existingInsightKeys = new Set((world.insights ?? []).map(dedupeKey));
+    const freshInsights = derived.insights.filter((i) => !existingInsightKeys.has(dedupeKey(i)));
+    const existingDraftTitles = new Set((world.drafts ?? []).map((draft: Draft) => draft.title));
+    const freshDrafts = derived.drafts.filter((draft) => !existingDraftTitles.has(draft.title));
+
+    // The brief is built from the world AFTER this run's fresh insights are
+    // folded in, so a thing noticed just now ("overdue commitment") can show
+    // up in today's brief instead of waiting for tomorrow's run.
+    const worldForBrief: CompanionWorld = {
+      ...world,
+      insights: [...freshInsights, ...(world.insights ?? [])],
+    };
+    const buildBrief = dailyBriefIsStale(world);
+    const dailyBrief = buildBrief ? buildDailyBrief(worldForBrief) : world.dailyBrief;
+
+    if (freshInsights.length === 0 && freshDrafts.length === 0 && !buildBrief) continue;
+
+    const nextWorld: CompanionWorld = {
+      ...world,
+      insights: [...freshInsights, ...(world.insights ?? [])].slice(0, 40),
+      drafts: [...freshDrafts, ...(world.drafts ?? [])].slice(0, 12),
+      dailyBrief,
+    };
+
+    await sql`
+      update "companion_world"
+      set "world" = ${JSON.stringify(nextWorld)}::jsonb, "updated_at" = current_timestamp
+      where "user_id" = ${userId}
+    `;
+
+    insightsAdded += freshInsights.length;
+    draftsAdded += freshDrafts.length;
+    if (buildBrief) briefsBuilt += 1;
+
+    // The brief, when it's fresh today, is the richer "chief of staff"
+    // notification; otherwise fall back to the old ad-hoc per-insight ping
+    // so a mid-day discovery still reaches you without waiting for tomorrow.
+    const push =
+      buildBrief && dailyBrief
+        ? await sendPushToUser(userId, {
+            title: "Chief's morning brief",
+            body: dailyBrief.headline,
+            url: "/",
+          })
+        : freshInsights.length + freshDrafts.length > 0
+          ? await sendPushToUser(userId, {
+              title: "Chief noticed something",
+              body: (() => {
+                const headline = freshInsights[0]?.title ?? freshDrafts[0]?.title ?? "New activity";
+                const extraCount = freshInsights.length + freshDrafts.length - 1;
+                return extraCount > 0 ? `${headline} (+${extraCount} more)` : headline;
+              })(),
+              url: "/",
+            })
+          : { sent: 0 };
+    pushSent += push.sent;
   }
 
-  const derived = deriveInsights(world);
-  const existingInsightKeys = new Set((world.insights ?? []).map(dedupeKey));
-  const freshInsights = derived.insights.filter((i) => !existingInsightKeys.has(dedupeKey(i)));
-
-  const existingDraftTitles = new Set((world.drafts ?? []).map((d: Draft) => d.title));
-  const freshDrafts = derived.drafts.filter((d) => !existingDraftTitles.has(d.title));
-
-  if (freshInsights.length === 0 && freshDrafts.length === 0) {
-    return Response.json({ ok: true, insightsAdded: 0, draftsAdded: 0 });
-  }
-
-  const nextWorld: CompanionWorld = {
-    ...world,
-    insights: [...freshInsights, ...(world.insights ?? [])].slice(0, 40),
-    drafts: [...freshDrafts, ...(world.drafts ?? [])].slice(0, 12),
-  };
-
-  await sql`
-    update "companion_world"
-    set "world" = ${JSON.stringify(nextWorld)}::jsonb, "updated_at" = current_timestamp
-    where "id" = ${SINGLETON_ID}
-  `;
-
-  const headline = freshInsights[0]?.title ?? freshDrafts[0]?.title ?? "New activity";
-  const extraCount = freshInsights.length + freshDrafts.length - 1;
-  const push = await sendPushToAll({
-    title: "Chief noticed something",
-    body: extraCount > 0 ? `${headline} (+${extraCount} more)` : headline,
-    url: "/",
-  });
-
-  return Response.json({
-    ok: true,
-    insightsAdded: freshInsights.length,
-    draftsAdded: freshDrafts.length,
-    push,
-  });
+  return Response.json({ ok: true, processed, insightsAdded, draftsAdded, briefsBuilt, pushSent });
 });

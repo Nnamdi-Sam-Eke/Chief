@@ -10,7 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { applyThemePreference, persistThemePreference, readStoredThemePreference, type ThemePreference } from "@/lib/theme";
+import {
+  applyThemePreference,
+  persistThemePreference,
+  readStoredThemePreference,
+  type ThemePreference,
+} from "@/lib/theme";
+import { UserButton } from "@/lib/auth/gates";
 
 const POLICY_KEYS: Array<{ key: keyof PermissionPolicy; label: string; hint: string }> = [
   { key: "memoryExtract", label: "Memory", hint: "What Chief may write into durable memory." },
@@ -69,18 +75,24 @@ export function SettingsPage() {
       setPresenceReady(true);
       return;
     }
-    void window.chief!.getBackgroundPresence().then((enabled) => {
-      setBackgroundPresence(enabled);
-      setPresenceReady(true);
-    }).catch(() => setPresenceReady(true));
+    void window
+      .chief!.getBackgroundPresence()
+      .then((enabled) => {
+        setBackgroundPresence(enabled);
+        setPresenceReady(true);
+      })
+      .catch(() => setPresenceReady(true));
   }, []);
 
   useEffect(() => {
     if (!isElectronRuntime()) return;
-    void window.chief!.getLaunchOnStartup().then((enabled) => {
-      setLaunchOnStartup(enabled);
-      setStartupReady(true);
-    }).catch(() => setStartupReady(true));
+    void window
+      .chief!.getLaunchOnStartup()
+      .then((enabled) => {
+        setLaunchOnStartup(enabled);
+        setStartupReady(true);
+      })
+      .catch(() => setStartupReady(true));
   }, []);
 
   function connectGoogle() {
@@ -143,6 +155,16 @@ export function SettingsPage() {
         </p>
       </header>
 
+      <section className="space-y-3 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
+        <div>
+          <h2 className="font-display text-2xl">Account</h2>
+          <p className="mt-1 text-sm text-muted">
+            Your Chief workspace follows this account across your devices.
+          </p>
+        </div>
+        <UserButton />
+      </section>
+
       <section className="space-y-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
         <div>
           <h2 className="font-display text-2xl">Appearance</h2>
@@ -201,7 +223,10 @@ export function SettingsPage() {
           Observe → Suggest → Prepare → Ask → Execute → Autonomous.
         </p>
         {POLICY_KEYS.map((p) => (
-          <div key={p.key} className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
+          <div
+            key={p.key}
+            className="rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]"
+          >
             <div className="text-sm font-medium">{p.label}</div>
             <p className="mt-1 text-xs text-subtle">{p.hint}</p>
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -243,16 +268,23 @@ export function SettingsPage() {
         <div className="flex items-center justify-between gap-4">
           <div>
             <div className="text-sm font-medium">Background presence</div>
-            <p className="mt-1 text-xs text-subtle">{isElectronRuntime() ? "Keep the orb available when the main window is hidden. The tray menu stays in sync." : "Desktop shell only; a browser cannot keep a floating orb above other apps."}</p>
+            <p className="mt-1 text-xs text-subtle">
+              {isElectronRuntime()
+                ? "Keep the orb available when the main window is hidden. The tray menu stays in sync."
+                : "Desktop shell only; a browser cannot keep a floating orb above other apps."}
+            </p>
           </div>
           <Switch
             checked={backgroundPresence}
             disabled={!isElectronRuntime() || !presenceReady}
             onCheckedChange={(v) => {
-              void window.chief?.setBackgroundPresence(v).then((saved) => {
-                if (saved) setBackgroundPresence(v);
-                else toast("Could not save background presence on this device.");
-              }).catch(() => toast("Could not update background presence."));
+              void window.chief
+                ?.setBackgroundPresence(v)
+                .then((saved) => {
+                  if (saved) setBackgroundPresence(v);
+                  else toast("Could not save background presence on this device.");
+                })
+                .catch(() => toast("Could not update background presence."));
             }}
             aria-label="Background presence"
           />
@@ -271,10 +303,17 @@ export function SettingsPage() {
             checked={launchOnStartup}
             disabled={!isElectronRuntime() || !startupReady}
             onCheckedChange={(v) => {
-              void window.chief?.setLaunchOnStartup(v).then((enabled) => {
-                setLaunchOnStartup(enabled);
-                toast(enabled === v ? "Startup setting updated." : "Could not update startup setting.");
-              }).catch(() => toast("Could not update startup setting."));
+              void window.chief
+                ?.setLaunchOnStartup(v)
+                .then((enabled) => {
+                  setLaunchOnStartup(enabled);
+                  toast(
+                    enabled === v
+                      ? "Startup setting updated."
+                      : "Could not update startup setting.",
+                  );
+                })
+                .catch(() => toast("Could not update startup setting."));
             }}
             aria-label="Launch on startup"
           />
@@ -283,7 +322,10 @@ export function SettingsPage() {
         <div className="flex items-center justify-between gap-4">
           <div>
             <div className="text-sm font-medium">Screen context</div>
-            <p className="mt-1 text-xs text-subtle">Enable the one-shot Capture screen action in Talk. Nothing is captured until you press it.</p>
+            <p className="mt-1 text-xs text-subtle">
+              Enable the one-shot Capture screen action in Talk. Nothing is captured until you press
+              it.
+            </p>
           </div>
           <Switch
             checked={world.screenContextEnabled}
@@ -295,12 +337,32 @@ export function SettingsPage() {
         <div className="flex items-center justify-between gap-4">
           <div>
             <div className="text-sm font-medium">Local file access</div>
-            <p className="mt-1 text-xs text-subtle">Enable one-time selection of text files from a folder. Selected contents are only sent with your next message.</p>
+            <p className="mt-1 text-xs text-subtle">
+              Enable one-time selection of text files from a folder. Selected contents are only sent
+              with your next message.
+            </p>
           </div>
           <Switch
             checked={world.localFileAccessEnabled}
             onCheckedChange={(v) => world.setAmbientSettings({ localFileAccessEnabled: v })}
             aria-label="Local file access"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium">Window awareness</div>
+            <p className="mt-1 text-xs text-subtle">
+              {isElectronRuntime()
+                ? "Chief notices which app you're in and for how long — never window titles or screen content — so it can gently flag when you've drifted from your stated focus."
+                : "Desktop shell only; a browser cannot see which app is in the foreground."}
+            </p>
+          </div>
+          <Switch
+            checked={world.activeWindowAwarenessEnabled}
+            disabled={!isElectronRuntime()}
+            onCheckedChange={(v) => world.setAmbientSettings({ activeWindowAwarenessEnabled: v })}
+            aria-label="Window awareness"
           />
         </div>
       </section>
@@ -309,7 +371,8 @@ export function SettingsPage() {
         <div>
           <div className="text-sm font-medium">Hey Chief listening</div>
           <p className="mt-1 text-xs text-subtle">
-            Keeps the browser microphone listening for “Hey Chief”. Only works while this app is open.
+            Keeps the browser microphone listening for “Hey Chief”. Only works while this app is
+            open.
           </p>
         </div>
         <Switch
@@ -329,11 +392,17 @@ export function SettingsPage() {
               "Blocked at the browser level — re-enable notifications for this site in your browser settings."}
             {push.status === "unsubscribed" &&
               "Get notified when Chief's background check finds something, even with the app closed."}
-            {push.status === "subscribed" && "This browser will get notified when Chief notices something."}
+            {push.status === "subscribed" &&
+              "This browser will get notified when Chief notices something."}
           </p>
         </div>
         {push.status === "subscribed" ? (
-          <Button variant="outline" size="sm" disabled={push.busy} onClick={() => void push.disable()}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={push.busy}
+            onClick={() => void push.disable()}
+          >
             Turn off
           </Button>
         ) : (
@@ -358,7 +427,12 @@ export function SettingsPage() {
           </p>
         </div>
         {googleConnected ? (
-          <Button variant="outline" size="sm" disabled={googleBusy} onClick={() => void disconnectGoogle()}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={googleBusy}
+            onClick={() => void disconnectGoogle()}
+          >
             Disconnect
           </Button>
         ) : (

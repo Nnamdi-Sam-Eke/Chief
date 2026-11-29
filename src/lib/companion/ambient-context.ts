@@ -1,23 +1,60 @@
 export type AmbientMode = "focused" | "blocked" | "ready";
 
+/**
+ * Loose, heuristic match only — this never needs to be exact. If the
+ * focus text doesn't obviously name the foreground app, treat them as
+ * unrelated rather than trying to parse either string more precisely.
+ */
+function focusMentionsApp(focusText: string, appName: string): boolean {
+  const normalizedFocus = focusText.toLowerCase();
+  const normalizedApp = appName.toLowerCase();
+  return normalizedFocus.includes(normalizedApp) || normalizedApp.includes(normalizedFocus);
+}
+
+const STUCK_MINUTES_THRESHOLD = 45;
+
 export function detectAmbientContext({
   currentFocus,
   presence,
   blockerCount,
   insightCount,
   activeProjectCount,
+  activeWindow,
 }: {
   currentFocus?: string;
   presence?: string;
   blockerCount?: number;
   insightCount?: number;
   activeProjectCount?: number;
+  /**
+   * Optional desktop-only signal from window-awareness.ts: the foreground
+   * app and how long it's been the same one. Omitted entirely in the
+   * browser, or when the person has the setting off — every branch below
+   * works the same without it, this only adds one extra guidance line when
+   * present.
+   */
+  activeWindow?: { appName: string | null; minutesInApp: number } | null;
 }): {
   mode: AmbientMode;
   guidance: string;
   recommendedAction: string;
 } {
   const focusText = currentFocus?.trim() || "the current brief";
+
+  const stuckOffFocus =
+    activeWindow?.appName &&
+    activeWindow.minutesInApp >= STUCK_MINUTES_THRESHOLD &&
+    currentFocus?.trim() &&
+    !focusMentionsApp(currentFocus.trim(), activeWindow.appName);
+
+  if (stuckOffFocus && activeWindow) {
+    return {
+      mode: "focused",
+      guidance: `You've been in ${activeWindow.appName} for about ${activeWindow.minutesInApp} minutes while the stated focus is ${focusText}.`,
+      recommendedAction:
+        "Worth a quick check: still on track, or has the actual priority quietly shifted?",
+    };
+  }
 
   if ((blockerCount ?? 0) > 0) {
     return {

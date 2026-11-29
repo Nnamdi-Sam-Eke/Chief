@@ -221,7 +221,40 @@ export interface CompanionWorld {
   launchOnStartup: boolean;
   screenContextEnabled: boolean;
   localFileAccessEnabled: boolean;
+  /**
+   * Desktop-only, opt-in (default off). When true, the Electron shell polls
+   * the OS for the foreground app name and system idle time (never window
+   * contents, never a screenshot) so ambient-context.ts can notice things
+   * like "stuck in the same app a long time, off-focus" without anything
+   * being written to memory or synced to the server — see
+   * window-awareness.ts, which keeps this signal purely client-side and
+   * ephemeral. Device-local like screenContextEnabled; excluded from sync
+   * in toSyncedWorld().
+   */
+  activeWindowAwarenessEnabled: boolean;
   createdAt: string;
+  /**
+   * Set once a day by the diagnostics cron (see
+   * server/routes/cron/diagnostics.get.ts + daily-brief.ts): a short ranked
+   * summary across commitments/blockers/insights/next-actions, so Command
+   * has something richer to show than "Chief noticed something" the moment
+   * you open the app. Regenerated (not appended to) each day it runs.
+   */
+  dailyBrief?: DailyBrief;
+}
+
+export interface DailyBriefLine {
+  /** Which part of the world this line came from, for icon/grouping in the UI. */
+  kind: "commitment" | "blocker" | "insight" | "next-action" | "portfolio";
+  text: string;
+  href?: string;
+}
+
+export interface DailyBrief {
+  date: string;
+  headline: string;
+  lines: DailyBriefLine[];
+  created: string;
 }
 
 export interface MutationPayload {

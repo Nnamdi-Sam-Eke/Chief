@@ -11,12 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CompanionRouteImport } from './routes/companion'
+import { Route as DemoRouteImport } from './routes/demo'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as MemoryRouteImport } from './routes/memory'
 import { Route as OrbRouteImport } from './routes/orb'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as WorldRouteImport } from './routes/world'
 import { Route as WorkIdRouteImport } from './routes/work.$id'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -26,6 +29,16 @@ const IndexRoute = IndexRouteImport.update({
 const CompanionRoute = CompanionRouteImport.update({
   id: '/companion',
   path: '/companion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemoRoute = DemoRouteImport.update({
+  id: '/demo',
+  path: '/demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MemoryRoute = MemoryRouteImport.update({
@@ -58,79 +71,105 @@ const WorkIdRoute = WorkIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => WorkRoute,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/companion': typeof CompanionRoute
+  '/demo': typeof DemoRoute
+  '/login': typeof LoginRoute
   '/memory': typeof MemoryRoute
   '/orb': typeof OrbRoute
   '/settings': typeof SettingsRoute
   '/work': typeof WorkRouteWithChildren
   '/world': typeof WorldRoute
   '/work/$id': typeof WorkIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/companion': typeof CompanionRoute
+  '/demo': typeof DemoRoute
+  '/login': typeof LoginRoute
   '/memory': typeof MemoryRoute
   '/orb': typeof OrbRoute
   '/settings': typeof SettingsRoute
   '/work': typeof WorkRouteWithChildren
   '/world': typeof WorldRoute
   '/work/$id': typeof WorkIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/companion': typeof CompanionRoute
+  '/demo': typeof DemoRoute
+  '/login': typeof LoginRoute
   '/memory': typeof MemoryRoute
   '/orb': typeof OrbRoute
   '/settings': typeof SettingsRoute
   '/work': typeof WorkRouteWithChildren
   '/world': typeof WorldRoute
   '/work/$id': typeof WorkIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/companion'
+    | '/demo'
+    | '/login'
     | '/memory'
     | '/orb'
     | '/settings'
     | '/work'
     | '/world'
     | '/work/$id'
+    | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/companion'
+    | '/demo'
+    | '/login'
     | '/memory'
     | '/orb'
     | '/settings'
     | '/work'
     | '/world'
     | '/work/$id'
+    | '/api/auth/$'
   id:
     | '__root__'
     | '/'
     | '/companion'
+    | '/demo'
+    | '/login'
     | '/memory'
     | '/orb'
     | '/settings'
     | '/work'
     | '/world'
     | '/work/$id'
+    | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CompanionRoute: typeof CompanionRoute
+  DemoRoute: typeof DemoRoute
+  LoginRoute: typeof LoginRoute
   MemoryRoute: typeof MemoryRoute
   OrbRoute: typeof OrbRoute
   SettingsRoute: typeof SettingsRoute
   WorkRoute: typeof WorkRouteWithChildren
   WorldRoute: typeof WorldRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -147,6 +186,20 @@ declare module '@tanstack/react-router' {
       path: '/companion'
       fullPath: '/companion'
       preLoaderRoute: typeof CompanionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demo': {
+      id: '/demo'
+      path: '/demo'
+      fullPath: '/demo'
+      preLoaderRoute: typeof DemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/memory': {
@@ -191,6 +244,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkIdRouteImport
       parentRoute: typeof WorkRoute
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -207,11 +267,14 @@ const WorkRouteWithChildren = WorkRoute._addFileChildren(WorkRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CompanionRoute: CompanionRoute,
+  DemoRoute: DemoRoute,
+  LoginRoute: LoginRoute,
   MemoryRoute: MemoryRoute,
   OrbRoute: OrbRoute,
   SettingsRoute: SettingsRoute,
   WorkRoute: WorkRouteWithChildren,
   WorldRoute: WorldRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
