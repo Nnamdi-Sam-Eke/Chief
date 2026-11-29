@@ -216,6 +216,17 @@ export default defineConfig(({ command, isPreview }) => ({
     strictPort: true,
   },
   resolve: { tsconfigPaths: true },
+  ssr: {
+    // Without this, Vite leaves @radix-ui/* as "external" and Nitro copies
+    // their compiled .mjs files as-is into the server build's _libs/
+    // folder — Vercel's dependency tracer can't see deep enough into an
+    // external file to notice it needs tslib too, so tslib silently gets
+    // left out of the deployed function even though it's a real
+    // dependency. noExternal forces Vite to bundle Radix (and tslib along
+    // with it) directly into the server chunk instead, so there's no
+    // runtime `node_modules` resolution left for Vercel to get wrong.
+    noExternal: [/^@radix-ui\//, "tslib"],
+  },
   plugins: [
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
