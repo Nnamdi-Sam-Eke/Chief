@@ -1,8 +1,0 @@
-{
-  "crons": [
-    {
-      "path": "/cron/diagnostics",
-      "schedule": "0 0 * * *"
-    }
-  ]
-}
