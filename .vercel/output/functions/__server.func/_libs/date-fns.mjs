@@ -1,18 +1,3 @@
-//#region node_modules/date-fns/constants.js
-/**
-* @constant
-* @name daysInYear
-* @summary Days in 1 year.
-*
-* @description
-* How many days in a year.
-*
-* One years equals 365.2425 days according to the formula:
-*
-* > Leap year occurs every 4 years, except for years that are divisible by 100 and not divisible by 400.
-* > 1 mean year = (365+1/4-1/100+1/400) days = 365.2425 days
-*/
-var daysInYear = 365.2425;
 -(Math.pow(10, 8) * 24 * 60 * 60 * 1e3);
 /**
 * @constant
@@ -52,14 +37,6 @@ var minutesInMonth = 43200;
 var minutesInDay = 1440;
 /**
 * @constant
-* @name secondsInDay
-* @summary Seconds in 1 day.
-*/
-var secondsInDay = 86400;
-secondsInDay * 7;
-secondsInDay * daysInYear / 12 * 3;
-/**
-* @constant
 * @name constructFromSymbol
 * @summary Symbol enabling Date extensions to inherit properties from the reference date.
 *
@@ -70,8 +47,7 @@ secondsInDay * daysInYear / 12 * 3;
 * a constructor argument.
 */
 var constructFromSymbol = Symbol.for("constructDateFrom");
-//#endregion
-//#region node_modules/date-fns/constructFrom.js
+// node_modules/date-fns/constructFrom.js
 /**
 * @name constructFrom
 * @category Generic Helpers
@@ -113,8 +89,7 @@ function constructFrom(date, value) {
 	if (date instanceof Date) return new date.constructor(value);
 	return new Date(value);
 }
-//#endregion
-//#region node_modules/date-fns/toDate.js
+// node_modules/date-fns/toDate.js
 /**
 * @name toDate
 * @category Common Helpers
@@ -156,14 +131,12 @@ function constructFrom(date, value) {
 function toDate(argument, context) {
 	return constructFrom(context || argument, argument);
 }
-//#endregion
-//#region node_modules/date-fns/_lib/defaultOptions.js
+// node_modules/date-fns/_lib/defaultOptions.js
 var defaultOptions = {};
 function getDefaultOptions() {
 	return defaultOptions;
 }
-//#endregion
-//#region node_modules/date-fns/startOfWeek.js
+// node_modules/date-fns/startOfWeek.js
 /**
 * The {@link startOfWeek} function options.
 */
@@ -204,8 +177,7 @@ function startOfWeek(date, options) {
 	_date.setHours(0, 0, 0, 0);
 	return _date;
 }
-//#endregion
-//#region node_modules/date-fns/startOfISOWeek.js
+// node_modules/date-fns/startOfISOWeek.js
 /**
 * The {@link startOfISOWeek} function options.
 */
@@ -239,8 +211,7 @@ function startOfISOWeek(date, options) {
 		weekStartsOn: 1
 	});
 }
-//#endregion
-//#region node_modules/date-fns/getISOWeekYear.js
+// node_modules/date-fns/getISOWeekYear.js
 /**
 * The {@link getISOWeekYear} function options.
 */
@@ -279,8 +250,7 @@ function getISOWeekYear(date, options) {
 	else if (_date.getTime() >= startOfThisYear.getTime()) return year;
 	else return year - 1;
 }
-//#endregion
-//#region node_modules/date-fns/_lib/getTimezoneOffsetInMilliseconds.js
+// node_modules/date-fns/_lib/getTimezoneOffsetInMilliseconds.js
 /**
 * Google Chrome as of 67.0.3396.87 introduced timezones with offset that includes seconds.
 * They usually appear for dates that denote time before the timezones were introduced
@@ -298,14 +268,12 @@ function getTimezoneOffsetInMilliseconds(date) {
 	utcDate.setUTCFullYear(_date.getFullYear());
 	return +date - +utcDate;
 }
-//#endregion
-//#region node_modules/date-fns/_lib/normalizeDates.js
+// node_modules/date-fns/_lib/normalizeDates.js
 function normalizeDates(context, ...dates) {
 	const normalize = constructFrom.bind(null, context || dates.find((date) => typeof date === "object"));
 	return dates.map(normalize);
 }
-//#endregion
-//#region node_modules/date-fns/startOfDay.js
+// node_modules/date-fns/startOfDay.js
 /**
 * The {@link startOfDay} function options.
 */
@@ -336,8 +304,7 @@ function startOfDay(date, options) {
 	_date.setHours(0, 0, 0, 0);
 	return _date;
 }
-//#endregion
-//#region node_modules/date-fns/differenceInCalendarDays.js
+// node_modules/date-fns/differenceInCalendarDays.js
 /**
 * The {@link differenceInCalendarDays} function options.
 */
@@ -380,8 +347,7 @@ function differenceInCalendarDays(laterDate, earlierDate, options) {
 	const earlierTimestamp = +earlierStartOfDay - getTimezoneOffsetInMilliseconds(earlierStartOfDay);
 	return Math.round((laterTimestamp - earlierTimestamp) / millisecondsInDay);
 }
-//#endregion
-//#region node_modules/date-fns/startOfISOWeekYear.js
+// node_modules/date-fns/startOfISOWeekYear.js
 /**
 * The {@link startOfISOWeekYear} function options.
 */
@@ -417,8 +383,7 @@ function startOfISOWeekYear(date, options) {
 	fourthOfJanuary.setHours(0, 0, 0, 0);
 	return startOfISOWeek(fourthOfJanuary);
 }
-//#endregion
-//#region node_modules/date-fns/compareAsc.js
+// node_modules/date-fns/compareAsc.js
 /**
 * @name compareAsc
 * @category Common Helpers
@@ -457,8 +422,7 @@ function compareAsc(dateLeft, dateRight) {
 	else if (diff > 0) return 1;
 	return diff;
 }
-//#endregion
-//#region node_modules/date-fns/constructNow.js
+// node_modules/date-fns/constructNow.js
 /**
 * @name constructNow
 * @category Generic Helpers
@@ -490,8 +454,7 @@ function compareAsc(dateLeft, dateRight) {
 function constructNow(date) {
 	return constructFrom(date, Date.now());
 }
-//#endregion
-//#region node_modules/date-fns/isSameDay.js
+// node_modules/date-fns/isSameDay.js
 /**
 * The {@link isSameDay} function options.
 */
@@ -528,8 +491,7 @@ function isSameDay(laterDate, earlierDate, options) {
 	const [dateLeft_, dateRight_] = normalizeDates(options?.in, laterDate, earlierDate);
 	return +startOfDay(dateLeft_) === +startOfDay(dateRight_);
 }
-//#endregion
-//#region node_modules/date-fns/isDate.js
+// node_modules/date-fns/isDate.js
 /**
 * @name isDate
 * @category Common Helpers
@@ -565,8 +527,7 @@ function isSameDay(laterDate, earlierDate, options) {
 function isDate(value) {
 	return value instanceof Date || typeof value === "object" && Object.prototype.toString.call(value) === "[object Date]";
 }
-//#endregion
-//#region node_modules/date-fns/isValid.js
+// node_modules/date-fns/isValid.js
 /**
 * @name isValid
 * @category Common Helpers
@@ -601,8 +562,7 @@ function isDate(value) {
 function isValid(date) {
 	return !(!isDate(date) && typeof date !== "number" || isNaN(+toDate(date)));
 }
-//#endregion
-//#region node_modules/date-fns/differenceInCalendarMonths.js
+// node_modules/date-fns/differenceInCalendarMonths.js
 /**
 * The {@link differenceInCalendarMonths} function options.
 */
@@ -634,16 +594,14 @@ function differenceInCalendarMonths(laterDate, earlierDate, options) {
 	const monthsDiff = laterDate_.getMonth() - earlierDate_.getMonth();
 	return yearsDiff * 12 + monthsDiff;
 }
-//#endregion
-//#region node_modules/date-fns/_lib/getRoundingMethod.js
+// node_modules/date-fns/_lib/getRoundingMethod.js
 function getRoundingMethod(method) {
 	return (number) => {
 		const result = (method ? Math[method] : Math.trunc)(number);
 		return result === 0 ? 0 : result;
 	};
 }
-//#endregion
-//#region node_modules/date-fns/differenceInMilliseconds.js
+// node_modules/date-fns/differenceInMilliseconds.js
 /**
 * @name differenceInMilliseconds
 * @category Millisecond Helpers
@@ -669,8 +627,7 @@ function getRoundingMethod(method) {
 function differenceInMilliseconds(laterDate, earlierDate) {
 	return +toDate(laterDate) - +toDate(earlierDate);
 }
-//#endregion
-//#region node_modules/date-fns/endOfDay.js
+// node_modules/date-fns/endOfDay.js
 /**
 * The {@link endOfDay} function options.
 */
@@ -701,8 +658,7 @@ function endOfDay(date, options) {
 	_date.setHours(23, 59, 59, 999);
 	return _date;
 }
-//#endregion
-//#region node_modules/date-fns/endOfMonth.js
+// node_modules/date-fns/endOfMonth.js
 /**
 * The {@link endOfMonth} function options.
 */
@@ -735,8 +691,7 @@ function endOfMonth(date, options) {
 	_date.setHours(23, 59, 59, 999);
 	return _date;
 }
-//#endregion
-//#region node_modules/date-fns/isLastDayOfMonth.js
+// node_modules/date-fns/isLastDayOfMonth.js
 /**
 * @name isLastDayOfMonth
 * @category Month Helpers
@@ -759,8 +714,7 @@ function isLastDayOfMonth(date, options) {
 	const _date = toDate(date, options?.in);
 	return +endOfDay(_date, options) === +endOfMonth(_date, options);
 }
-//#endregion
-//#region node_modules/date-fns/differenceInMonths.js
+// node_modules/date-fns/differenceInMonths.js
 /**
 * The {@link differenceInMonths} function options.
 */
@@ -792,8 +746,7 @@ function differenceInMonths(laterDate, earlierDate, options) {
 	const result = sign * (difference - +isLastMonthNotFull);
 	return result === 0 ? 0 : result;
 }
-//#endregion
-//#region node_modules/date-fns/differenceInSeconds.js
+// node_modules/date-fns/differenceInSeconds.js
 /**
 * The {@link differenceInSeconds} function options.
 */
@@ -824,8 +777,7 @@ function differenceInSeconds(laterDate, earlierDate, options) {
 	const diff = differenceInMilliseconds(laterDate, earlierDate) / 1e3;
 	return getRoundingMethod(options?.roundingMethod)(diff);
 }
-//#endregion
-//#region node_modules/date-fns/startOfYear.js
+// node_modules/date-fns/startOfYear.js
 /**
 * The {@link startOfYear} function options.
 */
@@ -857,8 +809,7 @@ function startOfYear(date, options) {
 	date_.setHours(0, 0, 0, 0);
 	return date_;
 }
-//#endregion
-//#region node_modules/date-fns/locale/en-US/_lib/formatDistance.js
+// node_modules/date-fns/locale/en-US/_lib/formatDistance.js
 var formatDistanceLocale = {
 	lessThanXSeconds: {
 		one: "less than a second",
@@ -934,8 +885,7 @@ var formatDistance$1 = (token, count, options) => {
 	}
 	return result;
 };
-//#endregion
-//#region node_modules/date-fns/locale/_lib/buildFormatLongFn.js
+// node_modules/date-fns/locale/_lib/buildFormatLongFn.js
 function buildFormatLongFn(args) {
 	return (options = {}) => {
 		const width = options.width ? String(options.width) : args.defaultWidth;
@@ -971,8 +921,7 @@ var formatLong = {
 		defaultWidth: "full"
 	})
 };
-//#endregion
-//#region node_modules/date-fns/locale/en-US/_lib/formatRelative.js
+// node_modules/date-fns/locale/en-US/_lib/formatRelative.js
 var formatRelativeLocale = {
 	lastWeek: "'last' eeee 'at' p",
 	yesterday: "'yesterday at' p",
@@ -982,8 +931,7 @@ var formatRelativeLocale = {
 	other: "P"
 };
 var formatRelative = (token, _date, _baseDate, _options) => formatRelativeLocale[token];
-//#endregion
-//#region node_modules/date-fns/locale/_lib/buildLocalizeFn.js
+// node_modules/date-fns/locale/_lib/buildLocalizeFn.js
 /**
 * The localize function argument callback which allows to convert raw value to
 * the actual type.
@@ -1032,8 +980,7 @@ function buildLocalizeFn(args) {
 		return valuesArray[index];
 	};
 }
-//#endregion
-//#region node_modules/date-fns/locale/en-US/_lib/localize.js
+// node_modules/date-fns/locale/en-US/_lib/localize.js
 var eraValues = {
 	narrow: ["B", "A"],
 	abbreviated: ["BC", "AD"],
@@ -1241,8 +1188,7 @@ var localize = {
 		defaultFormattingWidth: "wide"
 	})
 };
-//#endregion
-//#region node_modules/date-fns/locale/_lib/buildMatchFn.js
+// node_modules/date-fns/locale/_lib/buildMatchFn.js
 function buildMatchFn(args) {
 	return (string, options = {}) => {
 		const width = options.width;
@@ -1268,8 +1214,7 @@ function findKey(object, predicate) {
 function findIndex(array, predicate) {
 	for (let key = 0; key < array.length; key++) if (predicate(array[key])) return key;
 }
-//#endregion
-//#region node_modules/date-fns/locale/_lib/buildMatchPatternFn.js
+// node_modules/date-fns/locale/_lib/buildMatchPatternFn.js
 function buildMatchPatternFn(args) {
 	return (string, options = {}) => {
 		const matchResult = string.match(args.matchPattern);
@@ -1286,8 +1231,7 @@ function buildMatchPatternFn(args) {
 		};
 	};
 }
-//#endregion
-//#region node_modules/date-fns/locale/en-US.js
+// node_modules/date-fns/locale/en-US.js
 /**
 * @category Locales
 * @summary English locale (United States).
@@ -1427,8 +1371,7 @@ var enUS = {
 		firstWeekContainsDate: 1
 	}
 };
-//#endregion
-//#region node_modules/date-fns/getDayOfYear.js
+// node_modules/date-fns/getDayOfYear.js
 /**
 * The {@link getDayOfYear} function options.
 */
@@ -1454,8 +1397,7 @@ function getDayOfYear(date, options) {
 	const _date = toDate(date, options?.in);
 	return differenceInCalendarDays(_date, startOfYear(_date)) + 1;
 }
-//#endregion
-//#region node_modules/date-fns/getISOWeek.js
+// node_modules/date-fns/getISOWeek.js
 /**
 * The {@link getISOWeek} function options.
 */
@@ -1484,8 +1426,7 @@ function getISOWeek(date, options) {
 	const diff = +startOfISOWeek(_date) - +startOfISOWeekYear(_date);
 	return Math.round(diff / millisecondsInWeek) + 1;
 }
-//#endregion
-//#region node_modules/date-fns/getWeekYear.js
+// node_modules/date-fns/getWeekYear.js
 /**
 * The {@link getWeekYear} function options.
 */
@@ -1540,8 +1481,7 @@ function getWeekYear(date, options) {
 	else if (+_date >= +startOfThisYear) return year;
 	else return year - 1;
 }
-//#endregion
-//#region node_modules/date-fns/startOfWeekYear.js
+// node_modules/date-fns/startOfWeekYear.js
 /**
 * The {@link startOfWeekYear} function options.
 */
@@ -1591,8 +1531,7 @@ function startOfWeekYear(date, options) {
 	firstWeek.setHours(0, 0, 0, 0);
 	return startOfWeek(firstWeek, options);
 }
-//#endregion
-//#region node_modules/date-fns/getWeek.js
+// node_modules/date-fns/getWeek.js
 /**
 * The {@link getWeek} function options.
 */
@@ -1635,13 +1574,11 @@ function getWeek(date, options) {
 	const diff = +startOfWeek(_date, options) - +startOfWeekYear(_date, options);
 	return Math.round(diff / millisecondsInWeek) + 1;
 }
-//#endregion
-//#region node_modules/date-fns/_lib/addLeadingZeros.js
+// node_modules/date-fns/_lib/addLeadingZeros.js
 function addLeadingZeros(number, targetLength) {
 	return (number < 0 ? "-" : "") + Math.abs(number).toString().padStart(targetLength, "0");
 }
-//#endregion
-//#region node_modules/date-fns/_lib/format/lightFormatters.js
+// node_modules/date-fns/_lib/format/lightFormatters.js
 var lightFormatters = {
 	y(date, token) {
 		const signedYear = date.getFullYear();
@@ -1683,8 +1620,7 @@ var lightFormatters = {
 		return addLeadingZeros(Math.trunc(milliseconds * Math.pow(10, numberOfDigits - 3)), token.length);
 	}
 };
-//#endregion
-//#region node_modules/date-fns/_lib/format/formatters.js
+// node_modules/date-fns/_lib/format/formatters.js
 var dayPeriodEnum = {
 	am: "am",
 	pm: "pm",
@@ -2093,8 +2029,7 @@ function formatTimezone(offset, delimiter = "") {
 	const minutes = addLeadingZeros(absOffset % 60, 2);
 	return sign + hours + delimiter + minutes;
 }
-//#endregion
-//#region node_modules/date-fns/_lib/format/longFormatters.js
+// node_modules/date-fns/_lib/format/longFormatters.js
 var dateLongFormatter = (pattern, formatLong) => {
 	switch (pattern) {
 		case "P": return formatLong.date({ width: "short" });
@@ -2135,8 +2070,7 @@ var longFormatters = {
 	p: timeLongFormatter,
 	P: dateTimeLongFormatter
 };
-//#endregion
-//#region node_modules/date-fns/_lib/protectedTokens.js
+// node_modules/date-fns/_lib/protectedTokens.js
 var dayOfYearTokenRE = /^D+$/;
 var weekYearTokenRE = /^Y+$/;
 var throwTokens = [
@@ -2160,8 +2094,7 @@ function message(token, format, input) {
 	const subject = token[0] === "Y" ? "years" : "days of the month";
 	return `Use \`${token.toLowerCase()}\` instead of \`${token}\` (in \`${format}\`) for formatting ${subject} to the input \`${input}\`; see: https://github.com/date-fns/date-fns/blob/master/docs/unicodeTokens.md`;
 }
-//#endregion
-//#region node_modules/date-fns/format.js
+// node_modules/date-fns/format.js
 var formattingTokensRegExp = /[yYQqMLwIdDecihHKkms]o|(\w)\1*|''|'(''|[^'])+('|$)|./g;
 var longFormattingTokensRegExp = /P+p+|P+|p+|''|'(''|[^'])+('|$)|./g;
 var escapedStringRegExp = /^'([^]*?)'?$/;
@@ -2463,10 +2396,7 @@ function format(date, formatStr, options) {
 	if (!isValid(originalDate)) throw new RangeError("Invalid time value");
 	let parts = formatStr.match(longFormattingTokensRegExp).map((substring) => {
 		const firstCharacter = substring[0];
-		if (firstCharacter === "p" || firstCharacter === "P") {
-			const longFormatter = longFormatters[firstCharacter];
-			return longFormatter(substring, locale.formatLong);
-		}
+		if (firstCharacter === "p" || firstCharacter === "P") return (0, longFormatters[firstCharacter])(substring, locale.formatLong);
 		return substring;
 	}).join("").match(formattingTokensRegExp).map((substring) => {
 		if (substring === "''") return {
@@ -2498,8 +2428,7 @@ function format(date, formatStr, options) {
 		if (!part.isToken) return part.value;
 		const token = part.value;
 		if (!options?.useAdditionalWeekYearTokens && isProtectedWeekYearToken(token) || !options?.useAdditionalDayOfYearTokens && isProtectedDayOfYearToken(token)) warnOrThrowProtectedError(token, formatStr, String(date));
-		const formatter = formatters[token[0]];
-		return formatter(originalDate, token, locale.localize, formatterOptions);
+		return (0, formatters[token[0]])(originalDate, token, locale.localize, formatterOptions);
 	}).join("");
 }
 function cleanEscapedString(input) {
@@ -2507,8 +2436,7 @@ function cleanEscapedString(input) {
 	if (!matched) return input;
 	return matched[1].replace(doubleQuoteRegExp, "'");
 }
-//#endregion
-//#region node_modules/date-fns/formatDistance.js
+// node_modules/date-fns/formatDistance.js
 /**
 * The {@link formatDistance} function options.
 */
@@ -2640,8 +2568,7 @@ function formatDistance(laterDate, earlierDate, options) {
 		else return locale.formatDistance("almostXYears", years + 1, localizeOptions);
 	}
 }
-//#endregion
-//#region node_modules/date-fns/formatDistanceToNow.js
+// node_modules/date-fns/formatDistanceToNow.js
 /**
 * The {@link formatDistanceToNow} function options.
 */
@@ -2729,8 +2656,7 @@ function formatDistance(laterDate, earlierDate, options) {
 function formatDistanceToNow(date, options) {
 	return formatDistance(date, constructNow(date), options);
 }
-//#endregion
-//#region node_modules/date-fns/isBefore.js
+// node_modules/date-fns/isBefore.js
 /**
 * @name isBefore
 * @category Common Helpers
@@ -2752,8 +2678,7 @@ function formatDistanceToNow(date, options) {
 function isBefore(date, dateToCompare) {
 	return +toDate(date) < +toDate(dateToCompare);
 }
-//#endregion
-//#region node_modules/date-fns/parseISO.js
+// node_modules/date-fns/parseISO.js
 /**
 * The {@link parseISO} function options.
 */
@@ -2950,5 +2875,4 @@ function validateTime(hours, minutes, seconds) {
 function validateTimezone(_hours, minutes) {
 	return minutes >= 0 && minutes <= 59;
 }
-//#endregion
 export { isValid as a, startOfDay as c, format as i, isBefore as n, isSameDay as o, formatDistanceToNow as r, differenceInCalendarDays as s, parseISO as t };

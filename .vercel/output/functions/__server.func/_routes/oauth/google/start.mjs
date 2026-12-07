@@ -1,7 +1,7 @@
-import { r as defineHandler } from "../../../_libs/h3+rou3.mjs";
-import { t as auth } from "../../../_chunks/server.mjs";
+import { r as defineHandler } from "../../../_libs/h3+rou3+srvx.mjs";
 import { randomBytes } from "node:crypto";
-//#region server/routes/oauth/google/start.get.ts
+import { t as auth } from "../../../_chunks/server.mjs";
+// server/routes/oauth/google/start.get.ts
 var STATE_COOKIE = "__Host-chief-google-oauth-state";
 /**
 * GET /oauth/google/start — redirects to Google's consent screen.
@@ -31,5 +31,4 @@ var start_get_default = defineHandler(async (event) => {
 		headers
 	});
 });
-//#endregion
 export { start_get_default as default };

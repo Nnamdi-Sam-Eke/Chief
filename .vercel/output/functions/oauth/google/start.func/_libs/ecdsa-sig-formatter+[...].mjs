@@ -1,8 +1,14 @@
-import { i as __require, t as __commonJSMin } from "../_runtime.mjs";
-//#region node_modules/safe-buffer/index.js
+import { t as __commonJSMin } from "../_runtime.mjs";
+import { createRequire as __createRequire } from "node:module";
+function __require() {
+	const require = __createRequire(import.meta.url);
+	__require = () => require;
+	return require;
+}
+// node_modules/safe-buffer/index.js
 var require_safe_buffer = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	/*! safe-buffer. MIT License. Feross Aboukhadijeh <https://feross.org/opensource> */
-	var buffer = __require("buffer");
+	var buffer = (/* @__PURE__ */ __require())("buffer");
 	var Buffer = buffer.Buffer;
 	function copyProps(src, dst) {
 		for (var key in src) dst[key] = src[key];
@@ -39,8 +45,7 @@ var require_safe_buffer = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		return buffer.SlowBuffer(size);
 	};
 }));
-//#endregion
-//#region node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js
+// node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js
 var require_param_bytes_for_alg = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	function getParamSize(keySize) {
 		return (keySize / 8 | 0) + (keySize % 8 === 0 ? 0 : 1);
@@ -57,8 +62,7 @@ var require_param_bytes_for_alg = /* @__PURE__ */ __commonJSMin(((exports, modul
 	}
 	module.exports = getParamBytesForAlg;
 }));
-//#endregion
-//#region node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js
+// node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js
 var require_ecdsa_sig_formatter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var Buffer = require_safe_buffer().Buffer;
 	var getParamBytesForAlg = require_param_bytes_for_alg();
@@ -155,5 +159,4 @@ var require_ecdsa_sig_formatter = /* @__PURE__ */ __commonJSMin(((exports, modul
 		joseToDer
 	};
 }));
-//#endregion
 export { require_safe_buffer as n, require_ecdsa_sig_formatter as t };

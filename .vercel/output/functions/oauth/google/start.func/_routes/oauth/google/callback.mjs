@@ -1,8 +1,8 @@
-import { r as defineHandler } from "../../../_libs/h3+rou3.mjs";
+import { r as defineHandler } from "../../../_libs/h3+rou3+srvx.mjs";
+import { timingSafeEqual } from "node:crypto";
 import { r as getSql } from "../../../_chunks/db.mjs";
 import { t as auth } from "../../../_chunks/server.mjs";
-import { timingSafeEqual } from "node:crypto";
-//#region server/routes/oauth/google/callback.get.ts
+// server/routes/oauth/google/callback.get.ts
 var STATE_COOKIE = "__Host-chief-google-oauth-state";
 var CLEAR_STATE_COOKIE = `${STATE_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 function redirect(location) {
@@ -71,5 +71,4 @@ var callback_get_default = defineHandler(async (event) => {
   `;
 	return redirect("/settings?google=connected");
 });
-//#endregion
 export { callback_get_default as default };

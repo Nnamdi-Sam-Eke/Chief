@@ -1,12 +1,18 @@
-import { i as __require, t as __commonJSMin } from "../_runtime.mjs";
+import { t as __commonJSMin } from "../_runtime.mjs";
 import { n as require_safe_buffer, t as require_ecdsa_sig_formatter } from "./ecdsa-sig-formatter+[...].mjs";
 import { t as require_buffer_equal_constant_time } from "./buffer-equal-constant-time.mjs";
-//#region node_modules/jwa/index.js
+import { createRequire as __createRequire } from "node:module";
+function __require() {
+	const require = __createRequire(import.meta.url);
+	__require = () => require;
+	return require;
+}
+// node_modules/jwa/index.js
 var require_jwa = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var Buffer = require_safe_buffer().Buffer;
-	var crypto = __require("crypto");
+	var crypto = (/* @__PURE__ */ __require())("crypto");
 	var formatEcdsa = require_ecdsa_sig_formatter();
-	var util = __require("util");
+	var util = (/* @__PURE__ */ __require())("util");
 	var MSG_INVALID_ALGORITHM = "\"%s\" is not a valid algorithm.\n  Supported algorithms are:\n  \"HS256\", \"HS384\", \"HS512\", \"RS256\", \"RS384\", \"RS512\", \"PS256\", \"PS384\", \"PS512\", \"ES256\", \"ES384\", \"ES512\" and \"none\".";
 	var MSG_INVALID_SECRET = "secret must be a string or buffer";
 	var MSG_INVALID_VERIFIER_KEY = "key must be a string or a buffer";
@@ -176,5 +182,4 @@ var require_jwa = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		};
 	};
 }));
-//#endregion
 export { require_jwa as t };

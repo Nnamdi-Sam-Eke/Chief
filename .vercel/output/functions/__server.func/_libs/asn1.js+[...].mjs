@@ -1,7 +1,13 @@
-import { i as __require, t as __commonJSMin } from "../_runtime.mjs";
-//#region node_modules/bn.js/lib/bn.js
-var require_bn = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	(function(module$1, exports$1) {
+import { t as __commonJSMin } from "../_runtime.mjs";
+import { createRequire as __createRequire } from "node:module";
+function __require() {
+	const require = __createRequire(import.meta.url);
+	__require = () => require;
+	return require;
+}
+// node_modules/bn.js/lib/bn.js
+var require_bn = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
+	(function(module, exports) {
 		"use strict";
 		function assert(val, msg) {
 			if (!val) throw new Error(msg || "Assertion failed");
@@ -27,14 +33,14 @@ var require_bn = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				this._init(number || 0, base || 10, endian || "be");
 			}
 		}
-		if (typeof module$1 === "object") module$1.exports = BN;
-		else exports$1.BN = BN;
+		if (typeof module === "object") module.exports = BN;
+		else exports.BN = BN;
 		BN.BN = BN;
 		BN.wordSize = 26;
 		var Buffer;
 		try {
 			if (typeof window !== "undefined" && typeof window.Buffer !== "undefined") Buffer = window.Buffer;
-			else Buffer = __require("buffer").Buffer;
+			else Buffer = (/* @__PURE__ */ __require())("buffer").Buffer;
 		} catch (e) {}
 		BN.isBN = function isBN(num) {
 			if (num instanceof BN) return true;
@@ -75,11 +81,11 @@ var require_bn = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			if (number < 67108864) {
 				this.words = [number & 67108863];
 				this.length = 1;
-			} else if (number < 4503599627370496) {
+			} else if (number < 0x10000000000000) {
 				this.words = [number & 67108863, number / 67108864 & 67108863];
 				this.length = 2;
 			} else {
-				assert(number < 9007199254740992);
+				assert(number < 0x20000000000000);
 				this.words = [
 					number & 67108863,
 					number / 67108864 & 67108863,
@@ -310,7 +316,7 @@ var require_bn = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			35831808,
 			62748517,
 			7529536,
-			11390625,
+			0xadcea1,
 			16777216,
 			24137569,
 			34012224,
@@ -321,8 +327,8 @@ var require_bn = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			6436343,
 			7962624,
 			9765625,
-			11881376,
-			14348907,
+			0xb54ba0,
+			0xdaf26b,
 			17210368,
 			20511149,
 			243e5,
@@ -343,8 +349,8 @@ var require_bn = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				var carry = 0;
 				for (var i = 0; i < this.length; i++) {
 					var w = this.words[i];
-					var word = ((w << off | carry) & 16777215).toString(16);
-					carry = w >>> 24 - off & 16777215;
+					var word = ((w << off | carry) & 0xffffff).toString(16);
+					carry = w >>> 24 - off & 0xffffff;
 					off += 2;
 					if (off >= 26) {
 						off -= 26;
@@ -380,7 +386,7 @@ var require_bn = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		BN.prototype.toNumber = function toNumber() {
 			var ret = this.words[0];
 			if (this.length === 2) ret += this.words[1] * 67108864;
-			else if (this.length === 3 && this.words[2] === 1) ret += 4503599627370496 + this.words[1] * 67108864;
+			else if (this.length === 3 && this.words[2] === 1) ret += 0x10000000000000 + this.words[1] * 67108864;
 			else if (this.length > 2) assert(false, "Number can only safely store up to 53 bits");
 			return this.negative !== 0 ? -ret : ret;
 		};
@@ -2492,10 +2498,9 @@ var require_bn = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		Mont.prototype.invm = function invm(a) {
 			return this.imod(a._invmp(this.m).mul(this.r2))._forceRed(this);
 		};
-	})(typeof module === "undefined" || module, exports);
+	})(typeof module === "undefined" || module, this$1);
 }));
-//#endregion
-//#region node_modules/inherits/inherits_browser.js
+// node_modules/inherits/inherits_browser.js
 var require_inherits_browser = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	if (typeof Object.create === "function") module.exports = function inherits(ctor, superCtor) {
 		if (superCtor) {
@@ -2518,11 +2523,10 @@ var require_inherits_browser = /* @__PURE__ */ __commonJSMin(((exports, module) 
 		}
 	};
 }));
-//#endregion
-//#region node_modules/inherits/inherits.js
+// node_modules/inherits/inherits.js
 var require_inherits = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	try {
-		var util = __require("util");
+		var util = (/* @__PURE__ */ __require())("util");
 		/* istanbul ignore next */
 		if (typeof util.inherits !== "function") throw "";
 		module.exports = util.inherits;
@@ -2531,10 +2535,9 @@ var require_inherits = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = require_inherits_browser();
 	}
 }));
-//#endregion
-//#region node_modules/safer-buffer/safer.js
+// node_modules/safer-buffer/safer.js
 var require_safer = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var buffer = __require("buffer");
+	var buffer = (/* @__PURE__ */ __require())("buffer");
 	var Buffer = buffer.Buffer;
 	var safer = {};
 	var key;
@@ -2573,8 +2576,7 @@ var require_safer = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	}
 	module.exports = safer;
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/base/reporter.js
+// node_modules/asn1.js/lib/asn1/base/reporter.js
 var require_reporter = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var inherits = require_inherits();
 	function Reporter(options) {
@@ -2664,8 +2666,7 @@ var require_reporter = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return this;
 	};
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/base/buffer.js
+// node_modules/asn1.js/lib/asn1/base/buffer.js
 var require_buffer = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var inherits = require_inherits();
 	var Reporter = require_reporter().Reporter;
@@ -2761,8 +2762,7 @@ var require_buffer = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return out;
 	};
 }));
-//#endregion
-//#region node_modules/minimalistic-assert/index.js
+// node_modules/minimalistic-assert/index.js
 var require_minimalistic_assert = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = assert;
 	function assert(val, msg) {
@@ -2772,8 +2772,7 @@ var require_minimalistic_assert = /* @__PURE__ */ __commonJSMin(((exports, modul
 		if (l != r) throw new Error(msg || "Assertion failed: " + l + " != " + r);
 	};
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/base/node.js
+// node_modules/asn1.js/lib/asn1/base/node.js
 var require_node = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var Reporter = require_reporter().Reporter;
 	var EncoderBuffer = require_buffer().EncoderBuffer;
@@ -3224,8 +3223,7 @@ var require_node = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		return /^[A-Za-z0-9 '()+,-./:=?]*$/.test(str);
 	};
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/constants/der.js
+// node_modules/asn1.js/lib/asn1/constants/der.js
 var require_der$2 = /* @__PURE__ */ __commonJSMin(((exports) => {
 	function reverse(map) {
 		const res = {};
@@ -3276,8 +3274,7 @@ var require_der$2 = /* @__PURE__ */ __commonJSMin(((exports) => {
 	};
 	exports.tagByName = reverse(exports.tag);
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/encoders/der.js
+// node_modules/asn1.js/lib/asn1/encoders/der.js
 var require_der$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var inherits = require_inherits();
 	var Buffer = require_safer().Buffer;
@@ -3451,8 +3448,7 @@ var require_der$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		return res;
 	}
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/encoders/pem.js
+// node_modules/asn1.js/lib/asn1/encoders/pem.js
 var require_pem$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var inherits = require_inherits();
 	var DEREncoder = require_der$1();
@@ -3470,15 +3466,13 @@ var require_pem$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		return out.join("\n");
 	};
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/encoders/index.js
+// node_modules/asn1.js/lib/asn1/encoders/index.js
 var require_encoders = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var encoders = exports;
 	encoders.der = require_der$1();
 	encoders.pem = require_pem$1();
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/decoders/der.js
+// node_modules/asn1.js/lib/asn1/decoders/der.js
 var require_der = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var inherits = require_inherits();
 	var bignum = require_bn();
@@ -3684,8 +3678,7 @@ var require_der = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		return len;
 	}
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/decoders/pem.js
+// node_modules/asn1.js/lib/asn1/decoders/pem.js
 var require_pem = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var inherits = require_inherits();
 	var Buffer = require_safer().Buffer;
@@ -3722,15 +3715,13 @@ var require_pem = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		return DERDecoder.prototype.decode.call(this, input, options);
 	};
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/decoders/index.js
+// node_modules/asn1.js/lib/asn1/decoders/index.js
 var require_decoders = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var decoders = exports;
 	decoders.der = require_der();
 	decoders.pem = require_pem();
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/api.js
+// node_modules/asn1.js/lib/asn1/api.js
 var require_api = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var encoders = require_encoders();
 	var decoders = require_decoders();
@@ -3773,8 +3764,7 @@ var require_api = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return this._getEncoder(enc).encode(data, reporter);
 	};
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/base/index.js
+// node_modules/asn1.js/lib/asn1/base/index.js
 var require_base = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var base = exports;
 	base.Reporter = require_reporter().Reporter;
@@ -3782,8 +3772,7 @@ var require_base = /* @__PURE__ */ __commonJSMin(((exports) => {
 	base.EncoderBuffer = require_buffer().EncoderBuffer;
 	base.Node = require_node();
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1/constants/index.js
+// node_modules/asn1.js/lib/asn1/constants/index.js
 var require_constants = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var constants = exports;
 	constants._reverse = function reverse(map) {
@@ -3797,8 +3786,7 @@ var require_constants = /* @__PURE__ */ __commonJSMin(((exports) => {
 	};
 	constants.der = require_der$2();
 }));
-//#endregion
-//#region node_modules/asn1.js/lib/asn1.js
+// node_modules/asn1.js/lib/asn1.js
 var require_asn1 = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var asn1 = exports;
 	asn1.bignum = require_bn();
@@ -3808,5 +3796,4 @@ var require_asn1 = /* @__PURE__ */ __commonJSMin(((exports) => {
 	asn1.decoders = require_decoders();
 	asn1.encoders = require_encoders();
 }));
-//#endregion
 export { require_asn1 as t };

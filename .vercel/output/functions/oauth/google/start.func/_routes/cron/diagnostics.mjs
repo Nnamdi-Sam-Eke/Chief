@@ -1,44 +1,16 @@
-import { o as __toESM, r as __exportAll } from "../../_runtime.mjs";
-import { r as defineHandler } from "../../_libs/h3+rou3.mjs";
-import { n as clsx } from "../../_libs/class-variance-authority+clsx.mjs";
-import { t as twMerge } from "../../_libs/tailwind-merge.mjs";
-import { s as differenceInCalendarDays, t as parseISO } from "../../_libs/date-fns.mjs";
+import { o as __toESM } from "../../_runtime.mjs";
+import { r as defineHandler } from "../../_libs/h3+rou3+srvx.mjs";
 import { r as getSql } from "../../_chunks/db.mjs";
+import { s as differenceInCalendarDays, t as parseISO } from "../../_libs/date-fns.mjs";
 import { t as require_src } from "../../_libs/web-push.mjs";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-//#region src/lib/utils.ts
-function cn(...inputs) {
-	return twMerge(clsx(inputs));
-}
+// src/lib/utils.ts
 function uid(prefix = "id") {
 	if (typeof crypto !== "undefined" && crypto.randomUUID) return `${prefix}-${crypto.randomUUID()}`;
 	return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
-//#endregion
-//#region src/lib/companion/types.ts
-var RESPONSE_STYLES = [
-	"concise",
-	"balanced",
-	"detailed"
-];
-var MISSION_SPECIALIST_ROLES = [
-	"Analyst",
-	"Strategist",
-	"Skeptic",
-	"Synthesizer"
-];
-var LIFECYCLE_ORDER = [
-	"idea",
-	"exploring",
-	"validating",
-	"committed",
-	"building",
-	"launched",
-	"growing",
-	"paused",
-	"abandoned"
-];
+// src/lib/companion/types.ts
 var PERMISSION_ORDER = [
 	"observe",
 	"suggest",
@@ -47,56 +19,18 @@ var PERMISSION_ORDER = [
 	"execute",
 	"autonomous"
 ];
-//#endregion
-//#region src/lib/companion/policy.ts
+// src/lib/companion/policy.ts
 function permissionAtLeast(level, required) {
 	return PERMISSION_ORDER.indexOf(level) >= PERMISSION_ORDER.indexOf(required);
 }
-//#endregion
-//#region src/lib/companion/decision-journal.ts
-var DECISION_STATUSES = /* @__PURE__ */ new Set([
-	"active",
-	"superseded",
-	"revisit"
-]);
-function isRecord$1(value) {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function isDateOnly(value) {
-	if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-	const parsed = /* @__PURE__ */ new Date(`${value}T00:00:00.000Z`);
-	return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-}
-function normalizeDecisions(value) {
-	if (!Array.isArray(value)) return [];
-	return value.flatMap((entry) => {
-		if (!isRecord$1(entry) || typeof entry.id !== "string" || typeof entry.statement !== "string") return [];
-		const status = typeof entry.status === "string" && DECISION_STATUSES.has(entry.status) ? entry.status : "active";
-		const alternatives = Array.isArray(entry.alternatives) ? entry.alternatives.filter((alternative) => typeof alternative === "string").slice(0, 20).map((alternative) => alternative.slice(0, 500)) : [];
-		const outcome = typeof entry.outcome === "string" ? entry.outcome.trim().slice(0, 4e3) : "";
-		return [{
-			id: entry.id.slice(0, 120),
-			statement: entry.statement.trim().slice(0, 1e3),
-			why: typeof entry.why === "string" ? entry.why.slice(0, 2e3) : "",
-			date: typeof entry.date === "string" ? entry.date.slice(0, 40) : "",
-			alternatives,
-			status,
-			...typeof entry.projectId === "string" ? { projectId: entry.projectId.slice(0, 120) } : {},
-			...typeof entry.supersedes === "string" ? { supersedes: entry.supersedes.slice(0, 120) } : {},
-			...isDateOnly(entry.reviewAt) ? { reviewAt: entry.reviewAt } : {},
-			...outcome ? { outcome } : {},
-			...typeof entry.reviewedAt === "string" && !Number.isNaN(Date.parse(entry.reviewedAt)) ? { reviewedAt: entry.reviewedAt.slice(0, 40) } : {}
-		}];
-	});
-}
+// src/lib/companion/decision-journal.ts
 function decisionReviewIsDue(decision, now = /* @__PURE__ */ new Date()) {
 	if (!decision.reviewAt) return false;
 	const today = now.toISOString().slice(0, 10);
 	const reviewedDay = decision.reviewedAt?.slice(0, 10);
 	return decision.reviewAt <= today && (!reviewedDay || reviewedDay < decision.reviewAt);
 }
-//#endregion
-//#region src/lib/companion/insights.ts
+// src/lib/companion/insights.ts
 function dayDiff$1(iso) {
 	if (!iso) return null;
 	try {
@@ -249,19 +183,7 @@ function deriveInsights(world) {
 		drafts: newDrafts
 	};
 }
-function suggestedPrompts(world) {
-	const prompts = [`Chief, what the hell am I doing?`, `Where should ${world.profile.name || "there"} spend the next two hours?`];
-	const blocked = world.projects.find((p) => p.blockers.length);
-	if (blocked) prompts.push(`Where are we with ${blocked.name}?`);
-	const due = world.commitments.find((c) => c.status === "pending");
-	if (due) prompts.push(`Draft the follow-up: ${due.title.toLowerCase()}.`);
-	const decision = world.decisions.find((d) => d.status === "revisit");
-	if (decision) prompts.push(`Should we still stand by: ${decision.statement}`);
-	prompts.push("Challenge this week's priorities.");
-	return prompts.slice(0, 5);
-}
-//#endregion
-//#region src/lib/companion/portfolio-balance.ts
+// src/lib/companion/portfolio-balance.ts
 /**
 * Minimum gap (in days) between the most-recently-touched active project
 * and the most-neglected one before it's worth a nudge. Below this, uneven
@@ -325,8 +247,7 @@ function detectPortfolioImbalance(world) {
 		line: `${mostActive.p.name} got attention ${activeText}, while ${mostNeglected.p.name} ${describeRecency(mostNeglected.days)} — worth a deliberate check that's still the right split.`
 	};
 }
-//#endregion
-//#region src/lib/companion/daily-brief.ts
+// src/lib/companion/daily-brief.ts
 function dayDiff(iso) {
 	if (!iso) return null;
 	try {
@@ -407,8 +328,7 @@ function buildDailyBrief(world) {
 function dailyBriefIsStale(world) {
 	return world.dailyBrief?.date !== todayKey();
 }
-//#endregion
-//#region src/lib/push/send.server.ts
+// src/lib/push/send.server.ts
 var import_src = /* @__PURE__ */ __toESM(require_src(), 1);
 /**
 * Genuinely server-only (unlike persist.ts's createServerFn functions): this
@@ -598,8 +518,7 @@ function isWeekdayUtc(date) {
 	const day = date.getUTCDay();
 	return day >= 1 && day <= 5;
 }
-//#endregion
-//#region server/ambient/research.ts
+// server/ambient/research.ts
 var MAX_FEED_BYTES = 1e6;
 var MAX_REDIRECTS = 3;
 var REQUEST_TIMEOUT_MS = 8e3;
@@ -748,9 +667,7 @@ async function runScheduledResearch(watches, now = /* @__PURE__ */ new Date(), l
 		changed
 	};
 }
-//#endregion
-//#region server/routes/cron/diagnostics.get.ts
-var diagnostics_get_exports = /* @__PURE__ */ __exportAll({ default: () => diagnostics_get_default });
+// server/routes/cron/diagnostics.get.ts
 function dedupeKey(i) {
 	return `${i.title}::${i.body}`;
 }
@@ -836,5 +753,4 @@ var diagnostics_get_default = defineHandler(async (event) => {
 		pushSent
 	});
 });
-//#endregion
-export { deriveInsights as a, normalizeDecisions as c, MISSION_SPECIALIST_ROLES as d, diagnostics_get_default as default, PERMISSION_ORDER as f, uid as h, buildDailyBrief as i, permissionAtLeast as l, cn as m, normalizeResearchWatches as n, suggestedPrompts as o, RESPONSE_STYLES as p, validateResearchFeedUrl as r, decisionReviewIsDue as s, diagnostics_get_exports as t, LIFECYCLE_ORDER as u };
+export { diagnostics_get_default as default };

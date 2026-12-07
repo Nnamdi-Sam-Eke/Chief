@@ -1,9 +1,15 @@
-import { i as __require, t as __commonJSMin } from "../_runtime.mjs";
+import { t as __commonJSMin } from "../_runtime.mjs";
 import { t as require_src } from "./debug+[...].mjs";
 import { t as require_dist$1 } from "./agent-base.mjs";
-//#region node_modules/https-proxy-agent/dist/parse-proxy-response.js
-var require_parse_proxy_response = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var __importDefault = exports && exports.__importDefault || function(mod) {
+import { createRequire as __createRequire } from "node:module";
+function __require() {
+	const require = __createRequire(import.meta.url);
+	__require = () => require;
+	return require;
+}
+// node_modules/https-proxy-agent/dist/parse-proxy-response.js
+var require_parse_proxy_response = /* @__PURE__ */ __commonJSMin(((exports, module, this$2) => {
+	var __importDefault = this$2 && this$2.__importDefault || function(mod) {
 		return mod && mod.__esModule ? mod : { "default": mod };
 	};
 	Object.defineProperty(exports, "__esModule", { value: true });
@@ -85,10 +91,9 @@ var require_parse_proxy_response = /* @__PURE__ */ __commonJSMin(((exports) => {
 	}
 	exports.parseProxyResponse = parseProxyResponse;
 }));
-//#endregion
-//#region node_modules/https-proxy-agent/dist/index.js
-var require_dist = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
+// node_modules/https-proxy-agent/dist/index.js
+var require_dist = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
+	var __createBinding = this$1 && this$1.__createBinding || (Object.create ? (function(o, m, k, k2) {
 		if (k2 === void 0) k2 = k;
 		var desc = Object.getOwnPropertyDescriptor(m, k);
 		if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) desc = {
@@ -102,7 +107,7 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports) => {
 		if (k2 === void 0) k2 = k;
 		o[k2] = m[k];
 	}));
-	var __setModuleDefault = exports && exports.__setModuleDefault || (Object.create ? (function(o, v) {
+	var __setModuleDefault = this$1 && this$1.__setModuleDefault || (Object.create ? (function(o, v) {
 		Object.defineProperty(o, "default", {
 			enumerable: true,
 			value: v
@@ -110,7 +115,7 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports) => {
 	}) : function(o, v) {
 		o["default"] = v;
 	});
-	var __importStar = exports && exports.__importStar || function(mod) {
+	var __importStar = this$1 && this$1.__importStar || function(mod) {
 		if (mod && mod.__esModule) return mod;
 		var result = {};
 		if (mod != null) {
@@ -119,17 +124,17 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports) => {
 		__setModuleDefault(result, mod);
 		return result;
 	};
-	var __importDefault = exports && exports.__importDefault || function(mod) {
+	var __importDefault = this$1 && this$1.__importDefault || function(mod) {
 		return mod && mod.__esModule ? mod : { "default": mod };
 	};
 	Object.defineProperty(exports, "__esModule", { value: true });
 	exports.HttpsProxyAgent = void 0;
-	var net = __importStar(__require("net"));
-	var tls = __importStar(__require("tls"));
-	var assert_1 = __importDefault(__require("assert"));
+	var net = __importStar((/* @__PURE__ */ __require())("net"));
+	var tls = __importStar((/* @__PURE__ */ __require())("tls"));
+	var assert_1 = __importDefault((/* @__PURE__ */ __require())("assert"));
 	var debug_1 = __importDefault(require_src());
 	var agent_base_1 = require_dist$1();
-	var url_1 = __require("url");
+	var url_1 = (/* @__PURE__ */ __require())("url");
 	var parse_proxy_response_1 = require_parse_proxy_response();
 	var debug = (0, debug_1.default)("https-proxy-agent");
 	var setServernameFromNonIpHost = (options) => {
@@ -232,5 +237,4 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return ret;
 	}
 }));
-//#endregion
 export { require_dist as t };

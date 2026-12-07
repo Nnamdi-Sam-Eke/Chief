@@ -1,4 +1,4 @@
-//#region node_modules/@noble/hashes/utils.js
+// node_modules/@noble/hashes/utils.js
 /**
 * Checks if something is Uint8Array. Be careful: nodejs Buffer will return true.
 * @param a - value to test
@@ -30,6 +30,41 @@ function anumber(n, title = "") {
 	if (typeof n !== "number") throw new TypeError(atitle(title) + "expected number, got " + typeof n);
 	if (!Number.isSafeInteger(n) || n < 0) throw new RangeError(atitle(title) + "expected integer >= 0, got " + n);
 	return n;
+}
+/**
+* Validates an output length for APIs that allocate their own output.
+* @param length - Requested number of bytes.
+* @param title - Argument name used in errors.
+* @returns The validated length.
+* @throws If the length is not a number. {@link TypeError}
+* @throws If the length is invalid or reaches 512 MiB. {@link RangeError}
+* @example
+* ```ts
+* import { _checkOutputLength } from '@noble/hashes/utils.js';
+* const out = new Uint8Array(_checkOutputLength(32));
+* ```
+* @internal
+*/
+function _checkOutputLength(length, title = "outputLen") {
+	anumber(length, title);
+	if (length >= 2 ** 29) throw new RangeError(atitle(title) + "expected fewer than 2^29 bytes");
+	return length;
+}
+/**
+* Asserts something is a boolean.
+* @param value - value to validate
+* @param title - label included in thrown errors
+* @returns The validated boolean.
+* @throws On wrong argument types. {@link TypeError}
+* @example
+* Validate a boolean option.
+* ```ts
+* abool(true, 'enableXOF');
+* ```
+*/
+function abool(value, title = "") {
+	if (typeof value !== "boolean") throw new TypeError(atitle(title) + "expected boolean, got type=" + typeof value);
+	return value;
 }
 /**
 * Asserts something is Uint8Array.
@@ -71,23 +106,16 @@ function abytes(value, length, title = "") {
 */
 function ahash(h) {
 	if (typeof h !== "function" || typeof h.create !== "function") throw new TypeError("expected hash wrapped by utils.createHasher");
+	if (Object.prototype.hasOwnProperty.call(h, "tupleMode") && h.tupleMode) throw new TypeError("expected a byte-stream hash");
 	anumber(h.outputLen);
 	anumber(h.blockLen);
 	if (h.outputLen < 1 || h.blockLen < 1) throw new Error("hash blockLen / outputLen must be >= 1");
 }
-var aobject = (value, label) => {
-	if (value === null || typeof value !== "object" || Array.isArray(value)) throw new TypeError((label === "object" ? "" : `"${label}" `) + "expected object, got type=" + typeof value);
-};
-var aopts = (value, label) => {
-	aobject(value, label);
-	const proto = Object.getPrototypeOf(value);
-	if (proto !== Object.prototype && proto !== null) throw new TypeError(`"${label}" expected plain object`);
-	if (Object.hasOwn(value, "__proto__")) throw new TypeError(`"${label}.__proto__" is not allowed`);
-};
 /**
 * Asserts a hash instance has not been destroyed or finished.
 * @param instance - hash instance to validate
 * @param checkFinished - whether to reject finalized instances
+* @throws If `checkFinished` is not a boolean. {@link TypeError}
 * @throws If the hash instance has already been destroyed or finalized. {@link Error}
 * @example
 * Validate that a hash instance is still usable.
@@ -99,6 +127,7 @@ var aopts = (value, label) => {
 * ```
 */
 function aexists(instance, checkFinished = true) {
+	if (checkFinished !== true && checkFinished !== false) throw new TypeError("\"checkFinished\" expected boolean, got type=" + typeof checkFinished);
 	if (instance.destroyed) throw new Error("hash was destroyed");
 	if (checkFinished && instance.finished) throw new Error("digest() was already called");
 }
@@ -149,66 +178,111 @@ function createView(arr) {
 	return new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
 }
 /**
-* Rotate-right operation for uint32 values.
-* @param word - source word
-* @param shift - shift amount in bits
-* @returns Rotated word.
+* Absorbs a message and digests it, destroying the owned instance if either step throws.
+* @param hash - Owned hash instance.
+* @param message - Message to absorb.
+* @returns Digest bytes.
 * @example
-* Rotate a 32-bit word to the right.
 * ```ts
-* rotr(0x12345678, 8);
-* ```
-*/
-function rotr(word, shift) {
-	return word << 32 - shift | word >>> shift;
-}
-/**
-* Merges default options and passed options.
-* @param defaults - base option object
-* @param opts - user overrides
-* @param title - label included in thrown override errors
-* @returns Fresh merged option object with a null prototype.
-* @throws On wrong argument types. {@link TypeError}
-* @example
-* Merge user overrides onto default options.
-* ```ts
-* checkOpts({ dkLen: 32 }, { asyncTick: 10 });
-* ```
-*/
-function checkOpts(defaults, opts, title = "opts") {
-	aopts(defaults, "defaults");
-	if (opts !== void 0) aopts(opts, title);
-	return Object.assign(Object.create(null), defaults, opts);
-}
-/**
-* Creates a callable hash function from a stateful class constructor.
-* @param hashCons - hash constructor or factory
-* @param info - optional metadata such as DER OID
-* @returns Frozen callable hash wrapper with `.create()`.
-*   Wrapper construction eagerly calls `hashCons(undefined)` once to read
-*   `outputLen` / `blockLen`, so constructor side effects happen at module
-*   init time.
-* @throws On wrong argument types. {@link TypeError}
-* @example
-* Wrap a stateful hash constructor into a callable helper.
-* ```ts
-* import { createHasher } from '@noble/hashes/utils.js';
 * import { sha256 } from '@noble/hashes/sha2.js';
-* const wrapped = createHasher(sha256.create, { oid: sha256.oid });
-* wrapped(new Uint8Array([1]));
+* import { _hashOnce } from '@noble/hashes/utils.js';
+* const digest = _hashOnce(sha256.create(), Uint8Array.of(1));
+* ```
+* @internal
+*/
+function _hashOnce(hash, message) {
+	try {
+		_checkOutputLength(hash.outputLen);
+		return hash.update(message).digest();
+	} catch (error) {
+		hash.destroy();
+		throw error;
+	}
+}
+/**
+* Allocates and fills an owned digest buffer, wiping it and the hash on failure.
+* @param hash - Hash instance to finalize.
+* @returns Digest bytes.
+* @throws If the digest size has the wrong type. {@link TypeError}
+* @throws If the digest size is out of range. {@link RangeError}
+* @example
+* ```ts
+* import { shake128 } from '@noble/hashes/sha3.js';
+* import { _digestOutput } from '@noble/hashes/utils.js';
+* const digest = _digestOutput(shake128.create().update(Uint8Array.of(1)));
+* ```
+* @internal
+*/
+function _digestOutput(hash) {
+	let out;
+	try {
+		out = new Uint8Array(_checkOutputLength(hash.outputLen));
+		hash.digestInto(out);
+		return out;
+	} catch (error) {
+		if (out) clean(out);
+		hash.destroy();
+		throw error;
+	}
+}
+/**
+* Wraps a stateful hash with a bounded direct path for ordinary byte arrays.
+* Algorithm-specific padding, scratch leasing, reentry, and cleanup remain inside `direct`.
+* @param stateful - Existing createHasher-compatible fallback.
+* @param maxLen - Largest input length accepted by the direct path, inclusive.
+* @param direct - Closed short-input implementation.
+* @param onlyDefaultOpts - Whether any supplied options object must use the stateful path.
+* @returns Frozen callable hash with the stateful wrapper's public metadata.
+* @example
+* Wrap a one-block implementation whose padding accepts at most 55 input bytes.
+* ```ts
+* const hash = _wrapShortHash(stateful, 55, direct);
 * ```
 */
-function createHasher(hashCons, info = {}) {
-	if (typeof hashCons !== "function") throw new TypeError("\"hashCons\" expected function, got type=" + typeof hashCons);
-	info = checkOpts({}, info, "info");
-	const hashC = (msg, opts) => hashCons(opts).update(msg).digest();
+function _wrapShortHash(stateful, maxLen, direct, onlyDefaultOpts = false) {
+	const U8_PROTOTYPE = Uint8Array.prototype;
+	const GET_PROTOTYPE = Object.getPrototypeOf;
+	const IS_VIEW = ArrayBuffer.isView;
+	const HAS_OWN = Object.prototype.hasOwnProperty;
+	const GET_TAG = Object.getOwnPropertyDescriptor(GET_PROTOTYPE(U8_PROTOTYPE), Symbol.toStringTag).get;
+	const oneShot = (msg, opts) => onlyDefaultOpts && opts !== void 0 || !IS_VIEW(msg) || GET_PROTOTYPE(msg) !== U8_PROTOTYPE || GET_TAG.call(msg) !== "Uint8Array" || HAS_OWN.call(msg, "length") || HAS_OWN.call(msg, "buffer") || HAS_OWN.call(msg, "byteOffset") || HAS_OWN.call(msg, "byteLength") || msg.length > maxLen ? stateful(msg, opts) : direct(msg, msg.length);
+	return Object.freeze(Object.assign(oneShot, stateful));
+}
+function _initHasher(hashC, hashCons, info) {
 	const tmp = hashCons(void 0);
 	hashC.outputLen = tmp.outputLen;
 	hashC.blockLen = tmp.blockLen;
 	hashC.canXOF = tmp.canXOF;
 	hashC.create = (opts) => hashCons(opts);
-	Object.assign(hashC, info);
+	if (info) Object.assign(hashC, info);
 	return Object.freeze(hashC);
+}
+/**
+* Internal factory for library-owned fixed-output hashes with static metadata and `outputLen`.
+* Avoids pulling `checkOpts` and `_checkOutputLength` into tree-shaken bundles.
+* @param hashCons - hash constructor or factory
+* @param info - library-owned metadata such as DER OID
+* @returns Frozen callable hash wrapper with `.create()`.
+* @example
+* ```ts
+* import { _createHasher } from '@noble/hashes/utils.js';
+* import { sha256 } from '@noble/hashes/sha2.js';
+* const wrapped = _createHasher(sha256.create);
+* wrapped(new Uint8Array([1]));
+* ```
+* @internal
+*/
+function _createHasher(hashCons, info) {
+	const hashC = (msg, opts) => {
+		const h = hashCons(opts);
+		try {
+			return h.update(msg).digest();
+		} catch (error) {
+			h.destroy();
+			throw error;
+		}
+	};
+	return _initHasher(hashC, hashCons, info);
 }
 /**
 * Creates OID metadata for NIST hashes with prefix `06 09 60 86 48 01 65 03 04 02`.
@@ -235,8 +309,7 @@ var oidNist = (suffix) => ({ oid: Uint8Array.from([
 	2,
 	suffix
 ]) });
-//#endregion
-//#region node_modules/@noble/hashes/hmac.js
+// node_modules/@noble/hashes/hmac.js
 /**
 * HMAC: RFC2104 message authentication code.
 * @module
@@ -263,13 +336,32 @@ var _HMAC = class {
 		this.outputLen = this.iHash.outputLen;
 		const blockLen = this.blockLen;
 		const pad = new Uint8Array(blockLen);
-		pad.set(key.length > blockLen ? hash.create().update(key).digest() : key);
-		for (let i = 0; i < pad.length; i++) pad[i] ^= 54;
-		this.iHash.update(pad);
-		this.oHash = hash.create();
-		for (let i = 0; i < pad.length; i++) pad[i] ^= 106;
-		this.oHash.update(pad);
-		clean(pad);
+		let hashedKey;
+		let oHash;
+		try {
+			if (key.length > blockLen) {
+				const keyHash = hash.create();
+				try {
+					hashedKey = new Uint8Array(_checkOutputLength(keyHash.outputLen));
+					keyHash.update(key).digestInto(hashedKey);
+				} finally {
+					keyHash.destroy();
+				}
+			}
+			pad.set(hashedKey ?? key);
+			for (let i = 0; i < pad.length; i++) pad[i] ^= 54;
+			this.iHash.update(pad);
+			this.oHash = oHash = hash.create();
+			for (let i = 0; i < pad.length; i++) pad[i] ^= 106;
+			oHash.update(pad);
+		} catch (error) {
+			this.iHash.destroy();
+			oHash?.destroy();
+			throw error;
+		} finally {
+			clean(pad);
+			if (hashedKey) clean(hashedKey);
+		}
 	}
 	update(buf) {
 		aexists(this);
@@ -287,11 +379,11 @@ var _HMAC = class {
 		this.destroy();
 	}
 	digest() {
-		const out = new Uint8Array(this.oHash.outputLen);
-		this.digestInto(out);
-		return out;
+		aexists(this);
+		return _digestOutput(this);
 	}
 	_cloneInto(to) {
+		const existing = to;
 		to ||= Object.create(Object.getPrototypeOf(this), {});
 		const { oHash, iHash, finished, destroyed, blockLen, outputLen, canXOF } = this;
 		to = to;
@@ -300,8 +392,8 @@ var _HMAC = class {
 		to.blockLen = blockLen;
 		to.outputLen = outputLen;
 		to.canXOF = canXOF;
-		to.oHash = oHash._cloneInto(to.oHash);
-		to.iHash = iHash._cloneInto(to.iHash);
+		to.oHash = oHash._cloneInto(existing?.oHash);
+		to.iHash = iHash._cloneInto(existing?.iHash);
 		return to;
 	}
 	clone() {
@@ -314,12 +406,11 @@ var _HMAC = class {
 	}
 };
 var hmac = /* @__PURE__ */ (() => {
-	const hmac_ = ((hash, key, message) => new _HMAC(hash, key).update(message).digest());
+	const hmac_ = ((hash, key, message) => _hashOnce(new _HMAC(hash, key), message));
 	hmac_.create = (hash, key) => new _HMAC(hash, key);
 	return hmac_;
 })();
-//#endregion
-//#region node_modules/@noble/hashes/hkdf.js
+// node_modules/@noble/hashes/hkdf.js
 /**
 * HKDF (RFC 5869): extract + expand in one step.
 * See {@link https://soatok.blog/2021/11/17/understanding-hkdf/}.
@@ -414,12 +505,12 @@ function expand(hash, prk, info, length = 32, _recycled) {
 */
 var hkdf = (hash, ikm, salt, info, length) => {
 	ahash(hash);
+	anumber(length, "length");
 	if (salt === void 0) salt = new Uint8Array(hash.outputLen);
 	const HMAC = hmac.create(hash, salt).update(ikm);
 	return expand(hash, HMAC.digest(), info, length, HMAC);
 };
-//#endregion
-//#region node_modules/@noble/hashes/_u64.js
+// node_modules/@noble/hashes/_u64.js
 var fromNumH = (n) => n / 2 ** 32 | 0;
 var fromNumL = (n) => n >>> 0;
 function setU64FromNum(view, byteOffset, n, isLE) {
@@ -428,46 +519,11 @@ function setU64FromNum(view, byteOffset, n, isLE) {
 	view.setUint32(byteOffset, isLE ? l : h, isLE);
 	view.setUint32(byteOffset + 4, isLE ? h : l, isLE);
 }
-//#endregion
-//#region node_modules/@noble/hashes/_md.js
+// node_modules/@noble/hashes/_md.js
 /**
 * Internal Merkle-Damgard hash utils.
 * @module
 */
-/**
-* Shared 32-bit conditional boolean primitive reused by SHA-256, SHA-1, and MD5 `F`.
-* Returns bits from `b` when `a` is set, otherwise from `c`.
-* The XOR form is equivalent to MD5's `F(X,Y,Z) = XY v not(X)Z` because the masked terms never
-* set the same bit.
-* @param a - selector word
-* @param b - word chosen when selector bit is set
-* @param c - word chosen when selector bit is clear
-* @returns Mixed 32-bit word.
-* @example
-* Combine three words with the shared 32-bit choice primitive.
-* ```ts
-* Chi(0xffffffff, 0x12345678, 0x87654321);
-* ```
-*/
-function Chi(a, b, c) {
-	return a & b ^ ~a & c;
-}
-/**
-* Shared 32-bit majority primitive reused by SHA-256 and SHA-1.
-* Returns bits shared by at least two inputs.
-* @param a - first input word
-* @param b - second input word
-* @param c - third input word
-* @returns Mixed 32-bit word.
-* @example
-* Combine three words with the shared 32-bit majority primitive.
-* ```ts
-* Maj(0xffffffff, 0x12345678, 0x87654321);
-* ```
-*/
-function Maj(a, b, c) {
-	return a & b ^ a & c ^ b & c;
-}
 /**
 * Merkle-Damgard hash construction base class.
 * Could be used to create MD5, RIPEMD, SHA1, SHA2.
@@ -499,6 +555,10 @@ var HashMD = class {
 	pos = 0;
 	destroyed = false;
 	constructor(blockLen, outputLen, padOffset, isLE) {
+		anumber(blockLen, "blockLen");
+		anumber(outputLen, "outputLen");
+		anumber(padOffset, "padOffset");
+		abool(isLE, "isLE");
 		this.blockLen = blockLen;
 		this.outputLen = outputLen;
 		this.padOffset = padOffset;
@@ -515,6 +575,14 @@ var HashMD = class {
 		for (let pos = 0; pos < len;) {
 			const take = Math.min(blockLen - this.pos, len - pos);
 			if (take === blockLen) {
+				if (len - pos < 2 * blockLen && data.byteLength - pos >= blockLen) {
+					buffer.set(len === blockLen ? data : data.subarray(pos, pos + blockLen));
+					this.process(view, 0);
+					buffer.fill(0);
+					pos += blockLen;
+					processed = true;
+					continue;
+				}
 				const dataView = createView(data);
 				for (; blockLen <= len - pos; pos += blockLen) this.process(dataView, pos);
 				processed = true;
@@ -548,12 +616,24 @@ var HashMD = class {
 		setU64FromNum(view, blockLen - 8, this.length * 8, isLE);
 		this.process(view, 0);
 		this.roundClean();
-		const oview = out === buffer ? view : createView(out);
 		const len = this.outputLen;
 		const outLen = len / 4;
 		const state = this.get();
 		if (len % 4 || outLen > state.length) throw new Error("invalid outputLen");
-		for (let i = 0; i < outLen; i++) oview.setUint32(4 * i, state[i], isLE);
+		for (let i = 0, p = 0; i < outLen; i++, p += 4) {
+			const w = state[i];
+			if (isLE) {
+				out[p] = w;
+				out[p + 1] = w >>> 8;
+				out[p + 2] = w >>> 16;
+				out[p + 3] = w >>> 24;
+			} else {
+				out[p] = w >>> 24;
+				out[p + 1] = w >>> 16;
+				out[p + 2] = w >>> 8;
+				out[p + 3] = w;
+			}
+		}
 	}
 	digest() {
 		const { buffer, outputLen } = this;
@@ -579,21 +659,40 @@ var HashMD = class {
 * Initial SHA-2 state: fractional parts of square roots of first 16 primes 2..53.
 * Check out `test/misc/sha2-gen-iv.js` for recomputation guide.
 */
+/**
+* Derives the first 32 fractional bits of `fn(p)` for the first `out.length` primes `p`, verified
+* against a 32-bit rolling checksum (`31 * h + w`) so a broken root implementation fails fast.
+* @param out - destination typed array to fill
+* @param fn - root function (`Math.sqrt` or `Math.cbrt`)
+* @param check - expected 32-bit signed polynomial checksum over the derived words
+* @returns The filled `out` array.
+* @throws If the derived words fail the integrity checksum. {@link Error}
+* @example
+* ```ts
+* import { _primeRoots } from '@noble/hashes/_md.js';
+* const iv = _primeRoots(new Uint32Array(8), Math.sqrt, -1516613119);
+* ```
+* @internal
+*/
+function _primeRoots(out, fn, check) {
+	let h = 0;
+	for (let p = 2, i = 0; i < out.length; p++) {
+		let d = 2;
+		while (p % d) d++;
+		if (d === p) {
+			const w = fn(p) % 1 * 2 ** 32 | 0;
+			out[i++] = w;
+			h = (h << 5) - h + w | 0;
+		}
+	}
+	if (h !== check) throw new Error("invalid SHA2 constants");
+	return out;
+}
 /** Initial SHA256 state from RFC 6234 §6.1: the first 32 bits of the fractional parts of the
 * square roots of the first eight prime numbers. Exported as a shared table; callers must treat
 * it as read-only because constructors copy words from it by index. */
-var SHA256_IV = /* @__PURE__ */ Uint32Array.from([
-	1779033703,
-	3144134277,
-	1013904242,
-	2773480762,
-	1359893119,
-	2600822924,
-	528734635,
-	1541459225
-]);
-//#endregion
-//#region node_modules/@noble/hashes/sha2.js
+var SHA256_IV = /* @__PURE__ */ _primeRoots(/* @__PURE__ */ new Uint32Array(8), Math.sqrt, -0x5a65adff);
+// node_modules/@noble/hashes/sha2.js
 /**
 * SHA2 hash function. A.k.a. sha256, sha384, sha512, sha512_224, sha512_256.
 * SHA256 is the fastest hash implementable in JS, even faster than Blake3.
@@ -604,163 +703,140 @@ var SHA256_IV = /* @__PURE__ */ Uint32Array.from([
 /**
 * SHA-224 / SHA-256 round constants from RFC 6234 §5.1: the first 32 bits
 * of the cube roots of the first 64 primes (2..311).
+* Derived at import time with a 32-bit integrity checksum (~6,483-ULP margin to nearest boundary).
 */
-var SHA256_K = /* @__PURE__ */ Uint32Array.from([
-	1116352408,
-	1899447441,
-	3049323471,
-	3921009573,
-	961987163,
-	1508970993,
-	2453635748,
-	2870763221,
-	3624381080,
-	310598401,
-	607225278,
-	1426881987,
-	1925078388,
-	2162078206,
-	2614888103,
-	3248222580,
-	3835390401,
-	4022224774,
-	264347078,
-	604807628,
-	770255983,
-	1249150122,
-	1555081692,
-	1996064986,
-	2554220882,
-	2821834349,
-	2952996808,
-	3210313671,
-	3336571891,
-	3584528711,
-	113926993,
-	338241895,
-	666307205,
-	773529912,
-	1294757372,
-	1396182291,
-	1695183700,
-	1986661051,
-	2177026350,
-	2456956037,
-	2730485921,
-	2820302411,
-	3259730800,
-	3345764771,
-	3516065817,
-	3600352804,
-	4094571909,
-	275423344,
-	430227734,
-	506948616,
-	659060556,
-	883997877,
-	958139571,
-	1322822218,
-	1537002063,
-	1747873779,
-	1955562222,
-	2024104815,
-	2227730452,
-	2361852424,
-	2428436474,
-	2756734187,
-	3204031479,
-	3329325298
-]);
-/** Reusable SHA-224 / SHA-256 message schedule buffer `W_t` from RFC 6234 §6.2 step 1. */
-var SHA256_W = /* @__PURE__ */ new Uint32Array(64);
+var SHA256_K = /* @__PURE__ */ _primeRoots(/* @__PURE__ */ new Int32Array(64), Math.cbrt, -366505483);
+/**
+* Reusable 16-word rolling SHA-224 / SHA-256 message schedule (off-heap Int32Array avoids
+* V8 on-heap pointer arithmetic and JSC bit-31 deopts). Shared with the short one-shot path.
+*/
+var SHA256_W = /* @__PURE__ */ new Int32Array(/* @__PURE__ */ new ArrayBuffer(64));
+var sha256OneShotBusy = false;
+function setBig32(out, pos, word) {
+	out[pos] = word >>> 24;
+	out[pos + 1] = word >>> 16;
+	out[pos + 2] = word >>> 8;
+	out[pos + 3] = word;
+}
+/** Reusable SHA-224 / SHA-256 chaining state for short one-shot calls. */
+var SHA256_S = /* @__PURE__ */ new Int32Array(8);
+function sha256Compress(S, W) {
+	let A = S[0], B = S[1], C = S[2], D = S[3], E = S[4], F = S[5], G = S[6], H = S[7];
+	let T1 = 0, T2 = 0;
+	for (let i = 0; i < 64; i += 2) {
+		const j = i & 15;
+		let w0 = W[j];
+		if (i >= 16) {
+			const W15 = W[j + 1 & 15], W2 = W[j + 14 & 15];
+			w0 = (w0 + ((W15 >>> 7 | W15 << 25) ^ (W15 >>> 18 | W15 << 14) ^ W15 >>> 3) | 0) + (W[j + 9 & 15] + ((W2 >>> 17 | W2 << 15) ^ (W2 >>> 19 | W2 << 13) ^ W2 >>> 10) | 0) | 0;
+			W[j] = w0;
+		}
+		T1 = ((H + SHA256_K[i] | 0) + w0 | 0) + (G ^ E & (F ^ G)) | 0;
+		T1 = T1 + ((E >>> 6 | E << 26) ^ (E >>> 11 | E << 21) ^ (E >>> 25 | E << 7)) | 0;
+		T2 = ((A >>> 2 | A << 30) ^ (A >>> 13 | A << 19) ^ (A >>> 22 | A << 10)) + (A & B ^ C & (A ^ B)) | 0;
+		H = G;
+		G = F;
+		F = E;
+		E = D + T1 | 0;
+		D = C;
+		C = B;
+		B = A;
+		A = T1 + T2 | 0;
+		const j1 = i + 1 & 15;
+		let w1 = W[j1];
+		if (i >= 16) {
+			const W15 = W[j1 + 1 & 15], W2 = W[j1 + 14 & 15];
+			w1 = (w1 + ((W15 >>> 7 | W15 << 25) ^ (W15 >>> 18 | W15 << 14) ^ W15 >>> 3) | 0) + (W[j1 + 9 & 15] + ((W2 >>> 17 | W2 << 15) ^ (W2 >>> 19 | W2 << 13) ^ W2 >>> 10) | 0) | 0;
+			W[j1] = w1;
+		}
+		T1 = ((H + SHA256_K[i + 1] | 0) + w1 | 0) + (G ^ E & (F ^ G)) | 0;
+		T1 = T1 + ((E >>> 6 | E << 26) ^ (E >>> 11 | E << 21) ^ (E >>> 25 | E << 7)) | 0;
+		T2 = ((A >>> 2 | A << 30) ^ (A >>> 13 | A << 19) ^ (A >>> 22 | A << 10)) + (A & B ^ C & (A ^ B)) | 0;
+		H = G;
+		G = F;
+		F = E;
+		E = D + T1 | 0;
+		D = C;
+		C = B;
+		B = A;
+		A = T1 + T2 | 0;
+	}
+	S[0] = A + S[0] | 0;
+	S[1] = B + S[1] | 0;
+	S[2] = C + S[2] | 0;
+	S[3] = D + S[3] | 0;
+	S[4] = E + S[4] | 0;
+	S[5] = F + S[5] | 0;
+	S[6] = G + S[6] | 0;
+	S[7] = H + S[7] | 0;
+}
+function sha256OneShotCore(input, len, IV, outputLen, W, S) {
+	S.set(IV);
+	for (let start = 0;; start += 64) {
+		const blockLen = Math.min(64, Math.max(0, len - start));
+		let pos = 0;
+		for (; pos + 4 <= blockLen; pos += 4) {
+			const offset = start + pos;
+			W[pos >>> 2] = input[offset] << 24 | input[offset + 1] << 16 | input[offset + 2] << 8 | input[offset + 3];
+		}
+		for (let i = pos >>> 2; i < 16; i++) W[i] = 0;
+		let word = 0;
+		let shift = 24;
+		for (; pos < blockLen; pos++, shift -= 8) word |= input[start + pos] << shift;
+		if (len >= start && blockLen < 64) W[pos >>> 2] = word | 128 << shift;
+		const last = len - start < 56;
+		if (last) W[15] = len * 8;
+		sha256Compress(S, W);
+		if (last) break;
+	}
+	const out = new Uint8Array(outputLen);
+	for (let pos = 0; pos < outputLen; pos += 4) setBig32(out, pos, S[pos >>> 2]);
+	return out;
+}
+function sha256HashOneShot(input, len, IV, outputLen) {
+	const shared = !sha256OneShotBusy;
+	const W = shared ? SHA256_W : /* @__PURE__ */ new Int32Array(16);
+	const S = shared ? SHA256_S : /* @__PURE__ */ new Int32Array(8);
+	if (shared) sha256OneShotBusy = true;
+	try {
+		return sha256OneShotCore(input, len, IV, outputLen, W, S);
+	} finally {
+		for (let i = 0; i < 16; i++) W[i] = 0;
+		for (let i = 0; i < 8; i++) S[i] = 0;
+		if (shared) sha256OneShotBusy = false;
+	}
+}
+function sha256Wrap(stateful, IV) {
+	const outputLen = stateful.outputLen;
+	return _wrapShortHash(stateful, 119, (input, len) => sha256HashOneShot(input, len, IV, outputLen));
+}
 /** Internal SHA-224 / SHA-256 compression engine from RFC 6234 §6.2. */
 var SHA2_32B = class extends HashMD {
-	A = 0;
-	B = 0;
-	C = 0;
-	D = 0;
-	E = 0;
-	F = 0;
-	G = 0;
-	H = 0;
+	S;
 	constructor(outputLen, IV) {
 		super(64, outputLen, 8, false);
-		this.A = IV[0] | 0;
-		this.B = IV[1] | 0;
-		this.C = IV[2] | 0;
-		this.D = IV[3] | 0;
-		this.E = IV[4] | 0;
-		this.F = IV[5] | 0;
-		this.G = IV[6] | 0;
-		this.H = IV[7] | 0;
+		const S = /* @__PURE__ */ new Int32Array(8);
+		S.set(IV);
+		this.S = S;
 	}
 	get() {
-		const { A, B, C, D, E, F, G, H } = this;
-		return [
-			A,
-			B,
-			C,
-			D,
-			E,
-			F,
-			G,
-			H
-		];
-	}
-	set(A, B, C, D, E, F, G, H) {
-		this.A = A | 0;
-		this.B = B | 0;
-		this.C = C | 0;
-		this.D = D | 0;
-		this.E = E | 0;
-		this.F = F | 0;
-		this.G = G | 0;
-		this.H = H | 0;
+		return this.S;
 	}
 	_cloneInto(to) {
-		(to ||= new this.constructor()).set(...this.get());
+		(to ||= new this.constructor()).S.set(this.S);
 		return this._cloneIntoMeta(to);
 	}
 	process(view, offset) {
-		for (let i = 0; i < 16; i++, offset += 4) SHA256_W[i] = view.getUint32(offset, false);
-		for (let i = 16; i < 64; i++) {
-			const W15 = SHA256_W[i - 15];
-			const W2 = SHA256_W[i - 2];
-			const s0 = rotr(W15, 7) ^ rotr(W15, 18) ^ W15 >>> 3;
-			const s1 = rotr(W2, 17) ^ rotr(W2, 19) ^ W2 >>> 10;
-			SHA256_W[i] = s1 + SHA256_W[i - 7] + s0 + SHA256_W[i - 16] | 0;
-		}
-		let { A, B, C, D, E, F, G, H } = this;
-		for (let i = 0; i < 64; i++) {
-			const sigma1 = rotr(E, 6) ^ rotr(E, 11) ^ rotr(E, 25);
-			const T1 = H + sigma1 + Chi(E, F, G) + SHA256_K[i] + SHA256_W[i] | 0;
-			const T2 = (rotr(A, 2) ^ rotr(A, 13) ^ rotr(A, 22)) + Maj(A, B, C) | 0;
-			H = G;
-			G = F;
-			F = E;
-			E = D + T1 | 0;
-			D = C;
-			C = B;
-			B = A;
-			A = T1 + T2 | 0;
-		}
-		A = A + this.A | 0;
-		B = B + this.B | 0;
-		C = C + this.C | 0;
-		D = D + this.D | 0;
-		E = E + this.E | 0;
-		F = F + this.F | 0;
-		G = G + this.G | 0;
-		H = H + this.H | 0;
-		this.set(A, B, C, D, E, F, G, H);
+		for (let i = 0; i < 16; i++, offset += 4) SHA256_W[i] = view.getInt32(offset, false);
+		sha256Compress(this.S, SHA256_W);
 	}
 	roundClean() {
-		clean(SHA256_W);
+		for (let i = 0; i < 16; i++) SHA256_W[i] = 0;
 	}
 	destroy() {
 		this.destroyed = true;
-		this.set(0, 0, 0, 0, 0, 0, 0, 0);
-		clean(this.buffer);
+		this.buffer.fill(0);
+		for (let i = 0; i < 8; i++) this.S[i] = 0;
 	}
 };
 /** Internal SHA-256 hash class grounded in RFC 6234 §6.2. */
@@ -785,6 +861,5 @@ var _SHA256 = class extends SHA2_32B {
 * sha256(new Uint8Array([97, 98, 99]));
 * ```
 */
-var sha256 = /* @__PURE__ */ createHasher(() => new _SHA256(), /* @__PURE__ */ oidNist(1));
-//#endregion
+var sha256 = /* @__PURE__ */ sha256Wrap(/* @__PURE__ */ _createHasher(() => new _SHA256(), /* @__PURE__ */ oidNist(1)), SHA256_IV);
 export { hkdf as n, sha256 as t };

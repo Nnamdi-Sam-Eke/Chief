@@ -1,4 +1,4 @@
-//#region node_modules/@noble/ciphers/utils.js
+// node_modules/@noble/ciphers/utils.js
 /*! noble-ciphers - MIT License (c) 2023 Paul Miller (paulmillr.com) */
 /**
 * Checks if something is Uint8Array. Be careful: nodejs Buffer will return true.
@@ -176,7 +176,7 @@ var isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).bu
 * ```
 */
 function byteSwap(word) {
-	return word << 24 & 4278190080 | word << 8 & 16711680 | word >>> 8 & 65280 | word >>> 24 & 255;
+	return word << 24 & 0xff000000 | word << 8 & 0xff0000 | word >>> 8 & 65280 | word >>> 24 & 255;
 }
 /**
 * Byte-swaps every word of a Uint32Array in place.
@@ -417,10 +417,7 @@ function wrapMacConstructor(keyLen, macCons, fromMsg) {
 var wrapCipher = (params, constructor) => {
 	function wrappedCipher(key, ...args) {
 		abytes(key, void 0, "key");
-		if (params.nonceLength !== void 0) {
-			const nonce = args[0];
-			abytes(nonce, params.varSizeNonce ? void 0 : params.nonceLength, "nonce");
-		}
+		if (params.nonceLength !== void 0) abytes(args[0], params.varSizeNonce ? void 0 : params.nonceLength, "nonce");
 		const tagl = params.tagLength;
 		const aadStart = params.nonceLength !== void 0 ? 1 : 0;
 		if (!params.withAAD) {
@@ -617,8 +614,7 @@ function managedNonce(fn, randomBytes_ = randomBytes) {
 	if ("withAAD" in fn) res.withAAD = fn.withAAD;
 	return res;
 }
-//#endregion
-//#region node_modules/@noble/ciphers/_arx.js
+// node_modules/@noble/ciphers/_arx.js
 /**
 * Basic utils for ARX (add-rotate-xor) salsa and chacha ciphers.
 
@@ -800,8 +796,7 @@ function createCipher(core, opts) {
 		}
 	};
 }
-//#endregion
-//#region node_modules/@noble/ciphers/_poly1305.js
+// node_modules/@noble/ciphers/_poly1305.js
 /**
 * Poly1305 ({@link https://cr.yp.to/mac/poly1305-20050329.pdf | PDF},
 * {@link https://en.wikipedia.org/wiki/Poly1305 | wiki})
@@ -1094,8 +1089,7 @@ var Poly1305 = class {
 * ```
 */
 var poly1305 = /* @__PURE__ */ wrapMacConstructor(32, (key) => new Poly1305(key));
-//#endregion
-//#region node_modules/@noble/ciphers/chacha.js
+// node_modules/@noble/ciphers/chacha.js
 /**
 * ChaCha stream cipher, released
 * in 2008. Developed after Salsa20, ChaCha aims to increase diffusion per round.
@@ -1362,5 +1356,4 @@ var xchacha20poly1305 = /* @__PURE__ */ wrapCipher({
 	tagLength: 16,
 	withAAD: true
 }, /* @__PURE__ */ _poly1305_aead(xchacha20));
-//#endregion
 export { utf8ToBytes as a, managedNonce as i, bytesToHex as n, hexToBytes as r, xchacha20poly1305 as t };

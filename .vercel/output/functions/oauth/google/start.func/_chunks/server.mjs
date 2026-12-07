@@ -1,10 +1,10 @@
-import { A as jwtVerify, k as importJWK, p as createAuthMiddleware } from "../_libs/@better-auth/core+[...].mjs";
-import { a as bearer, c as getSessionFromCtx, d as setRequestCookie, i as genericOAuth, l as setSessionCookie, o as betterAuth, r as tanstackStartCookies, s as handleOAuthUserInfo, u as parseSetCookieHeader } from "../_libs/better-auth+[...].mjs";
-import { a as PostgresIntrospector, i as PostgresAdapter, o as PostgresQueryCompiler, s as CompiledQuery } from "../_libs/@better-auth/kysely-adapter+[...].mjs";
-import { t as Pool } from "../_libs/pg.mjs";
-import { n as getPglite, t as ensureDbReady } from "./db.mjs";
+import { a as handleOAuthUserInfo, c as parseSetCookieHeader, i as betterAuth, l as setRequestCookie, n as genericOAuth, o as getSessionFromCtx, r as bearer, s as setSessionCookie, t as tanstackStartCookies } from "../_libs/better-auth+defu+jose+zod.mjs";
 import { randomBytes } from "node:crypto";
-//#region src/lib/auth/gate-identity.server.ts
+import { Pool } from "../_libs/pg.mjs";
+import { n as getPglite, t as ensureDbReady } from "./db.mjs";
+import { J as importJWK, Y as jwtVerify, l as createAuthMiddleware } from "../_libs/@better-auth/core+[...].mjs";
+import { a as PostgresIntrospector, i as PostgresAdapter, o as PostgresQueryCompiler, s as CompiledQuery } from "../_libs/@better-auth/kysely-adapter+[...].mjs";
+// src/lib/auth/gate-identity.server.ts
 var GATE_IDENTITY_HEADER = "x-grok-identity";
 var GATE_JWKS_PATH = "/__gate/identity-key";
 var JWKS_CACHE_TTL_MS = 3e5;
@@ -121,8 +121,7 @@ async function gateIdentityFromHeaders(headers, jwksFetch) {
 		getKey: gateKeyResolver(endpoints.jwksUrl, jwksFetch)
 	});
 }
-//#endregion
-//#region src/lib/auth/gate-session.server.ts
+// src/lib/auth/gate-session.server.ts
 var GATE_PROVIDER_ID = "grok-gate";
 var GATE_ACCOUNT_ISSUER = "https://grok.com";
 var LOG = "[gate-identity]";
@@ -295,8 +294,7 @@ function gateIdentitySessions() {
 		}] }
 	};
 }
-//#endregion
-//#region src/lib/auth/providers.ts
+// src/lib/auth/providers.ts
 var GROK_PROVIDERS = [{
 	providerId: "grok-google",
 	idp: "google",
@@ -306,8 +304,7 @@ var GROK_PROVIDERS = [{
 	idp: "twitter",
 	label: "X"
 }];
-//#endregion
-//#region src/lib/auth/pglite-dialect.ts
+// src/lib/auth/pglite-dialect.ts
 /** Factory used by `auth/server.ts`: `pgliteDialect(() => getPglite())`. */
 function pgliteDialect(getClient) {
 	return {
@@ -388,8 +385,7 @@ var PGliteConnection = class {
 * `https://<preview-host>/api/auth/oauth2/callback/...` the broker allows.
 */
 var PREVIEW_ALLOWED_HOSTS = ["*.grok-sandbox.com"];
-//#endregion
-//#region src/lib/auth/server.ts
+// src/lib/auth/server.ts
 /**
 * Self-hosted Better Auth for THIS app (server-only).
 *
@@ -533,5 +529,4 @@ var auth = betterAuth({
 		tanstackStartCookies()
 	]
 });
-//#endregion
-export { authConfigured as n, gateIdentityEnabled as r, auth as t };
+export { auth as t };

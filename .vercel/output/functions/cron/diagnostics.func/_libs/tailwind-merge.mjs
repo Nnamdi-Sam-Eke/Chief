@@ -1,4 +1,4 @@
-//#region node_modules/tailwind-merge/dist/bundle-mjs.mjs
+// node_modules/tailwind-merge/dist/bundle-mjs.mjs
 /**
 * Concatenates two arrays faster than the array spread operator.
 */
@@ -82,18 +82,12 @@ var createClassMap = (config) => {
 };
 var processClassGroups = (classGroups, theme) => {
 	const classMap = createClassPartObject();
-	for (const classGroupId in classGroups) {
-		const group = classGroups[classGroupId];
-		processClassesRecursively(group, classMap, classGroupId, theme);
-	}
+	for (const classGroupId in classGroups) processClassesRecursively(classGroups[classGroupId], classMap, classGroupId, theme);
 	return classMap;
 };
 var processClassesRecursively = (classGroup, classPartObject, classGroupId, theme) => {
 	const len = classGroup.length;
-	for (let i = 0; i < len; i++) {
-		const classDefinition = classGroup[i];
-		processClassDefinition(classDefinition, classPartObject, classGroupId, theme);
-	}
+	for (let i = 0; i < len; i++) processClassDefinition(classGroup[i], classPartObject, classGroupId, theme);
 };
 var processClassDefinition = (classDefinition, classPartObject, classGroupId, theme) => {
 	if (typeof classDefinition === "string") {
@@ -216,6 +210,12 @@ var createParseClassName = (config) => {
 			else if (currentCharacter === "]") bracketDepth--;
 			else if (currentCharacter === "(") parenDepth++;
 			else if (currentCharacter === ")") parenDepth--;
+			else if (currentCharacter === "\\") index++;
+			else if (currentCharacter === "\"" || currentCharacter === "'") while (++index < len) {
+				const quotedCharacter = className[index];
+				if (quotedCharacter === "\\") index++;
+				else if (quotedCharacter === currentCharacter) break;
+			}
 		}
 		const baseClassNameWithImportantModifier = modifiers.length === 0 ? className : className.slice(modifierStart);
 		let baseClassName = baseClassNameWithImportantModifier;
@@ -227,7 +227,8 @@ var createParseClassName = (config) => {
 			baseClassName = baseClassNameWithImportantModifier.slice(1);
 			hasImportantModifier = true;
 		}
-		const maybePostfixModifierPosition = postfixModifierPosition && postfixModifierPosition > modifierStart ? postfixModifierPosition - modifierStart : void 0;
+		const importantModifierOffset = hasImportantModifier && baseClassNameWithImportantModifier.startsWith(IMPORTANT_MODIFIER) ? 1 : 0;
+		const maybePostfixModifierPosition = postfixModifierPosition && postfixModifierPosition > modifierStart ? postfixModifierPosition - modifierStart - importantModifierOffset : void 0;
 		return createResultObject(modifiers, hasImportantModifier, baseClassName, maybePostfixModifierPosition);
 	};
 	if (prefix) {
@@ -406,14 +407,17 @@ var fallbackThemeArr = [];
 var fromTheme = (key) => {
 	const themeGetter = (theme) => theme[key] || fallbackThemeArr;
 	themeGetter.isThemeGetter = true;
+	themeGetter.themeKey = key;
 	return themeGetter;
 };
 var arbitraryValueRegex = /^\[(?:(\w[\w-]*):)?(.+)\]$/i;
 var arbitraryVariableRegex = /^\((?:(\w[\w-]*):)?(.+)\)$/i;
 var fractionRegex = /^\d+(?:\.\d+)?\/\d+(?:\.\d+)?$/;
 var tshirtUnitRegex = /^(\d+(\.\d+)?)?(xs|sm|md|lg|xl)$/;
-var lengthUnitRegex = /\d+(%|px|r?em|[sdl]?v([hwib]|min|max)|pt|pc|in|cm|mm|cap|ch|ex|r?lh|cq(w|h|i|b|min|max))|\b(calc|min|max|clamp)\(.+\)|^0$/;
-var colorFunctionRegex = /^(rgba?|hsla?|hwb|(ok)?(lab|lch)|color-mix)\(.+\)$/;
+var lengthUnitRegex = /\d+(%|px|r?em|[sdl]?v([hwib]|min|max)|pt|pc|in|cm|mm|Q|cap|ch|ex|r?lh|cq(w|h|i|b|min|max))|\b(calc|min|max|clamp)\(.+\)|^--spacing\(.+\)|^0$/;
+var fontRelativeLengthRegex = /^[+-]?(?:\d*\.)?\d+(?:[eE][+-]?\d+)?(?:r?ic|r(?:cap|ch|ex))$/;
+var colorFunctionRegex = /^(rgba?|hsla?|hwb|(ok)?(lab|lch)|color-mix|color|light-dark|contrast-color|device-cmyk|--alpha)\(.+\)$/i;
+var maskPositionRegex = /^(?:_*[+-]?(?:\d|\.\d)|[\w-]+\(|_*(?:inherit|initial|revert(?:-layer)?|unset)_*$)/i;
 var shadowRegex = /^(inset_)?-?((\d+)?\.?(\d+)[a-z]+|0)_-?((\d+)?\.?(\d+)[a-z]+|0)/;
 var imageRegex = /^(url|image|image-set|cross-fade|element|(repeating-)?(linear|radial|conic)-gradient)\(.+\)$/;
 var isFraction = (value) => fractionRegex.test(value);
@@ -422,7 +426,8 @@ var isInteger = (value) => !!value && Number.isInteger(Number(value));
 var isPercent = (value) => value.endsWith("%") && isNumber(value.slice(0, -1));
 var isTshirtSize = (value) => tshirtUnitRegex.test(value);
 var isAny = () => true;
-var isLengthOnly = (value) => lengthUnitRegex.test(value) && !colorFunctionRegex.test(value);
+var isLengthOnly = (value) => (lengthUnitRegex.test(value) || fontRelativeLengthRegex.test(value)) && !colorFunctionRegex.test(value);
+var isMaskPosition = (value) => maskPositionRegex.test(value) && !colorFunctionRegex.test(value);
 var isNever = () => false;
 var isShadow = (value) => shadowRegex.test(value);
 var isImage = (value) => imageRegex.test(value);
@@ -431,6 +436,7 @@ var isNamedContainerQuery = (value) => value.startsWith("@container") && (value[
 var isArbitrarySize = (value) => getIsArbitraryValue(value, isLabelSize, isNever);
 var isArbitraryValue = (value) => arbitraryValueRegex.test(value);
 var isArbitraryLength = (value) => getIsArbitraryValue(value, isLabelLength, isLengthOnly);
+var isArbitraryMaskPosition = (value) => getIsArbitraryValue(value, isLabelMaskPosition, isMaskPosition);
 var isArbitraryNumber = (value) => getIsArbitraryValue(value, isLabelNumber, isNumber);
 var isArbitraryWeight = (value) => getIsArbitraryValue(value, isLabelWeight, isAny);
 var isArbitraryFamilyName = (value) => getIsArbitraryValue(value, isLabelFamilyName, isNever);
@@ -439,6 +445,7 @@ var isArbitraryImage = (value) => getIsArbitraryValue(value, isLabelImage, isIma
 var isArbitraryShadow = (value) => getIsArbitraryValue(value, isLabelShadow, isShadow);
 var isArbitraryVariable = (value) => arbitraryVariableRegex.test(value);
 var isArbitraryVariableLength = (value) => getIsArbitraryVariable(value, isLabelLength);
+var isArbitraryVariableMaskPosition = (value) => getIsArbitraryVariable(value, isLabelMaskPosition, true);
 var isArbitraryVariableFamilyName = (value) => getIsArbitraryVariable(value, isLabelFamilyName);
 var isArbitraryVariablePosition = (value) => getIsArbitraryVariable(value, isLabelPosition);
 var isArbitraryVariableSize = (value) => getIsArbitraryVariable(value, isLabelSize);
@@ -465,6 +472,7 @@ var isLabelPosition = (label) => label === "position" || label === "percentage";
 var isLabelImage = (label) => label === "image" || label === "url";
 var isLabelSize = (label) => label === "length" || label === "size" || label === "bg-size";
 var isLabelLength = (label) => label === "length";
+var isLabelMaskPosition = (label) => label !== "color";
 var isLabelNumber = (label) => label === "number";
 var isLabelFamilyName = (label) => label === "family-name";
 var isLabelWeight = (label) => label === "number" || label === "weight";
@@ -582,6 +590,7 @@ var getDefaultConfig = () => {
 		"min",
 		"max",
 		"fr",
+		isNumber,
 		isArbitraryVariable,
 		isArbitraryValue
 	];
@@ -622,6 +631,7 @@ var getDefaultConfig = () => {
 		...scaleUnambiguousSpacing()
 	];
 	const scaleSizingInline = () => [
+		themeContainer,
 		isFraction,
 		"screen",
 		"full",
@@ -718,8 +728,8 @@ var getDefaultConfig = () => {
 	const scaleMaskImagePosition = () => [
 		isNumber,
 		isPercent,
-		isArbitraryVariablePosition,
-		isArbitraryPosition
+		isArbitraryVariableMaskPosition,
+		isArbitraryMaskPosition
 	];
 	const scaleBlur = () => [
 		"",
@@ -854,6 +864,7 @@ var getDefaultConfig = () => {
 			*/
 			columns: [{ columns: [
 				isNumber,
+				"auto",
 				isArbitraryValue,
 				isArbitraryVariable,
 				themeContainer
@@ -919,7 +930,12 @@ var getDefaultConfig = () => {
 			* Screen Reader Only
 			* @see https://tailwindcss.com/docs/display#screen-reader-only
 			*/
-			sr: ["sr-only", "not-sr-only"],
+			sr: ["sr-only"],
+			/**
+			* Not Screen Reader Only
+			* @see https://tailwindcss.com/docs/display#screen-reader-only
+			*/
+			"not-sr": ["not-sr-only"],
 			/**
 			* Floats
 			* @see https://tailwindcss.com/docs/float
@@ -948,6 +964,37 @@ var getDefaultConfig = () => {
 			* @see https://tailwindcss.com/docs/isolation
 			*/
 			isolation: ["isolate", "isolation-auto"],
+			/**
+			* Contain
+			* @see https://github.com/tailwindlabs/tailwindcss/pull/12993
+			*/
+			contain: [{ contain: [
+				"none",
+				"content",
+				"strict",
+				isArbitraryVariable,
+				isArbitraryValue
+			] }],
+			/**
+			* Contain Size
+			* @see https://github.com/tailwindlabs/tailwindcss/pull/12993
+			*/
+			"contain-size": [{ contain: ["size", "inline-size"] }],
+			/**
+			* Contain Layout
+			* @see https://github.com/tailwindlabs/tailwindcss/pull/12993
+			*/
+			"contain-layout": ["contain-layout"],
+			/**
+			* Contain Paint
+			* @see https://github.com/tailwindlabs/tailwindcss/pull/12993
+			*/
+			"contain-paint": ["contain-paint"],
+			/**
+			* Contain Style
+			* @see https://github.com/tailwindlabs/tailwindcss/pull/12993
+			*/
+			"contain-style": ["contain-style"],
 			/**
 			* Object Fit
 			* @see https://tailwindcss.com/docs/object-fit
@@ -1135,6 +1182,7 @@ var getDefaultConfig = () => {
 				"auto",
 				"initial",
 				"none",
+				isArbitraryVariable,
 				isArbitraryValue
 			] }],
 			/**
@@ -1431,32 +1479,32 @@ var getDefaultConfig = () => {
 			size: [{ size: scaleSizing() }],
 			/**
 			* Inline Size
-			* @see https://tailwindcss.com/docs/width
+			* @see https://tailwindcss.com/docs/inline-size
 			*/
 			"inline-size": [{ inline: ["auto", ...scaleSizingInline()] }],
 			/**
 			* Min-Inline Size
-			* @see https://tailwindcss.com/docs/min-width
+			* @see https://tailwindcss.com/docs/min-inline-size
 			*/
 			"min-inline-size": [{ "min-inline": ["auto", ...scaleSizingInline()] }],
 			/**
 			* Max-Inline Size
-			* @see https://tailwindcss.com/docs/max-width
+			* @see https://tailwindcss.com/docs/max-inline-size
 			*/
 			"max-inline-size": [{ "max-inline": ["none", ...scaleSizingInline()] }],
 			/**
 			* Block Size
-			* @see https://tailwindcss.com/docs/height
+			* @see https://tailwindcss.com/docs/block-size
 			*/
 			"block-size": [{ block: ["auto", ...scaleSizingBlock()] }],
 			/**
 			* Min-Block Size
-			* @see https://tailwindcss.com/docs/min-height
+			* @see https://tailwindcss.com/docs/min-block-size
 			*/
 			"min-block-size": [{ "min-block": ["auto", ...scaleSizingBlock()] }],
 			/**
 			* Max-Block Size
-			* @see https://tailwindcss.com/docs/max-height
+			* @see https://tailwindcss.com/docs/max-block-size
 			*/
 			"max-block-size": [{ "max-block": ["none", ...scaleSizingBlock()] }],
 			/**
@@ -1516,6 +1564,7 @@ var getDefaultConfig = () => {
 			"max-h": [{ "max-h": [
 				"screen",
 				"lh",
+				"none",
 				...scaleSizing()
 			] }],
 			/**
@@ -1562,6 +1611,7 @@ var getDefaultConfig = () => {
 				"extra-expanded",
 				"ultra-expanded",
 				isPercent,
+				isArbitraryVariable,
 				isArbitraryValue
 			] }],
 			/**
@@ -1577,7 +1627,7 @@ var getDefaultConfig = () => {
 			* Font Feature Settings
 			* @see https://tailwindcss.com/docs/font-feature-settings
 			*/
-			"font-features": [{ "font-features": [isArbitraryValue] }],
+			"font-features": [{ "font-features": [isArbitraryVariable, isArbitraryValue] }],
 			/**
 			* Font Variant Numeric
 			* @see https://tailwindcss.com/docs/font-variant-numeric
@@ -1625,13 +1675,17 @@ var getDefaultConfig = () => {
 				isNumber,
 				"none",
 				isArbitraryVariable,
-				isArbitraryNumber
+				isArbitraryValue
 			] }],
 			/**
 			* Line Height
 			* @see https://tailwindcss.com/docs/line-height
 			*/
-			leading: [{ leading: [themeLeading, ...scaleUnambiguousSpacing()] }],
+			leading: [{ leading: [
+				"none",
+				themeLeading,
+				...scaleUnambiguousSpacing()
+			] }],
 			/**
 			* List Style Image
 			* @see https://tailwindcss.com/docs/list-style-image
@@ -1703,7 +1757,8 @@ var getDefaultConfig = () => {
 				isNumber,
 				"from-font",
 				"auto",
-				isArbitraryVariable,
+				isArbitraryVariableLength,
+				isArbitraryVariablePosition,
 				isArbitraryLength
 			] }],
 			/**
@@ -1735,11 +1790,12 @@ var getDefaultConfig = () => {
 			* Text Overflow
 			* @see https://tailwindcss.com/docs/text-overflow
 			*/
-			"text-overflow": [
-				"truncate",
-				"text-ellipsis",
-				"text-clip"
-			],
+			"text-overflow": ["text-ellipsis", "text-clip"],
+			/**
+			* Truncate
+			* @see https://tailwindcss.com/docs/text-overflow
+			*/
+			truncate: ["truncate"],
 			/**
 			* Text Wrap
 			* @see https://tailwindcss.com/docs/text-wrap
@@ -1900,6 +1956,7 @@ var getDefaultConfig = () => {
 						isArbitraryValue
 					],
 					conic: [
+						"",
 						isInteger,
 						isArbitraryVariable,
 						isArbitraryValue
@@ -2210,6 +2267,7 @@ var getDefaultConfig = () => {
 			*/
 			shadow: [{ shadow: [
 				"",
+				"inner",
 				"none",
 				themeShadow,
 				isArbitraryVariableShadow,
@@ -2340,7 +2398,11 @@ var getDefaultConfig = () => {
 			* Mask Image
 			* @see https://tailwindcss.com/docs/mask-image
 			*/
-			"mask-image-linear-pos": [{ "mask-linear": [isNumber] }],
+			"mask-image-linear-pos": [{ "mask-linear": [
+				isNumber,
+				isArbitraryVariable,
+				isArbitraryValue
+			] }],
 			"mask-image-linear-from-pos": [{ "mask-linear-from": scaleMaskImagePosition() }],
 			"mask-image-linear-to-pos": [{ "mask-linear-to": scaleMaskImagePosition() }],
 			"mask-image-linear-from-color": [{ "mask-linear-from": scaleColor() }],
@@ -2374,13 +2436,17 @@ var getDefaultConfig = () => {
 			"mask-image-radial-to-pos": [{ "mask-radial-to": scaleMaskImagePosition() }],
 			"mask-image-radial-from-color": [{ "mask-radial-from": scaleColor() }],
 			"mask-image-radial-to-color": [{ "mask-radial-to": scaleColor() }],
-			"mask-image-radial-shape": [{ "mask-radial": ["circle", "ellipse"] }],
+			"mask-image-radial-shape": [{ mask: ["circle", "ellipse"] }],
 			"mask-image-radial-size": [{ "mask-radial": [{
 				closest: ["side", "corner"],
 				farthest: ["side", "corner"]
 			}] }],
-			"mask-image-radial-pos": [{ "mask-radial-at": scalePosition() }],
-			"mask-image-conic-pos": [{ "mask-conic": [isNumber] }],
+			"mask-image-radial-pos": [{ "mask-radial-at": scalePositionWithArbitrary() }],
+			"mask-image-conic-pos": [{ "mask-conic": [
+				isNumber,
+				isArbitraryVariable,
+				isArbitraryValue
+			] }],
 			"mask-image-conic-from-pos": [{ "mask-conic-from": scaleMaskImagePosition() }],
 			"mask-image-conic-to-pos": [{ "mask-conic-to": scaleMaskImagePosition() }],
 			"mask-image-conic-from-color": [{ "mask-conic-from": scaleColor() }],
@@ -2814,6 +2880,17 @@ var getDefaultConfig = () => {
 			*/
 			"transform-style": [{ transform: ["3d", "flat"] }],
 			/**
+			* Transform Box
+			* @see https://github.com/tailwindlabs/tailwindcss/pull/13248
+			*/
+			"transform-box": [{ transform: [
+				"content",
+				"border",
+				"fill",
+				"stroke",
+				"view"
+			] }],
+			/**
 			* Translate
 			* @see https://tailwindcss.com/docs/translate
 			*/
@@ -2838,6 +2915,11 @@ var getDefaultConfig = () => {
 			* @see https://tailwindcss.com/docs/translate
 			*/
 			"translate-none": ["translate-none"],
+			/**
+			* Translate 3D
+			* @see https://github.com/tailwindlabs/tailwindcss/pull/13248
+			*/
+			"translate-3d": ["translate-3d"],
 			/**
 			* Zoom
 			* @see https://tailwindcss.com/docs/zoom
@@ -3207,14 +3289,27 @@ var getDefaultConfig = () => {
 				"bottom",
 				"left"
 			],
-			"inset-x": ["right", "left"],
-			"inset-y": ["top", "bottom"],
+			"inset-x": [
+				"start",
+				"end",
+				"right",
+				"left"
+			],
+			"inset-y": [
+				"inset-bs",
+				"inset-be",
+				"top",
+				"bottom"
+			],
 			flex: [
 				"basis",
 				"grow",
 				"shrink"
 			],
 			gap: ["gap-x", "gap-y"],
+			"place-content": ["align-content", "justify-content"],
+			"place-items": ["align-items", "justify-items"],
+			"place-self": ["align-self", "justify-self"],
 			p: [
 				"px",
 				"py",
@@ -3227,8 +3322,18 @@ var getDefaultConfig = () => {
 				"pb",
 				"pl"
 			],
-			px: ["pr", "pl"],
-			py: ["pt", "pb"],
+			px: [
+				"ps",
+				"pe",
+				"pr",
+				"pl"
+			],
+			py: [
+				"pbs",
+				"pbe",
+				"pt",
+				"pb"
+			],
 			m: [
 				"mx",
 				"my",
@@ -3241,8 +3346,18 @@ var getDefaultConfig = () => {
 				"mb",
 				"ml"
 			],
-			mx: ["mr", "ml"],
-			my: ["mt", "mb"],
+			mx: [
+				"ms",
+				"me",
+				"mr",
+				"ml"
+			],
+			my: [
+				"mbs",
+				"mbe",
+				"mt",
+				"mb"
+			],
 			size: ["w", "h"],
 			"font-size": ["leading"],
 			"fvn-normal": [
@@ -3258,6 +3373,47 @@ var getDefaultConfig = () => {
 			"fvn-spacing": ["fvn-normal"],
 			"fvn-fraction": ["fvn-normal"],
 			"line-clamp": ["display", "overflow"],
+			truncate: [
+				"text-overflow",
+				"overflow",
+				"overflow-x",
+				"overflow-y",
+				"whitespace"
+			],
+			sr: [
+				"not-sr",
+				"position",
+				"size",
+				"w",
+				"h",
+				"p",
+				"px",
+				"py",
+				"ps",
+				"pe",
+				"pbs",
+				"pbe",
+				"pt",
+				"pr",
+				"pb",
+				"pl",
+				"m",
+				"mx",
+				"my",
+				"ms",
+				"me",
+				"mbs",
+				"mbe",
+				"mt",
+				"mr",
+				"mb",
+				"ml",
+				"overflow",
+				"overflow-x",
+				"overflow-y",
+				"whitespace"
+			],
+			"not-sr": ["sr"],
 			rounded: [
 				"rounded-s",
 				"rounded-e",
@@ -3293,8 +3449,18 @@ var getDefaultConfig = () => {
 				"border-w-b",
 				"border-w-l"
 			],
-			"border-w-x": ["border-w-r", "border-w-l"],
-			"border-w-y": ["border-w-t", "border-w-b"],
+			"border-w-x": [
+				"border-w-s",
+				"border-w-e",
+				"border-w-r",
+				"border-w-l"
+			],
+			"border-w-y": [
+				"border-w-bs",
+				"border-w-be",
+				"border-w-t",
+				"border-w-b"
+			],
 			"border-color": [
 				"border-color-x",
 				"border-color-y",
@@ -3307,8 +3473,26 @@ var getDefaultConfig = () => {
 				"border-color-b",
 				"border-color-l"
 			],
-			"border-color-x": ["border-color-r", "border-color-l"],
-			"border-color-y": ["border-color-t", "border-color-b"],
+			"border-color-x": [
+				"border-color-s",
+				"border-color-e",
+				"border-color-r",
+				"border-color-l"
+			],
+			"border-color-y": [
+				"border-color-bs",
+				"border-color-be",
+				"border-color-t",
+				"border-color-b"
+			],
+			"mask-image-x-from-pos": ["mask-image-r-from-pos", "mask-image-l-from-pos"],
+			"mask-image-x-to-pos": ["mask-image-r-to-pos", "mask-image-l-to-pos"],
+			"mask-image-x-from-color": ["mask-image-r-from-color", "mask-image-l-from-color"],
+			"mask-image-x-to-color": ["mask-image-r-to-color", "mask-image-l-to-color"],
+			"mask-image-y-from-pos": ["mask-image-t-from-pos", "mask-image-b-from-pos"],
+			"mask-image-y-to-pos": ["mask-image-t-to-pos", "mask-image-b-to-pos"],
+			"mask-image-y-from-color": ["mask-image-t-from-color", "mask-image-b-from-color"],
+			"mask-image-y-to-color": ["mask-image-t-to-color", "mask-image-b-to-color"],
 			translate: [
 				"translate-x",
 				"translate-y",
@@ -3318,8 +3502,13 @@ var getDefaultConfig = () => {
 				"translate",
 				"translate-x",
 				"translate-y",
-				"translate-z"
+				"translate-z",
+				"translate-3d"
 			],
+			"translate-x": ["translate-none"],
+			"translate-y": ["translate-none"],
+			"translate-z": ["translate-none"],
+			"translate-3d": ["translate-none"],
 			"scroll-m": [
 				"scroll-mx",
 				"scroll-my",
@@ -3332,8 +3521,18 @@ var getDefaultConfig = () => {
 				"scroll-mb",
 				"scroll-ml"
 			],
-			"scroll-mx": ["scroll-mr", "scroll-ml"],
-			"scroll-my": ["scroll-mt", "scroll-mb"],
+			"scroll-mx": [
+				"scroll-ms",
+				"scroll-me",
+				"scroll-mr",
+				"scroll-ml"
+			],
+			"scroll-my": [
+				"scroll-mbs",
+				"scroll-mbe",
+				"scroll-mt",
+				"scroll-mb"
+			],
 			"scroll-p": [
 				"scroll-px",
 				"scroll-py",
@@ -3346,8 +3545,28 @@ var getDefaultConfig = () => {
 				"scroll-pb",
 				"scroll-pl"
 			],
-			"scroll-px": ["scroll-pr", "scroll-pl"],
-			"scroll-py": ["scroll-pt", "scroll-pb"],
+			"scroll-px": [
+				"scroll-ps",
+				"scroll-pe",
+				"scroll-pr",
+				"scroll-pl"
+			],
+			"scroll-py": [
+				"scroll-pbs",
+				"scroll-pbe",
+				"scroll-pt",
+				"scroll-pb"
+			],
+			contain: [
+				"contain-size",
+				"contain-layout",
+				"contain-paint",
+				"contain-style"
+			],
+			"contain-size": ["contain"],
+			"contain-layout": ["contain"],
+			"contain-paint": ["contain"],
+			"contain-style": ["contain"],
 			touch: [
 				"touch-x",
 				"touch-y",
@@ -3376,5 +3595,4 @@ var getDefaultConfig = () => {
 	};
 };
 var twMerge = /*#__PURE__*/ createTailwindMerge(getDefaultConfig);
-//#endregion
 export { twMerge as t };

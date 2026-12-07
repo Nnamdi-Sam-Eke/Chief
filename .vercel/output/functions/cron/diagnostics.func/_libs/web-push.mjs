@@ -1,9 +1,15 @@
-import { i as __require, t as __commonJSMin } from "../_runtime.mjs";
+import { t as __commonJSMin } from "../_runtime.mjs";
 import { t as require_asn1 } from "./asn1.js+[...].mjs";
 import { t as require_jws } from "./jws.mjs";
 import { t as require_ece } from "./http_ece.mjs";
 import { t as require_dist } from "./https-proxy-agent.mjs";
-//#region node_modules/web-push/src/web-push-constants.js
+import { createRequire as __createRequire } from "node:module";
+function __require() {
+	const require = __createRequire(import.meta.url);
+	__require = () => require;
+	return require;
+}
+// node_modules/web-push/src/web-push-constants.js
 var require_web_push_constants = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var WebPushConstants = {};
 	WebPushConstants.supportedContentEncodings = {
@@ -18,8 +24,7 @@ var require_web_push_constants = /* @__PURE__ */ __commonJSMin(((exports, module
 	};
 	module.exports = WebPushConstants;
 }));
-//#endregion
-//#region node_modules/web-push/src/urlsafe-base64-helper.js
+// node_modules/web-push/src/urlsafe-base64-helper.js
 var require_urlsafe_base64_helper = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	/**
 	* @param {string} base64
@@ -30,13 +35,12 @@ var require_urlsafe_base64_helper = /* @__PURE__ */ __commonJSMin(((exports, mod
 	}
 	module.exports = { validate };
 }));
-//#endregion
-//#region node_modules/web-push/src/vapid-helper.js
+// node_modules/web-push/src/vapid-helper.js
 var require_vapid_helper = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var crypto$1 = __require("crypto");
+	var crypto = (/* @__PURE__ */ __require())("crypto");
 	var asn1 = require_asn1();
 	var jws = require_jws();
-	var { URL } = __require("url");
+	var { URL } = (/* @__PURE__ */ __require())("url");
 	var WebPushConstants = require_web_push_constants();
 	var urlBase64Helper = require_urlsafe_base64_helper();
 	/**
@@ -63,7 +67,7 @@ var require_vapid_helper = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}, "pem", { label: "EC PRIVATE KEY" });
 	}
 	function generateVAPIDKeys() {
-		const curve = crypto$1.createECDH("prime256v1");
+		const curve = crypto.createECDH("prime256v1");
 		curve.generateKeys();
 		let publicKeyBuffer = curve.getPublicKey();
 		let privateKeyBuffer = curve.getPrivateKey();
@@ -190,10 +194,9 @@ var require_vapid_helper = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		validateExpiration
 	};
 }));
-//#endregion
-//#region node_modules/web-push/src/encryption-helper.js
+// node_modules/web-push/src/encryption-helper.js
 var require_encryption_helper = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var crypto = __require("crypto");
+	var crypto = (/* @__PURE__ */ __require())("crypto");
 	var ece = require_ece();
 	var encrypt = function(userPublicKey, userAuth, payload, contentEncoding) {
 		if (!userPublicKey) throw new Error("No user public key provided for encryption.");
@@ -221,8 +224,7 @@ var require_encryption_helper = /* @__PURE__ */ __commonJSMin(((exports, module)
 	};
 	module.exports = { encrypt };
 }));
-//#endregion
-//#region node_modules/web-push/src/web-push-error.js
+// node_modules/web-push/src/web-push-error.js
 var require_web_push_error = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	function WebPushError(message, statusCode, headers, body, endpoint) {
 		Error.captureStackTrace(this, this.constructor);
@@ -233,14 +235,13 @@ var require_web_push_error = /* @__PURE__ */ __commonJSMin(((exports, module) =>
 		this.body = body;
 		this.endpoint = endpoint;
 	}
-	__require("util").inherits(WebPushError, Error);
+	(/* @__PURE__ */ __require())("util").inherits(WebPushError, Error);
 	module.exports = WebPushError;
 }));
-//#endregion
-//#region node_modules/web-push/src/web-push-lib.js
+// node_modules/web-push/src/web-push-lib.js
 var require_web_push_lib = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var url = __require("url");
-	var https = __require("https");
+	var url = (/* @__PURE__ */ __require())("url");
+	var https = (/* @__PURE__ */ __require())("https");
 	var WebPushError = require_web_push_error();
 	var vapidHelper = require_vapid_helper();
 	var encryptionHelper = require_encryption_helper();
@@ -481,8 +482,7 @@ var require_web_push_lib = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	};
 	module.exports = WebPushLib;
 }));
-//#endregion
-//#region node_modules/web-push/src/index.js
+// node_modules/web-push/src/index.js
 var require_src = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var vapidHelper = require_vapid_helper();
 	var encryptionHelper = require_encryption_helper();
@@ -502,5 +502,4 @@ var require_src = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		sendNotification: webPush.sendNotification.bind(webPush)
 	};
 }));
-//#endregion
 export { require_src as t };

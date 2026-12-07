@@ -243,10 +243,9 @@ export default defineConfig(({ command, isPreview }) => ({
       ? [
           nitro({
             preset: "vercel",
-            noExternals: ["tslib"],
-            // Auto-registers server/middleware/* (the PWA install page +
-            // manifest + head-tag middleware). Nitro v3 defaults serverDir to
-            // false, so removing this silently unwires /?install=1 on deploys.
+            // Set to true so Nitro inlines react-remove-scroll and tslib into the server build
+            noExternals: true,
+            // Auto-registers server/middleware/*
             serverDir: "./server",
           }),
         ]

@@ -1,7 +1,6 @@
 import { o as __toESM } from "../_runtime.mjs";
-import { n as require_react } from "./@radix-ui/react-compose-refs+[...].mjs";
-import { p as require_react_dom } from "./@radix-ui/react-dialog+[...].mjs";
-//#region node_modules/sonner/dist/index.mjs
+import { Gt as require_react, u as require_react_dom } from "./@tanstack/react-router+[...].mjs";
+// node_modules/sonner/dist/index.mjs
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_react_dom = /* @__PURE__ */ __toESM(require_react_dom(), 1);
 function __insertCSS(code) {
@@ -511,7 +510,7 @@ var Toast = (props) => {
 		offset
 	]);
 	import_react.useEffect(() => {
-		if (toast.promise && toastType === "loading" || toast.duration === Infinity || toast.type === "loading") return;
+		if (toast.promise && toastType === "loading" || toast.duration === 1e400 || toast.type === "loading") return;
 		let timeoutId;
 		const pauseTimer = () => {
 			if (lastCloseTimerStartTimeRef.current < closeTimerStartTimeRef.current) {
@@ -521,7 +520,7 @@ var Toast = (props) => {
 			lastCloseTimerStartTimeRef.current = (/* @__PURE__ */ new Date()).getTime();
 		};
 		const startTimer = () => {
-			if (remainingTime.current === Infinity) return;
+			if (remainingTime.current === 1e400) return;
 			closeTimerStartTimeRef.current = (/* @__PURE__ */ new Date()).getTime();
 			timeoutId = setTimeout(() => {
 				toast.onAutoClose == null || toast.onAutoClose.call(toast, toast);
@@ -952,5 +951,4 @@ var Toaster = /*#__PURE__*/ import_react.forwardRef(function Toaster(props, ref)
 		}));
 	}));
 });
-//#endregion
 export { toast as n, Toaster as t };

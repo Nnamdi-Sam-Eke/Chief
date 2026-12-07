@@ -1,7 +1,13 @@
-import { i as __require, t as __commonJSMin } from "../_runtime.mjs";
-//#region node_modules/http_ece/ece.js
+import { t as __commonJSMin } from "../_runtime.mjs";
+import { createRequire as __createRequire } from "node:module";
+function __require() {
+	const require = __createRequire(import.meta.url);
+	__require = () => require;
+	return require;
+}
+// node_modules/http_ece/ece.js
 var require_ece = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var crypto = __require("crypto");
+	var crypto = (/* @__PURE__ */ __require())("crypto");
 	var AES_GCM = "aes-128-gcm";
 	var PAD_SIZE = {
 		"aes128gcm": 1,
@@ -192,7 +198,7 @@ var require_ece = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	function generateNonce(base, counter) {
 		var nonce = Buffer.from(base);
 		var m = nonce.readUIntBE(nonce.length - 6, 6);
-		var x = ((m ^ counter) & 16777215) + ((m / 16777216 ^ counter / 16777216) & 16777215) * 16777216;
+		var x = ((m ^ counter) & 0xffffff) + ((m / 16777216 ^ counter / 16777216) & 0xffffff) * 16777216;
 		nonce.writeUIntBE(x, nonce.length - 6, 6);
 		keylog("nonce" + counter, nonce);
 		return nonce;
@@ -370,5 +376,4 @@ var require_ece = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		encrypt
 	};
 }));
-//#endregion
 export { require_ece as t };

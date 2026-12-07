@@ -1,16 +1,15 @@
-import { E as base64Url, Rt as createRandomStringGenerator, T as base64, _n as isTest, dn as ENV, fn as env, in as betterFetch, ln as logger, mn as getEnvVar, pn as getBooleanEnvVar } from "./core+[...].mjs";
 import fs from "node:fs";
-import path from "node:path";
 import fsPromises from "node:fs/promises";
 import os from "node:os";
-//#region node_modules/@better-auth/utils/dist/index.mjs
+import path from "node:path";
+import { W as createRandomStringGenerator, b as base64, dn as logger, gn as getEnvVar, hn as getBooleanEnvVar, mn as env, on as betterFetch, pn as ENV, x as base64Url, yn as isTest } from "./core+[...].mjs";
+// node_modules/@better-auth/utils/dist/index.mjs
 function getWebcryptoSubtle() {
 	const cr = typeof globalThis !== "undefined" && globalThis.crypto;
 	if (cr && typeof cr.subtle === "object" && cr.subtle != null) return cr.subtle;
 	throw new Error("crypto.subtle must be defined");
 }
-//#endregion
-//#region node_modules/@better-auth/utils/dist/hash.mjs
+// node_modules/@better-auth/utils/dist/hash.mjs
 function createHash(algorithm, encoding) {
 	return { digest: async (input) => {
 		const encoder = new TextEncoder();
@@ -24,8 +23,7 @@ function createHash(algorithm, encoding) {
 		return hashBuffer;
 	} };
 }
-//#endregion
-//#region node_modules/@better-auth/telemetry/dist/node.mjs
+// node_modules/@better-auth/telemetry/dist/node.mjs
 async function getTelemetryAuthConfig(options, context) {
 	return {
 		database: context?.database,
@@ -482,5 +480,4 @@ async function createTelemetry(options, context) {
 		});
 	} };
 }
-//#endregion
 export { createHash as n, getWebcryptoSubtle as r, createTelemetry as t };

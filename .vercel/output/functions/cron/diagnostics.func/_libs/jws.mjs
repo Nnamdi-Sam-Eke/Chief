@@ -1,11 +1,17 @@
-import { i as __require, t as __commonJSMin } from "../_runtime.mjs";
+import { t as __commonJSMin } from "../_runtime.mjs";
 import { n as require_safe_buffer } from "./ecdsa-sig-formatter+[...].mjs";
 import { t as require_jwa } from "./jwa.mjs";
-//#region node_modules/jws/lib/data-stream.js
+import { createRequire as __createRequire } from "node:module";
+function __require() {
+	const require = __createRequire(import.meta.url);
+	__require = () => require;
+	return require;
+}
+// node_modules/jws/lib/data-stream.js
 var require_data_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var Buffer = require_safe_buffer().Buffer;
-	var Stream$2 = __require("stream");
-	var util$2 = __require("util");
+	var Stream = (/* @__PURE__ */ __require())("stream");
+	var util = (/* @__PURE__ */ __require())("util");
 	function DataStream(data) {
 		this.buffer = null;
 		this.writable = true;
@@ -31,7 +37,7 @@ var require_data_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}
 		throw new TypeError("Unexpected data type (" + typeof data + ")");
 	}
-	util$2.inherits(DataStream, Stream$2);
+	util.inherits(DataStream, Stream);
 	DataStream.prototype.write = function write(data) {
 		this.buffer = Buffer.concat([this.buffer, Buffer.from(data)]);
 		this.emit("data", data);
@@ -45,25 +51,23 @@ var require_data_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	};
 	module.exports = DataStream;
 }));
-//#endregion
-//#region node_modules/jws/lib/tostring.js
+// node_modules/jws/lib/tostring.js
 var require_tostring = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var Buffer = __require("buffer").Buffer;
+	var Buffer = (/* @__PURE__ */ __require())("buffer").Buffer;
 	module.exports = function toString(obj) {
 		if (typeof obj === "string") return obj;
 		if (typeof obj === "number" || Buffer.isBuffer(obj)) return obj.toString();
 		return JSON.stringify(obj);
 	};
 }));
-//#endregion
-//#region node_modules/jws/lib/sign-stream.js
+// node_modules/jws/lib/sign-stream.js
 var require_sign_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var Buffer = require_safe_buffer().Buffer;
 	var DataStream = require_data_stream();
 	var jwa = require_jwa();
-	var Stream$1 = __require("stream");
+	var Stream = (/* @__PURE__ */ __require())("stream");
 	var toString = require_tostring();
-	var util$1 = __require("util");
+	var util = (/* @__PURE__ */ __require())("util");
 	function base64url(string, encoding) {
 		return Buffer.from(string, encoding).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 	}
@@ -71,7 +75,7 @@ var require_sign_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		encoding = encoding || "utf8";
 		var encodedHeader = base64url(toString(header), "binary");
 		var encodedPayload = base64url(toString(payload), encoding);
-		return util$1.format("%s.%s", encodedHeader, encodedPayload);
+		return util.format("%s.%s", encodedHeader, encodedPayload);
 	}
 	function jwsSign(opts) {
 		var header = opts.header;
@@ -81,7 +85,7 @@ var require_sign_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var algo = jwa(header.alg);
 		var securedInput = jwsSecuredInput(header, payload, encoding);
 		var signature = algo.sign(securedInput, secretOrKey);
-		return util$1.format("%s.%s", securedInput, signature);
+		return util.format("%s.%s", securedInput, signature);
 	}
 	function SignStream(opts) {
 		var secret = opts.secret;
@@ -101,7 +105,7 @@ var require_sign_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			if (!this.secret.writable && this.readable) this.sign();
 		}.bind(this));
 	}
-	util$1.inherits(SignStream, Stream$1);
+	util.inherits(SignStream, Stream);
 	SignStream.prototype.sign = function sign() {
 		try {
 			var signature = jwsSign({
@@ -124,15 +128,14 @@ var require_sign_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	SignStream.sign = jwsSign;
 	module.exports = SignStream;
 }));
-//#endregion
-//#region node_modules/jws/lib/verify-stream.js
+// node_modules/jws/lib/verify-stream.js
 var require_verify_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var Buffer = require_safe_buffer().Buffer;
 	var DataStream = require_data_stream();
 	var jwa = require_jwa();
-	var Stream = __require("stream");
+	var Stream = (/* @__PURE__ */ __require())("stream");
 	var toString = require_tostring();
-	var util = __require("util");
+	var util = (/* @__PURE__ */ __require())("util");
 	var JWS_REGEX = /^[a-zA-Z0-9\-_]+?\.[a-zA-Z0-9\-_]+?\.([a-zA-Z0-9\-_]+)?$/;
 	function isObject(thing) {
 		return Object.prototype.toString.call(thing) === "[object Object]";
@@ -228,8 +231,7 @@ var require_verify_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => 
 	VerifyStream.verify = jwsVerify;
 	module.exports = VerifyStream;
 }));
-//#endregion
-//#region node_modules/jws/index.js
+// node_modules/jws/index.js
 var require_jws = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var SignStream = require_sign_stream();
 	var VerifyStream = require_verify_stream();
@@ -258,5 +260,4 @@ var require_jws = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return new VerifyStream(opts);
 	};
 }));
-//#endregion
 export { require_jws as t };
