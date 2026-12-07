@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } 
 import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { ArrowRight, Check, Circle, Scale, Sparkles, TriangleAlert, X } from "lucide-react";
-import { PresenceOrb } from "@/components/presence/orb";
+import { PresenceOrb, PresenceStatus } from "@/components/presence/orb";
+import { FocusSessionCard } from "@/components/ambient/focus-session-card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { LOOP, lifecycleTone, severityTone } from "@/components/status";
 import { detectAmbientContext } from "@/lib/companion/ambient-context";
 import { summarizeAmbientState } from "@/lib/companion/ambient-summary";
+import { buildDailyBrief } from "@/lib/companion/daily-brief";
 import { suggestedPrompts } from "@/lib/companion/insights";
 import { useActiveWindowSignal } from "@/lib/companion/window-awareness";
 import { getCalendarBriefing } from "@/lib/integrations/google-oauth";
@@ -95,10 +97,25 @@ export function CommandPage() {
   }, []);
   const name = world.profile.name.split(" ")[0] || "there";
   const insights = Array.isArray(world.insights) ? world.insights.filter((i) => !i.dismissed) : [];
-  const pending = Array.isArray(world.commitments) ? world.commitments.filter((c) => c.status === "pending") : [];
+  const pending = Array.isArray(world.commitments)
+    ? world.commitments.filter((c) => c.status === "pending")
+    : [];
   const activeProjects = Array.isArray(world.projects)
     ? world.projects.filter((p) => !["abandoned", "paused", "idea"].includes(p.status))
     : [];
+  const activeTasks = activeProjects
+    .flatMap((project) =>
+      project.tasks.filter((task) => task.status !== "done").map((task) => ({ project, task })),
+    )
+    .sort((a, b) => {
+      if (!a.task.due) return b.task.due ? 1 : 0;
+      if (!b.task.due) return -1;
+      return a.task.due.localeCompare(b.task.due);
+    })
+    .slice(0, 5);
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const dailyBrief =
+    world.dailyBrief?.date === todayKey ? world.dailyBrief : buildDailyBrief(world);
   const prompts = suggestedPrompts(world);
   const goals = Array.isArray(world.goals) ? world.goals : [];
   const topGoal = [...goals]
@@ -114,7 +131,10 @@ export function CommandPage() {
   const liveContext = detectAmbientContext({
     currentFocus: world.profile.currentFocus,
     presence: world.presence,
-    blockerCount: activeProjects.reduce((total, project) => total + (project.blockers?.length ?? 0), 0),
+    blockerCount: activeProjects.reduce(
+      (total, project) => total + (project.blockers?.length ?? 0),
+      0,
+    ),
     insightCount: insights.length,
     activeProjectCount: activeProjects.length,
     activeWindow,
@@ -153,9 +173,7 @@ export function CommandPage() {
       >
         <div className="max-w-2xl">
           <p className="text-xs tracking-[0.28em] text-muted uppercase">{hourGreeting()}</p>
-          <h1 className="mt-2 font-display text-4xl leading-[1.05] text-fg sm:text-5xl">
-            {name}.
-          </h1>
+          <h1 className="mt-2 font-display text-4xl leading-[1.05] text-fg sm:text-5xl">{name}.</h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
             {world.profile.currentFocus
               ? `Current focus: ${world.profile.currentFocus}`
@@ -165,11 +183,18 @@ export function CommandPage() {
         <div className="flex items-center gap-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
           <PresenceOrb state={world.presence} />
           <div className="max-w-sm">
-            <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">Chief</div>
+            <div className="mb-2 flex items-center gap-2">
+              <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">Chief</div>
+              <PresenceStatus state={world.presence} />
+            </div>
             <p className="mt-1 text-sm leading-snug text-fg">{take}</p>
           </div>
         </div>
       </header>
+
+      <div className="pop-in" style={popStyle(100)}>
+        <DailyBriefPanel brief={dailyBrief} />
+      </div>
 
       <div className="pop-in" style={popStyle(150)}>
         <LoopRail />
@@ -179,7 +204,9 @@ export function CommandPage() {
         <div className="lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">Ambient state</div>
+              <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">
+                Ambient state
+              </div>
               <h2 className="mt-2 font-display text-2xl text-fg">What Chief sees</h2>
             </div>
             <Badge
@@ -193,11 +220,31 @@ export function CommandPage() {
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {ambientSummary.signals.map((signal) => (
               <div key={signal.label} className="rounded-[var(--radius-md)] bg-surface-2 p-3">
-                <div className="text-[0.65rem] tracking-[0.18em] text-subtle uppercase">{signal.label}</div>
+                <div className="text-[0.65rem] tracking-[0.18em] text-subtle uppercase">
+                  {signal.label}
+                </div>
                 <div className="mt-2 text-sm text-fg">{signal.value}</div>
               </div>
             ))}
           </div>
+          {world.activeWindowAwarenessEnabled && (
+            <div className="mt-3 rounded-[var(--radius-md)] bg-surface-2 p-3">
+              <div className="text-[0.65rem] tracking-[0.18em] text-subtle uppercase">
+                Foreground app · this device only
+              </div>
+              <div className="mt-2 text-sm text-fg">
+                {activeWindow
+                  ? (activeWindow.appName ?? "App name unavailable on this platform")
+                  : "Waiting for a reading"}
+              </div>
+              {activeWindow && (
+                <div className="mt-1 text-xs text-muted">
+                  In foreground {activeWindow.minutesInApp} min · idle{" "}
+                  {Math.floor(activeWindow.idleSeconds / 60)} min
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
@@ -211,9 +258,10 @@ export function CommandPage() {
             type="button"
             className="press mt-5 inline-flex items-center justify-center rounded-[var(--radius-md)] bg-primary px-4 py-2 text-sm font-medium text-primary-fg"
             onClick={() => {
-              const focus = ambientSummary.focusText === "Set a primary focus" && activeProjects[0]
-                ? activeProjects[0].name
-                : ambientSummary.focusText;
+              const focus =
+                ambientSummary.focusText === "Set a primary focus" && activeProjects[0]
+                  ? activeProjects[0].name
+                  : ambientSummary.focusText;
               world.setFocus(focus);
             }}
           >
@@ -222,11 +270,9 @@ export function CommandPage() {
         </div>
       </section>
 
-      {world.dailyBrief ? (
-        <div className="pop-in" style={popStyle(450)}>
-          <DailyBriefPanel brief={world.dailyBrief} />
-        </div>
-      ) : null}
+      <div className="pop-in" style={popStyle(520)}>
+        <FocusSessionCard />
+      </div>
 
       <section className="pop-in grid gap-4 lg:grid-cols-3" style={popStyle(600)}>
         <Panel title="Today" hint="Commitments and next actions">
@@ -250,7 +296,9 @@ export function CommandPage() {
               <p className="mt-2 text-sm text-muted">Checking your calendar…</p>
             ) : calendarError ? (
               <div className="mt-2">
-                <p role="alert" className="text-sm text-muted">{calendarError}</p>
+                <p role="alert" className="text-sm text-muted">
+                  {calendarError}
+                </p>
                 <button
                   type="button"
                   className="press mt-2 text-xs text-fg underline underline-offset-4"
@@ -292,9 +340,7 @@ export function CommandPage() {
                     <div>
                       <div className="text-sm text-fg">{c.title}</div>
                       <div className="mt-0.5 text-xs text-subtle">
-                        {due
-                          ? formatDistanceToNow(due, { addSuffix: true })
-                          : "No due date"}
+                        {due ? formatDistanceToNow(due, { addSuffix: true }) : "No due date"}
                       </div>
                     </div>
                     <Badge tone="warn">open</Badge>
@@ -303,7 +349,61 @@ export function CommandPage() {
               })}
             </ul>
           )}
-          <Link to="/memory" className="mt-4 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
+          <div className="mt-5 border-t border-border pt-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-[0.65rem] tracking-[0.18em] text-subtle uppercase">
+                Tasks · next up
+              </div>
+              <Link to="/work" className="text-xs text-muted hover:text-fg">
+                All work
+              </Link>
+            </div>
+            {activeTasks.length === 0 ? (
+              <p className="mt-2 text-sm text-muted">No open project tasks.</p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {activeTasks.map(({ project, task }) => (
+                  <li key={`${project.id}-${task.id}`} className="flex items-start gap-2">
+                    <button
+                      type="button"
+                      className="press mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-subtle hover:text-fg"
+                      aria-label={`Mark ${task.title} complete`}
+                      title="Mark complete"
+                      onClick={() =>
+                        world.upsertProject({
+                          ...project,
+                          lastTouched: new Date().toISOString(),
+                          tasks: project.tasks.map((item) =>
+                            item.id === task.id ? { ...item, status: "done" } : item,
+                          ),
+                        })
+                      }
+                    >
+                      <Circle className="size-4" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        to="/work/$id"
+                        params={{ id: project.id }}
+                        className="block text-sm text-fg hover:underline"
+                      >
+                        {task.title}
+                      </Link>
+                      <p className="mt-0.5 text-xs text-subtle">
+                        {project.name}
+                        {task.due ? ` · due ${formatEventTime(task.due)}` : ""}
+                        {task.status === "blocked" ? " · blocked" : ""}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <Link
+            to="/memory"
+            className="mt-4 inline-flex items-center gap-1 text-sm text-muted hover:text-fg"
+          >
             Memory vault <ArrowRight className="size-3.5" />
           </Link>
         </Panel>
@@ -384,7 +484,9 @@ export function CommandPage() {
         <div className="mb-4 flex items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl text-fg">Active work</h2>
-            <p className="mt-1 text-sm text-muted">Ranked by whether it actually serves the current goal.</p>
+            <p className="mt-1 text-sm text-muted">
+              Ranked by whether it actually serves the current goal.
+            </p>
           </div>
           <Link to="/work" className="text-sm text-muted hover:text-fg">
             All work
@@ -525,15 +627,7 @@ function DailyBriefPanel({ brief }: { brief: DailyBrief }) {
   );
 }
 
-function Panel({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint: string;
-  children: ReactNode;
-}) {
+function Panel({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section className="lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
       <h2 className="text-sm font-medium text-fg">{title}</h2>

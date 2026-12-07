@@ -93,14 +93,14 @@ export function Onboarding() {
         <p className="text-xs tracking-[0.28em] text-muted uppercase">World model</p>
         <h1 className="mt-3 font-display text-4xl leading-tight text-fg">How should we begin?</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          A living workspace is already modeled — projects, decisions, commitments,
-          the income-versus-polish tension. Or start empty and I’ll learn from you.
+          Explore a clearly fictional sample workspace, or start empty and let Chief
+          learn about your own priorities.
         </p>
         <div className="mt-8 grid gap-3">
           <Choice
-            title="Enter the living workspace"
-            body="Load the spec world: DataPilot, Cognivis, Clariva, portfolio, job search, and the WIS thesis."
-            onClick={() => complete(name, "spec")}
+            title="Explore a sample workspace"
+            body="See how projects, goals, decisions, and commitments connect. All sample details are fictional."
+            onClick={() => complete(name, "sample")}
             featured
           />
           <Choice

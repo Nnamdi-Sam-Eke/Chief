@@ -1,41 +1,118 @@
 import { toast } from "sonner";
 
-/**
- * Speaks text via the browser's built-in speech synthesis. No API key, no
- * network call, no rate limits — everything runs client-side. Returns a
- * Promise that resolves when speech actually finishes, so callers can await
- * it to know when Chief is done talking.
- */
-export function playVoice(text: string): Promise<void> {
-  return new Promise((resolve) => {
-    const synth = window.speechSynthesis;
-    if (!synth) {
-      toast("Voice failed: this browser doesn't support speech synthesis.");
-      resolve();
-      return;
-    }
-    // Cancel anything already queued/speaking so replies don't stack up if
-    // Chief gets asked something new before finishing the last answer.
-    synth.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-US";
-    utterance.rate = 1;
-    utterance.pitch = 1;
+export interface VoiceStream {
+  append(text: string): void;
+  finish(): Promise<void>;
+  cancel(): void;
+}
 
-    // Prefer a higher-quality installed voice over the OS default if one is
-    // available. Voice lists load async on first page visit in some
-    // browsers, so fall back gracefully if none are populated yet.
-    const voices = synth.getVoices();
-    const preferred = voices.find(
-      (v) => v.lang.startsWith("en") && /Google|Natural|Premium|Enhanced/i.test(v.name),
-    );
-    if (preferred) utterance.voice = preferred;
+let activeVoiceStream: VoiceStream | null = null;
 
-    utterance.onend = () => resolve();
-    utterance.onerror = (e) => {
-      toast(`Voice failed: ${e.error || "speech synthesis error"}.`);
-      resolve();
-    };
-    synth.speak(utterance);
+function createUtterance(text: string): SpeechSynthesisUtterance {
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "en-US";
+  utterance.rate = 1;
+  utterance.pitch = 1;
+
+  const preferred = window.speechSynthesis.getVoices().find(
+    (voice) =>
+      voice.lang.startsWith("en") && /Google|Natural|Premium|Enhanced/i.test(voice.name),
+  );
+  if (preferred) utterance.voice = preferred;
+  return utterance;
+}
+
+export function createVoiceStream(onStart?: () => void): VoiceStream {
+  activeVoiceStream?.cancel();
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+  let buffer = "";
+  let pendingUtterances = 0;
+  let closing = false;
+  let cancelled = false;
+  let started = false;
+  let settled = false;
+  let resolveFinished!: () => void;
+  const finished = new Promise<void>((resolve) => {
+    resolveFinished = resolve;
   });
+
+  const stream: VoiceStream = {
+    append(text) {
+      if (closing || cancelled || !text) return;
+      buffer += text;
+      const sentenceBoundary = /[.!?](?:["')\]]*)(?:\s+|$)/g;
+      let end = 0;
+      while (sentenceBoundary.exec(buffer) !== null) {
+        const sentenceEnd = sentenceBoundary.lastIndex;
+        const sentence = buffer.slice(end, sentenceEnd).trim();
+        if (sentence) queueUtterance(sentence);
+        end = sentenceEnd;
+      }
+      if (end > 0) buffer = buffer.slice(end);
+    },
+    finish() {
+      if (!closing) {
+        closing = true;
+        if (buffer.trim()) queueUtterance(buffer.trim());
+        buffer = "";
+        settleIfDone();
+      }
+      return finished;
+    },
+    cancel() {
+      if (cancelled) return;
+      cancelled = true;
+      closing = true;
+      buffer = "";
+      pendingUtterances = 0;
+      synth?.cancel();
+      settleIfDone();
+    },
+  };
+
+  function settleIfDone() {
+    if (!closing || pendingUtterances !== 0 || settled) return;
+    settled = true;
+    if (activeVoiceStream === stream) activeVoiceStream = null;
+    resolveFinished();
+  }
+
+  function queueUtterance(text: string) {
+    if (!synth || cancelled) return;
+    const utterance = createUtterance(text);
+    pendingUtterances += 1;
+    let completed = false;
+    const complete = () => {
+      if (completed) return;
+      completed = true;
+      pendingUtterances = Math.max(0, pendingUtterances - 1);
+      settleIfDone();
+    };
+    utterance.onend = complete;
+    utterance.onerror = (event) => {
+      if (!cancelled && event.error !== "canceled" && event.error !== "interrupted") {
+        toast(`Voice failed: ${event.error || "speech synthesis error"}.`);
+      }
+      complete();
+    };
+    if (!started) {
+      started = true;
+      onStart?.();
+    }
+    synth.speak(utterance);
+  }
+
+  if (!synth) toast("Voice failed: this browser doesn't support speech synthesis.");
+  activeVoiceStream = stream;
+  return stream;
+}
+
+export function stopVoice(): void {
+  activeVoiceStream?.cancel();
+}
+
+export function playVoice(text: string): Promise<void> {
+  const stream = createVoiceStream();
+  stream.append(text);
+  return stream.finish();
 }

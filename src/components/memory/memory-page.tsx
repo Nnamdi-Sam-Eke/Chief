@@ -1,12 +1,15 @@
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { format, parseISO } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { commitmentTone } from "@/components/status";
 import { useCompanion } from "@/lib/companion/store";
 import { sendDraftedEmail } from "@/lib/actions/send-email";
+import { decisionReviewIsDue } from "@/lib/companion/decision-journal";
 import { cn } from "@/lib/utils";
-import type { MemoryKind } from "@/lib/companion/types";
+import type { Decision, DecisionStatus, MemoryKind } from "@/lib/companion/types";
 import { toast } from "sonner";
 
 const TABS = ["decisions", "commitments", "ideas", "memory", "drafts"] as const;
@@ -44,17 +47,12 @@ export function MemoryPage() {
 
       {tab === "decisions" && (
         <List empty="No decisions yet.">
-          {world.decisions.map((d) => (
-            <Card key={d.id} onRemove={() => world.remove("decisions", d.id)}>
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge>{d.status}</Badge>
-                <span className="text-xs text-subtle">{fmt(d.date)}</span>
-              </div>
-              <h3 className="mt-2 font-medium">{d.statement}</h3>
-              <p className="mt-1 text-sm text-muted">Why: {d.why}</p>
-              {d.alternatives.length > 0 && (
-                <p className="mt-2 text-xs text-subtle">Considered: {d.alternatives.join(" / ")}</p>
-              )}
+          {world.decisions.map((decision) => (
+            <Card key={decision.id} onRemove={() => world.remove("decisions", decision.id)}>
+              <DecisionReview
+                decision={decision}
+                onSave={(updated) => world.upsertDecision(updated)}
+              />
             </Card>
           ))}
         </List>
@@ -108,6 +106,95 @@ export function MemoryPage() {
   );
 }
 
+function DecisionReview({
+  decision,
+  onSave,
+}: {
+  decision: Decision;
+  onSave: (decision: Decision) => void;
+}) {
+  const [status, setStatus] = useState<DecisionStatus>(decision.status);
+  const [reviewAt, setReviewAt] = useState(decision.reviewAt ?? "");
+  const [outcome, setOutcome] = useState(decision.outcome ?? "");
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanOutcome = outcome.trim();
+    onSave({
+      ...decision,
+      status,
+      reviewAt: reviewAt || undefined,
+      outcome: cleanOutcome || undefined,
+      reviewedAt: cleanOutcome ? new Date().toISOString() : undefined,
+    });
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge>{decision.status}</Badge>
+        <span className="text-xs text-subtle">{fmt(decision.date)}</span>
+        {decisionReviewIsDue(decision) && <Badge tone="warn">review due</Badge>}
+      </div>
+      <h3 className="mt-2 font-medium">{decision.statement}</h3>
+      <p className="mt-1 text-sm text-muted">Why: {decision.why}</p>
+      {decision.alternatives.length > 0 && (
+        <p className="mt-2 text-xs text-subtle">
+          Considered: {decision.alternatives.join(" / ")}
+        </p>
+      )}
+      {decision.outcome && (
+        <p className="mt-3 text-sm text-muted">
+          <span className="font-medium text-fg">Outcome:</span> {decision.outcome}
+          {decision.reviewedAt && (
+            <span className="ml-2 text-xs text-subtle">Reviewed {fmt(decision.reviewedAt)}</span>
+          )}
+        </p>
+      )}
+      <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={save}>
+        <label className="space-y-1 text-xs text-subtle">
+          <span>Status</span>
+          <select
+            className="h-10 w-full rounded-[var(--radius-sm)] bg-surface-2 px-3 text-sm text-fg shadow-[var(--shadow-border)]"
+            value={status}
+            onChange={(event) => setStatus(event.target.value as DecisionStatus)}
+          >
+            <option value="active">Active</option>
+            <option value="revisit">Revisit</option>
+            <option value="superseded">Superseded</option>
+          </select>
+        </label>
+        <label className="space-y-1 text-xs text-subtle">
+          <span>Review date</span>
+          <Input
+            type="date"
+            value={reviewAt}
+            onChange={(event) => {
+              setReviewAt(event.target.value);
+              if (event.target.value !== decision.reviewAt) setOutcome("");
+            }}
+          />
+        </label>
+        <label className="space-y-1 text-xs text-subtle sm:col-span-2">
+          <span>Outcome or review notes</span>
+          <Textarea
+            value={outcome}
+            onChange={(event) => setOutcome(event.target.value)}
+            maxLength={4000}
+            rows={2}
+            placeholder="What happened, and does the decision still hold?"
+          />
+        </label>
+        <div className="sm:col-span-2">
+          <Button type="submit" size="sm" variant="outline">
+            Save decision review
+          </Button>
+        </div>
+      </form>
+    </>
+  );
+}
+
 function DraftsList() {
   const world = useCompanion();
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -128,7 +215,12 @@ function DraftsList() {
     setSendingId(draft.id);
     try {
       const res = await sendDraftedEmail({
-        data: { to: draft.to, subject: draft.subject || draft.title, body: draft.body },
+        data: {
+          draftId: draft.id,
+          to: draft.to,
+          subject: draft.subject || draft.title,
+          body: draft.body,
+        },
       });
       if (res.ok) {
         world.remove("drafts", draft.id);
@@ -180,6 +272,7 @@ function DraftsList() {
 function MemoryList() {
   const world = useCompanion();
   const [kind, setKind] = useState<MemoryKind | "all">("all");
+  const [query, setQuery] = useState("");
   const kinds: Array<MemoryKind | "all"> = [
     "all",
     "episodic",
@@ -188,10 +281,28 @@ function MemoryList() {
     "preference",
     "relationship",
   ];
-  const items = world.memories.filter((m) => kind === "all" || m.kind === kind);
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const items = world.memories.filter((memory) => {
+    if (kind !== "all" && memory.kind !== kind) return false;
+    if (!normalizedQuery) return true;
+    return [
+      memory.content,
+      memory.source,
+      memory.confidence,
+      memory.kind,
+      ...memory.tags,
+    ].some((value) => value.toLocaleLowerCase().includes(normalizedQuery));
+  });
 
   return (
     <div>
+      <Input
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Search memory, source, confidence, or tags"
+        aria-label="Search memory"
+        className="mb-4"
+      />
       <div className="mb-4 flex flex-wrap gap-2">
         {kinds.map((k) => (
           <button

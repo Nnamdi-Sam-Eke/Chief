@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { askChief } from "@/lib/ai/ask";
+import { announceScreenSaverWake } from "@/lib/ambient/screen-saver-events";
 import { useCompanion } from "@/lib/companion/store";
 import { createSpeechInput } from "@/lib/voice/speech-input";
 import type { SpeechInputHandle } from "@/lib/voice/speech-input";
@@ -18,60 +19,125 @@ function extractRequest(transcript: string): string | null {
 
 export function WakeWordListener() {
   const enabled = useCompanion((s) => s.alwaysListening);
+  const voiceInputMode = useCompanion((s) => s.voiceInputMode);
   const handleRef = useRef<SpeechInputHandle | null>(null);
-  const followUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const followUpRef = useRef(false);
   const busyRef = useRef(false);
   const warnedRef = useRef(false);
 
   useEffect(() => {
-    if (!enabled) {
+    let followUpTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearFollowUpTimer = () => {
+      if (followUpTimer) clearTimeout(followUpTimer);
+      followUpTimer = null;
+    };
+
+    if (!enabled || voiceInputMode === "conversation") {
       handleRef.current?.stop();
       handleRef.current = null;
       followUpRef.current = false;
-      if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
-      if (useCompanion.getState().presence === "listening") {
+      clearFollowUpTimer();
+      if (voiceInputMode !== "conversation" && useCompanion.getState().presence === "listening") {
         useCompanion.getState().setPresence("idle");
       }
       return;
     }
 
-    const handle = createSpeechInput({
-      onTranscript: (transcript) => {
-        if (busyRef.current) return;
-        const request = followUpRef.current ? transcript : extractRequest(transcript);
-        if (request === null) return;
-        followUpRef.current = false;
-        if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
-        busyRef.current = true;
-        // Wake-word requests should be audible even when Talk-page voice
-        // replies are disabled; otherwise the global listener appears
-        // unresponsive.
-        void askChief(request || transcript, { speak: true }).finally(() => {
-          busyRef.current = false;
-        });
-      },
-      onError: (message) => toast(`Hey Chief listening stopped: ${message}.`),
-    });
+    let cancelled = false;
+    let releaseLock: (() => void) | null = null;
+    const lockAbort = new AbortController();
 
-    if (!handle) {
-      if (!warnedRef.current) {
-        toast("Hey Chief listening needs Chrome or another browser with speech recognition.");
-        warnedRef.current = true;
+    function startListening() {
+      if (cancelled || handleRef.current) return;
+      const handle = createSpeechInput(
+        {
+          onTranscript: (transcript) => {
+            if (busyRef.current) return;
+            const request = followUpRef.current ? transcript : extractRequest(transcript);
+            if (request === null) return;
+            announceScreenSaverWake();
+            if (!request) {
+              followUpRef.current = true;
+              clearFollowUpTimer();
+              followUpTimer = setTimeout(() => {
+                followUpRef.current = false;
+                followUpTimer = null;
+              }, 8000);
+              return;
+            }
+            followUpRef.current = false;
+            clearFollowUpTimer();
+            busyRef.current = true;
+            void askChief(request, { speak: true }).finally(() => {
+              busyRef.current = false;
+            });
+          },
+          onError: (message, terminal) => {
+            if (terminal) {
+              handleRef.current?.stop();
+              handleRef.current = null;
+              followUpRef.current = false;
+              clearFollowUpTimer();
+              useCompanion.getState().setAlwaysListening(false);
+              useCompanion.getState().setPresence("idle");
+            }
+            toast(
+              terminal
+                ? `Hey Chief listening stopped: ${message}. Re-enable it in Settings to try again.`
+                : `Hey Chief listening stopped: ${message}.`,
+            );
+          },
+        },
+        { localOnly: true },
+      );
+
+      if (!handle) {
+        useCompanion.getState().setAlwaysListening(false);
+        if (!warnedRef.current) {
+          toast(
+            "This browser does not support on-device wake-word recognition. Listening remains off.",
+          );
+          warnedRef.current = true;
+        }
+        return;
       }
-      return;
+      handleRef.current = handle;
+      handle.start();
+      useCompanion.getState().setPresence("listening");
     }
 
-    handleRef.current = handle;
-    handle.start();
-    useCompanion.getState().setPresence("listening");
+    if (navigator.locks) {
+      void navigator.locks
+        .request("chief-speech-input", { signal: lockAbort.signal }, async (lock) => {
+          if (!lock) {
+            return;
+          }
+          if (cancelled) return;
+          startListening();
+          await new Promise<void>((resolve) => {
+            releaseLock = resolve;
+          });
+        })
+        .catch((error: unknown) => {
+          if (!cancelled && !(error instanceof DOMException && error.name === "AbortError")) {
+            const message = error instanceof Error ? error.message : "Could not start listening.";
+            toast(`Hey Chief listening stopped: ${message}`);
+          }
+        });
+    } else {
+      startListening();
+    }
 
     return () => {
-      handle.stop();
+      cancelled = true;
+      lockAbort.abort();
+      releaseLock?.();
+      handleRef.current?.stop();
       handleRef.current = null;
-      if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
+      followUpRef.current = false;
+      clearFollowUpTimer();
     };
-  }, [enabled]);
+  }, [enabled, voiceInputMode]);
 
   return null;
 }

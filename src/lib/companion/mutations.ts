@@ -5,14 +5,8 @@ import type {
   Draft,
   Insight,
   MutationPayload,
-  PermissionLevel,
 } from "./types";
-import { PERMISSION_ORDER } from "./types";
-
-/** True once `level` reaches at least `min` on the observe→autonomous ladder. */
-function meets(level: PermissionLevel, min: PermissionLevel): boolean {
-  return PERMISSION_ORDER.indexOf(level) >= PERMISSION_ORDER.indexOf(min);
-}
+import { permissionAtLeast } from "./policy";
 
 /**
  * Everything below "execute" (observe / suggest / prepare / ask) is not
@@ -48,12 +42,21 @@ export function applyMutations(
   const applied: AppliedMutation[] = [];
   const next: CompanionWorld = {
     ...world,
-    goals: [...world.goals],
-    projects: world.projects.map((p) => ({ ...p, tasks: [...p.tasks] })),
+    goals: world.goals.map((goal) => ({ ...goal, relatedProjectIds: [...goal.relatedProjectIds] })),
+    projects: world.projects.map((project) => ({
+      ...project,
+      tasks: [...project.tasks],
+      blockers: [...project.blockers],
+      peopleIds: [...project.peopleIds],
+      resources: [...project.resources],
+    })),
     people: [...world.people],
-    decisions: [...world.decisions],
-    commitments: [...world.commitments],
-    ideas: [...world.ideas],
+    decisions: world.decisions.map((decision) => ({
+      ...decision,
+      alternatives: [...decision.alternatives],
+    })),
+    commitments: world.commitments.map((commitment) => ({ ...commitment })),
+    ideas: world.ideas.map((idea) => ({ ...idea, relatedProjectIds: [...idea.relatedProjectIds] })),
     memories: [...world.memories],
     insights: [...world.insights],
     drafts: [...world.drafts],
@@ -64,7 +67,7 @@ export function applyMutations(
 
   for (const m of payload.memories ?? []) {
     if (!m.content?.trim()) continue;
-    if (!meets(policy.memoryExtract, "execute")) {
+    if (!permissionAtLeast(policy.memoryExtract, "execute")) {
       queuePending(next.insights, "memories", m.content.trim().slice(0, 72), m, stamp);
       continue;
     }
@@ -82,7 +85,7 @@ export function applyMutations(
 
   for (const d of payload.decisions ?? []) {
     if (!d.statement?.trim()) continue;
-    if (!meets(policy.decisions, "execute")) {
+    if (!permissionAtLeast(policy.decisions, "execute")) {
       queuePending(next.insights, "decisions", d.statement.trim().slice(0, 72), d, stamp);
       continue;
     }
@@ -100,7 +103,7 @@ export function applyMutations(
 
   for (const c of payload.commitments ?? []) {
     if (!c.title?.trim()) continue;
-    if (!meets(policy.commitments, "execute")) {
+    if (!permissionAtLeast(policy.commitments, "execute")) {
       queuePending(next.insights, "commitments", c.title.trim().slice(0, 72), c, stamp);
       continue;
     }
@@ -129,7 +132,7 @@ export function applyMutations(
 
   for (const idea of payload.ideas ?? []) {
     if (!idea.title?.trim()) continue;
-    if (!meets(policy.ideas, "execute")) {
+    if (!permissionAtLeast(policy.ideas, "execute")) {
       queuePending(next.insights, "ideas", idea.title.trim().slice(0, 72), idea, stamp);
       continue;
     }
@@ -147,7 +150,7 @@ export function applyMutations(
   }
 
   for (const u of payload.projectUpdates ?? []) {
-    if (!meets(policy.projectUpdate, "execute")) {
+    if (!permissionAtLeast(policy.projectUpdate, "execute")) {
       queuePending(next.insights, "projectUpdates", u.name ?? u.id ?? "project update", u, stamp);
       continue;
     }
@@ -196,7 +199,7 @@ export function applyMutations(
   }
 
   for (const g of payload.goalUpdates ?? []) {
-    if (!meets(policy.goalUpdate, "execute")) {
+    if (!permissionAtLeast(policy.goalUpdate, "execute")) {
       queuePending(next.insights, "goalUpdates", g.title ?? g.id ?? "goal update", g, stamp);
       continue;
     }
@@ -239,7 +242,7 @@ export function applyMutations(
 
   if (payload.profileUpdates) {
     const pu = payload.profileUpdates;
-    if (!meets(policy.profileUpdate, "execute")) {
+    if (!permissionAtLeast(policy.profileUpdate, "execute")) {
       queuePending(next.insights, "profileUpdates", "update working model of you", pu, stamp);
     } else {
       if (pu.currentFocus) next.profile.currentFocus = pu.currentFocus;
@@ -252,20 +255,27 @@ export function applyMutations(
 
   let draft: Draft | undefined;
   if (payload.draft?.body) {
-    draft = {
-      id: uid("draft"),
-      title: payload.draft.title || "Prepared draft",
-      body: payload.draft.body,
-      kind: payload.draft.kind ?? "message",
-      created: stamp,
-    };
-    next.drafts.unshift(draft);
-    applied.push({ kind: "draft", label: draft.title });
+    if (!permissionAtLeast(policy.drafts, "prepare")) {
+      queuePending(next.insights, "draft", payload.draft.title || "prepare a draft", payload.draft, stamp);
+    } else {
+      draft = {
+        id: uid("draft"),
+        title: payload.draft.title || "Prepared draft",
+        body: payload.draft.body,
+        kind: payload.draft.kind ?? "message",
+        created: stamp,
+      };
+      next.drafts.unshift(draft);
+      applied.push({ kind: "draft", label: draft.title });
+    }
   }
 
   for (const email of payload.emailDrafts ?? []) {
     if (!email.to?.trim() || !email.body?.trim()) continue;
-    if (!meets(policy.emailSend, "execute")) {
+    if (
+      !permissionAtLeast(policy.drafts, "prepare") ||
+      !permissionAtLeast(policy.emailSend, "prepare")
+    ) {
       queuePending(
         next.insights,
         "emailDrafts",

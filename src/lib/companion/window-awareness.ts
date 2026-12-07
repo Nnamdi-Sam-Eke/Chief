@@ -37,7 +37,12 @@ export function useActiveWindowSignal(enabled: boolean): ActiveWindowSignal | nu
     async function poll() {
       try {
         const context = await window.chief?.getActiveWindowContext();
-        if (!context || cancelled) return;
+        if (cancelled) return;
+        if (!context) {
+          setSignal(null);
+          sinceRef.current = null;
+          return;
+        }
         const now = Date.now();
         if (!sinceRef.current || sinceRef.current.appName !== context.appName) {
           sinceRef.current = { appName: context.appName, since: now };

@@ -13,3 +13,20 @@ test("streamTextContent reveals text in incremental chunks", async () => {
 
   assert.deepEqual(seen, ["h", "he", "hel", "hell", "hello"]);
 });
+
+test("streamTextContent stops at the current partial text when aborted", async () => {
+  const controller = new AbortController();
+  const seen: string[] = [];
+
+  const result = await streamTextContent(
+    "hello",
+    (chunk) => {
+      seen.push(chunk);
+      if (chunk === "he") controller.abort();
+    },
+    { intervalMs: 0, signal: controller.signal },
+  );
+
+  assert.deepEqual(seen, ["h", "he"]);
+  assert.equal(result, "he");
+});

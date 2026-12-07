@@ -2,12 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { getSql } from "@/lib/db";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSessionUser } from "@/lib/auth/verify.server";
-import { specWorld } from "@/lib/companion/seed";
+import { sampleWorld } from "@/lib/companion/seed";
 import { DEMO_EMAIL } from "./demo-config";
 
 /**
  * Overwrites the SIGNED-IN account's companion_world row with a fresh
- * populated seed (specWorld), so every "Continue to demo" click starts from
+ * populated sample world, so every "Continue to demo" click starts from
  * the same known-good, fully-featured state regardless of what a previous
  * demo session left behind.
  *
@@ -27,7 +27,7 @@ export const resetDemoWorld = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Not the demo account." };
     }
 
-    const world = specWorld("Guest");
+    const world = sampleWorld("Guest");
     const sql = await getSql();
     await sql`
       insert into "companion_world" ("id", "user_id", "world", "updated_at")

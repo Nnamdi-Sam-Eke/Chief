@@ -1,11 +1,16 @@
 import { transcribeAudio } from "@/lib/ai/transcribe";
 import { isElectronRuntime } from "@/lib/electron-bridge";
+import { isTerminalNativeSpeechError } from "./speech-input-errors";
+import { getNativeSpeechRecognitionConstructor, supportsLocalSpeech } from "./local-speech-api";
+import type { NativeSpeechRecognition } from "./local-speech-api";
 
 export interface SpeechInputOptions {
   /** Called once per recognized utterance, finalized text only. */
   onTranscript: (text: string) => void;
+  /** Called when the speech engine detects the user speaking or stopping. */
+  onSpeechActivity?: (active: boolean) => void;
   /** Called on a listening-session problem worth surfacing to the user. */
-  onError?: (message: string) => void;
+  onError?: (message: string, terminal?: boolean) => void;
 }
 
 export interface SpeechInputHandle {
@@ -15,7 +20,8 @@ export interface SpeechInputHandle {
 
 /**
  * One shared "listen continuously, hand back finalized utterances"
- * interface with two interchangeable backends, chosen once per session:
+ * interface. Conversation input can use either backend; wake-word callers
+ * pass localOnly so recognition is browser-local and never uses Whisper:
  *
  * - Electron (window.chief present): the OS-bundled Chromium there has no
  *   Google-authenticated speech backend, so the native SpeechRecognition API
@@ -26,14 +32,19 @@ export interface SpeechInputHandle {
  * - Everywhere else: the browser's built-in SpeechRecognition — free,
  *   near-instant, no server round-trip, no reason to replace it there.
  *
- * Callers (wake-word-listener.tsx, companion-page.tsx's conversation mode)
- * don't need to know or care which backend answered — same onTranscript
- * callback either way. Returns null only when NEITHER backend is usable
+ * Conversation callers don't need to know which backend answered — same
+ * onTranscript callback either way. Local-only callers fail closed if the
+ * browser cannot guarantee on-device recognition. Returns null only when no
+ * usable backend is available
  * (native API missing AND — in principle — Whisper is always assumed
  * available in Electron, since it only needs a mic, not a specific browser
  * API), so callers should treat null as "voice input isn't available here."
  */
-export function createSpeechInput(opts: SpeechInputOptions): SpeechInputHandle | null {
+export function createSpeechInput(
+  opts: SpeechInputOptions,
+  options: { localOnly?: boolean } = {},
+): SpeechInputHandle | null {
+  if (options.localOnly) return createBrowserSpeechInput(opts, true);
   return isElectronRuntime() ? createWhisperSpeechInput(opts) : createBrowserSpeechInput(opts);
 }
 
@@ -43,43 +54,38 @@ export function createSpeechInput(opts: SpeechInputOptions): SpeechInputHandle |
 // an unexpected end).
 // ---------------------------------------------------------------------------
 
-type NativeRecognition = {
-  start: () => void;
-  stop: () => void;
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onend: (() => void) | null;
-  onerror: ((event: { error?: string }) => void) | null;
-};
-
-function getNativeRecognitionCtor(): (new () => NativeRecognition) | null {
-  const w = window as unknown as {
-    SpeechRecognition?: new () => NativeRecognition;
-    webkitSpeechRecognition?: new () => NativeRecognition;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
-function createBrowserSpeechInput(opts: SpeechInputOptions): SpeechInputHandle | null {
-  const Ctor = getNativeRecognitionCtor();
-  if (!Ctor) return null;
+function createBrowserSpeechInput(
+  opts: SpeechInputOptions,
+  localOnly = false,
+): SpeechInputHandle | null {
+  const Ctor = getNativeSpeechRecognitionConstructor();
+  if (!Ctor || (localOnly && !supportsLocalSpeech(Ctor))) return null;
   const RecognitionCtor = Ctor; // narrowing above doesn't persist into attach() below
 
-  let recognition: NativeRecognition | null = null;
+  let recognition: NativeSpeechRecognition | null = null;
   let intentionallyStopped = false;
+  let speechActive = false;
 
-  function attach(): NativeRecognition {
+  function setSpeechActivity(active: boolean) {
+    if (speechActive === active) return;
+    speechActive = active;
+    opts.onSpeechActivity?.(active);
+  }
+
+  function attach(): NativeSpeechRecognition {
     const rec = new RecognitionCtor();
     rec.lang = "en-US";
     rec.continuous = true;
     rec.interimResults = false;
+    if (localOnly) rec.processLocally = true;
+    rec.onspeechstart = () => setSpeechActivity(true);
+    rec.onspeechend = () => setSpeechActivity(false);
     rec.onresult = (event) => {
       const transcript = event.results[event.results.length - 1]?.[0]?.transcript?.trim();
       if (transcript) opts.onTranscript(transcript);
     };
     rec.onend = () => {
+      setSpeechActivity(false);
       if (!intentionallyStopped) {
         try {
           rec.start();
@@ -90,9 +96,19 @@ function createBrowserSpeechInput(opts: SpeechInputOptions): SpeechInputHandle |
       }
     };
     rec.onerror = (event) => {
-      if (event.error !== "no-speech" && event.error !== "aborted") {
-        opts.onError?.(event.error || "speech error");
+      if (event.error === "no-speech" || event.error === "aborted") return;
+      const error = event.error || "speech error";
+      const terminal = isTerminalNativeSpeechError(error);
+      if (terminal) {
+        setSpeechActivity(false);
+        intentionallyStopped = true;
+        try {
+          rec.stop();
+        } catch {
+          // The recognition session may already have stopped.
+        }
       }
+      opts.onError?.(error, terminal);
     };
     recognition = rec;
     return rec;
@@ -104,11 +120,13 @@ function createBrowserSpeechInput(opts: SpeechInputOptions): SpeechInputHandle |
       try {
         (recognition ?? attach()).start();
       } catch {
-        opts.onError?.("Microphone permission is required.");
+        intentionallyStopped = true;
+        opts.onError?.("Could not start speech recognition. Check microphone permission.", true);
       }
     },
     stop() {
       intentionallyStopped = true;
+      setSpeechActivity(false);
       recognition?.stop();
       recognition = null;
     },
@@ -151,6 +169,13 @@ function createWhisperSpeechInput(opts: SpeechInputOptions): SpeechInputHandle {
   let silenceStartedAt = 0;
   let chunkStartedAt = 0;
   let running = false;
+  let speechActive = false;
+
+  function setSpeechActivity(active: boolean) {
+    if (speechActive === active) return;
+    speechActive = active;
+    opts.onSpeechActivity?.(active);
+  }
 
   function startChunk() {
     if (!stream) return;
@@ -160,6 +185,7 @@ function createWhisperSpeechInput(opts: SpeechInputOptions): SpeechInputHandle {
     chunkStartedAt = Date.now();
     speechStartedAt = 0;
     silenceStartedAt = Date.now();
+    setSpeechActivity(false);
     rec.ondataavailable = (e) => {
       if (e.data.size > 0) chunks.push(e.data);
     };
@@ -214,7 +240,9 @@ function createWhisperSpeechInput(opts: SpeechInputOptions): SpeechInputHandle {
     const longEnoughSilence = now - silenceStartedAt > SILENCE_MS;
     const chunkRunningTooLong = speechStartedAt > 0 && now - chunkStartedAt > MAX_CHUNK_MS;
 
+    if (hasEnoughSpeech) setSpeechActivity(true);
     if ((hasEnoughSpeech && longEnoughSilence) || chunkRunningTooLong) {
+      setSpeechActivity(false);
       if (recorder && recorder.state !== "inactive") recorder.stop(); // -> onstop cuts + transcribes + restarts
     }
   }
@@ -227,7 +255,7 @@ function createWhisperSpeechInput(opts: SpeechInputOptions): SpeechInputHandle {
         try {
           stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         } catch {
-          opts.onError?.("Microphone permission is required.");
+          opts.onError?.("Microphone permission is required.", true);
           running = false;
           return;
         }
@@ -247,6 +275,7 @@ function createWhisperSpeechInput(opts: SpeechInputOptions): SpeechInputHandle {
     },
     stop() {
       running = false;
+      setSpeechActivity(false);
       if (vadTimer) clearInterval(vadTimer);
       vadTimer = null;
       if (recorder && recorder.state !== "inactive") {

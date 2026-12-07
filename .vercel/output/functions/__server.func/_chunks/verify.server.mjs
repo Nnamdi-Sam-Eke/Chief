@@ -1,6 +1,14 @@
+import { r as __exportAll } from "../_runtime.mjs";
 import { n as getRequest } from "../_libs/@tanstack/react-start+[...].mjs";
 import { n as authConfigured, r as gateIdentityEnabled, t as auth } from "./server.mjs";
 //#region src/lib/auth/verify.server.ts
+var verify_server_exports = /* @__PURE__ */ __exportAll({
+	DEV_USER_ID: () => DEV_USER_ID,
+	UnauthorizedError: () => UnauthorizedError,
+	authConfigured: () => authConfigured,
+	getSessionUser: () => getSessionUser,
+	requireUserId: () => requireUserId
+});
 /**
 * Server-side session resolution (server-only).
 *
@@ -74,4 +82,4 @@ async function requireUserId(bearerToken) {
 	return user.id;
 }
 //#endregion
-export { requireUserId };
+export { verify_server_exports as n, getSessionUser as t };

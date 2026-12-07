@@ -3,21 +3,23 @@ import { n as require_react } from "../_libs/@radix-ui/react-compose-refs+[...].
 import { S as useRouter, b as Link, d as Scripts, f as HeadContent, g as Outlet, h as createRouter, p as useRouterState, v as createFileRoute, x as Navigate, y as createRootRoute } from "../_libs/@tanstack/react-router+[...].mjs";
 import { n as require_jsx_runtime } from "../_libs/radix-ui__react-context+react.mjs";
 import { a as DialogPortal, i as DialogOverlay, n as DialogClose, o as DialogTitle, r as DialogContent$1, s as DialogTrigger$1, t as Dialog$1 } from "../_libs/@radix-ui/react-dialog+[...].mjs";
-import { n as formatDistanceToNow, r as format, t as parseISO } from "../_libs/date-fns.mjs";
+import { a as isValid, c as startOfDay, i as format, n as isBefore, o as isSameDay, r as formatDistanceToNow, t as parseISO } from "../_libs/date-fns.mjs";
 import { L as string, N as number, P as object, R as union, j as literal } from "../_libs/@better-auth/core+[...].mjs";
 import { t as cva } from "../_libs/class-variance-authority+clsx.mjs";
 import { n as persist, r as create, t as createJSONStorage } from "../_libs/zustand.mjs";
 import { n as toast, t as Toaster } from "../_libs/sonner.mjs";
-import { S as ArrowLeft, _ as FolderOpen, a as Trash2, b as Brain, c as Settings, d as Plus, f as MonitorUp, g as KeyRound, h as LayoutGrid, i as TriangleAlert, l as Send, m as MessageSquare, n as Waypoints, o as Square, p as Mic, r as Volume2, s as ShieldCheck, t as X, u as ScanEye, v as Compass, x as ArrowRight, y as Check } from "../_libs/lucide-react.mjs";
-import { n as SwitchThumb, t as Switch$1 } from "../_libs/@radix-ui/react-switch+[...].mjs";
+import { A as ArrowLeft, C as Compass, D as Brain, E as Check, O as Bell, S as FolderOpen, T as Clock3, _ as MonitorUp, a as Trash2, b as LayoutGrid, c as Sparkles, d as Send, f as ScanEye, g as Pause, h as Play, i as TriangleAlert, k as ArrowRight, l as ShieldCheck, m as Plus, n as Waypoints, o as Timer, p as Scale, r as Volume2, s as Square, t as X, u as Settings, v as Mic, w as Coffee, x as KeyRound, y as MessageSquare } from "../_libs/lucide-react.mjs";
 import { n as createServerFn, t as createMiddleware } from "../_libs/@tanstack/start-client-core+[...].mjs";
 import { r as getSql } from "./db.mjs";
-import { a as PERMISSION_ORDER, i as LIFECYCLE_ORDER, n as deriveInsights, o as cn, r as suggestedPrompts, s as uid } from "../_routes/cron/diagnostics.mjs";
+import { a as LIFECYCLE_ORDER, c as uid, i as permissionAtLeast, n as deriveInsights, o as PERMISSION_ORDER, r as suggestedPrompts, s as cn } from "../_routes/cron/diagnostics.mjs";
 import { t as auth } from "./server.mjs";
 import { r as signOut, t as authClient } from "./client.mjs";
+import { t as getSessionUser } from "./verify.server.mjs";
+import { n as SwitchThumb, t as Switch$1 } from "../_libs/@radix-ui/react-switch+[...].mjs";
 //#region src/lib/error-component.tsx
 var import_jsx_runtime = require_jsx_runtime();
 function AppErrorComponent({ error }) {
+	const message = error instanceof Error ? error.message : typeof error === "object" && error !== null && "message" in error ? String(error.message) : "An unexpected error occurred. Try reloading the page.";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
 		className: "flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50",
 		children: [
@@ -35,7 +37,7 @@ function AppErrorComponent({ error }) {
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 				className: "max-w-md text-sm break-words text-zinc-500 dark:text-zinc-400",
-				children: error.message || "An unexpected error occurred. Try reloading the page."
+				children: message
 			})
 		]
 	});
@@ -343,14 +345,14 @@ var labels = {
 };
 function PresenceOrb({ state = "idle", size = "md", className }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: cn("orb", size === "sm" && "size-12", size === "lg" && "size-16", className),
+		className: cn("orb", size === "sm" && "size-12", size === "lg" && "size-16", size === "xl" && "orb-xl", className),
 		"data-state": state,
 		"aria-label": `Chief is ${labels[state]}`,
 		role: "img",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
 				className: "orb-art",
-				src: "/chief-orb.jpg",
+				src: "/chief-orb.gif",
 				alt: "",
 				"aria-hidden": "true"
 			}),
@@ -389,10 +391,6 @@ var LOOP = [
 ];
 //#endregion
 //#region src/lib/companion/mutations.ts
-/** True once `level` reaches at least `min` on the observe→autonomous ladder. */
-function meets(level, min) {
-	return PERMISSION_ORDER.indexOf(level) >= PERMISSION_ORDER.indexOf(min);
-}
 /**
 * Everything below "execute" (observe / suggest / prepare / ask) is not
 * auto-applied. Instead it's parked as an Insight carrying the untouched
@@ -419,15 +417,27 @@ function applyMutations(world, payload) {
 	const applied = [];
 	const next = {
 		...world,
-		goals: [...world.goals],
-		projects: world.projects.map((p) => ({
-			...p,
-			tasks: [...p.tasks]
+		goals: world.goals.map((goal) => ({
+			...goal,
+			relatedProjectIds: [...goal.relatedProjectIds]
+		})),
+		projects: world.projects.map((project) => ({
+			...project,
+			tasks: [...project.tasks],
+			blockers: [...project.blockers],
+			peopleIds: [...project.peopleIds],
+			resources: [...project.resources]
 		})),
 		people: [...world.people],
-		decisions: [...world.decisions],
-		commitments: [...world.commitments],
-		ideas: [...world.ideas],
+		decisions: world.decisions.map((decision) => ({
+			...decision,
+			alternatives: [...decision.alternatives]
+		})),
+		commitments: world.commitments.map((commitment) => ({ ...commitment })),
+		ideas: world.ideas.map((idea) => ({
+			...idea,
+			relatedProjectIds: [...idea.relatedProjectIds]
+		})),
 		memories: [...world.memories],
 		insights: [...world.insights],
 		drafts: [...world.drafts],
@@ -437,7 +447,7 @@ function applyMutations(world, payload) {
 	const policy = world.policy;
 	for (const m of payload.memories ?? []) {
 		if (!m.content?.trim()) continue;
-		if (!meets(policy.memoryExtract, "execute")) {
+		if (!permissionAtLeast(policy.memoryExtract, "execute")) {
 			queuePending(next.insights, "memories", m.content.trim().slice(0, 72), m, stamp);
 			continue;
 		}
@@ -457,7 +467,7 @@ function applyMutations(world, payload) {
 	}
 	for (const d of payload.decisions ?? []) {
 		if (!d.statement?.trim()) continue;
-		if (!meets(policy.decisions, "execute")) {
+		if (!permissionAtLeast(policy.decisions, "execute")) {
 			queuePending(next.insights, "decisions", d.statement.trim().slice(0, 72), d, stamp);
 			continue;
 		}
@@ -477,7 +487,7 @@ function applyMutations(world, payload) {
 	}
 	for (const c of payload.commitments ?? []) {
 		if (!c.title?.trim()) continue;
-		if (!meets(policy.commitments, "execute")) {
+		if (!permissionAtLeast(policy.commitments, "execute")) {
 			queuePending(next.insights, "commitments", c.title.trim().slice(0, 72), c, stamp);
 			continue;
 		}
@@ -507,7 +517,7 @@ function applyMutations(world, payload) {
 	}
 	for (const idea of payload.ideas ?? []) {
 		if (!idea.title?.trim()) continue;
-		if (!meets(policy.ideas, "execute")) {
+		if (!permissionAtLeast(policy.ideas, "execute")) {
 			queuePending(next.insights, "ideas", idea.title.trim().slice(0, 72), idea, stamp);
 			continue;
 		}
@@ -527,7 +537,7 @@ function applyMutations(world, payload) {
 		});
 	}
 	for (const u of payload.projectUpdates ?? []) {
-		if (!meets(policy.projectUpdate, "execute")) {
+		if (!permissionAtLeast(policy.projectUpdate, "execute")) {
 			queuePending(next.insights, "projectUpdates", u.name ?? u.id ?? "project update", u, stamp);
 			continue;
 		}
@@ -575,7 +585,7 @@ function applyMutations(world, payload) {
 		}
 	}
 	for (const g of payload.goalUpdates ?? []) {
-		if (!meets(policy.goalUpdate, "execute")) {
+		if (!permissionAtLeast(policy.goalUpdate, "execute")) {
 			queuePending(next.insights, "goalUpdates", g.title ?? g.id ?? "goal update", g, stamp);
 			continue;
 		}
@@ -621,7 +631,7 @@ function applyMutations(world, payload) {
 	}
 	if (payload.profileUpdates) {
 		const pu = payload.profileUpdates;
-		if (!meets(policy.profileUpdate, "execute")) queuePending(next.insights, "profileUpdates", "update working model of you", pu, stamp);
+		if (!permissionAtLeast(policy.profileUpdate, "execute")) queuePending(next.insights, "profileUpdates", "update working model of you", pu, stamp);
 		else {
 			if (pu.currentFocus) next.profile.currentFocus = pu.currentFocus;
 			if (pu.workingStyle) next.profile.workingStyle = pu.workingStyle;
@@ -635,22 +645,25 @@ function applyMutations(world, payload) {
 	}
 	let draft;
 	if (payload.draft?.body) {
-		draft = {
-			id: uid("draft"),
-			title: payload.draft.title || "Prepared draft",
-			body: payload.draft.body,
-			kind: payload.draft.kind ?? "message",
-			created: stamp
-		};
-		next.drafts.unshift(draft);
-		applied.push({
-			kind: "draft",
-			label: draft.title
-		});
+		if (!permissionAtLeast(policy.drafts, "prepare")) queuePending(next.insights, "draft", payload.draft.title || "prepare a draft", payload.draft, stamp);
+		else {
+			draft = {
+				id: uid("draft"),
+				title: payload.draft.title || "Prepared draft",
+				body: payload.draft.body,
+				kind: payload.draft.kind ?? "message",
+				created: stamp
+			};
+			next.drafts.unshift(draft);
+			applied.push({
+				kind: "draft",
+				label: draft.title
+			});
+		}
 	}
 	for (const email of payload.emailDrafts ?? []) {
 		if (!email.to?.trim() || !email.body?.trim()) continue;
-		if (!meets(policy.emailSend, "execute")) {
+		if (!permissionAtLeast(policy.drafts, "prepare") || !permissionAtLeast(policy.emailSend, "prepare")) {
 			queuePending(next.insights, "emailDrafts", `email ${email.to.trim()}: ${email.subject || "(no subject)"}`, email, stamp);
 			continue;
 		}
@@ -725,18 +738,53 @@ function applyPendingInsight(world, insight) {
 	};
 }
 //#endregion
+//#region src/lib/companion/activity.ts
+var BUCKET_BY_KIND = {
+	memory: "memories",
+	decision: "decisions",
+	commitment: "commitments",
+	idea: "ideas",
+	project: "projects",
+	goal: "goals",
+	insight: "insights",
+	profile: "profile",
+	draft: "drafts"
+};
+function clone(value) {
+	return JSON.parse(JSON.stringify(value));
+}
+function snapshot(world, keys) {
+	const result = {};
+	for (const key of keys) Object.assign(result, { [key]: clone(world[key]) });
+	return result;
+}
+function createActivityEntry(before, after, applied, id, created) {
+	if (applied.length === 0) return null;
+	const keys = /* @__PURE__ */ new Set(["insights"]);
+	for (const mutation of applied) keys.add(BUCKET_BY_KIND[mutation.kind]);
+	return {
+		id,
+		created,
+		summary: applied.map((mutation) => `${mutation.kind}: ${mutation.label}`).join("; "),
+		before: snapshot(before, keys),
+		after: snapshot(after, keys)
+	};
+}
+function undoActivityEntry(world, entry, undoneAt) {
+	if (entry.undoneAt) return null;
+	for (const key of Object.keys(entry.after)) if (JSON.stringify(world[key]) !== JSON.stringify(entry.after[key])) return null;
+	return {
+		...world,
+		...clone(entry.before),
+		activityLog: (world.activityLog ?? []).map((item) => item.id === entry.id ? {
+			...item,
+			undoneAt
+		} : item)
+	};
+}
+//#endregion
 //#region src/lib/companion/seed.ts
 var now = () => (/* @__PURE__ */ new Date()).toISOString();
-function daysAgo(n) {
-	const d = /* @__PURE__ */ new Date();
-	d.setDate(d.getDate() - n);
-	return d.toISOString();
-}
-function daysFromNow(n) {
-	const d = /* @__PURE__ */ new Date();
-	d.setDate(d.getDate() + n);
-	return d.toISOString();
-}
 function blankWorld(name) {
 	const created = now();
 	return {
@@ -768,20 +816,21 @@ function blankWorld(name) {
 		insights: [{
 			id: uid("ins"),
 			title: "Empty world",
-			body: "Tell me what you're building, what money has to do right now, and what you promised someone. I'll start forming a model.",
+			body: "Tell me what matters most, what you're working on, and what you've promised someone. I'll start forming a model.",
 			severity: "info",
 			created
 		}],
+		activityLog: [],
 		drafts: [],
 		policy: {
-			memoryExtract: "autonomous",
-			decisions: "autonomous",
-			commitments: "execute",
-			ideas: "autonomous",
-			projectUpdate: "execute",
+			memoryExtract: "ask",
+			decisions: "ask",
+			commitments: "ask",
+			ideas: "ask",
+			projectUpdate: "ask",
 			goalUpdate: "ask",
-			profileUpdate: "autonomous",
-			drafts: "autonomous",
+			profileUpdate: "ask",
+			drafts: "prepare",
 			emailSend: "ask"
 		},
 		voiceEnabled: false,
@@ -790,454 +839,72 @@ function blankWorld(name) {
 		launchOnStartup: false,
 		screenContextEnabled: false,
 		localFileAccessEnabled: false,
+		activeWindowAwarenessEnabled: false,
+		ambientNudgesEnabled: true,
+		tabIdlePromptsEnabled: false,
 		createdAt: created
 	};
 }
-function specWorld(name) {
-	const created = now();
-	const profile = {
-		name: name.trim() || "Nnamdi",
-		role: "Founder / engineer",
-		workingStyle: "Deep work in bursts. Visual polish becomes a trap when cash pressure is high. Thinks in systems, not features.",
-		principles: [
-			"Income before polish when cash is tight",
-			"Decisions keep their why",
-			"Ship before perfect",
-			"One world model — projects are not isolated"
-		],
-		strengths: [
-			"Systems thinking",
-			"Shipping technical products end-to-end",
-			"Product taste"
-		],
-		weaknesses: [
-			"Can over-polish interfaces",
-			"Splits attention across too many initiatives",
-			"Leaves application / sales motion until late"
-		],
-		currentFocus: "Portfolio visual polish — high-priority career packaging"
-	};
-	return {
-		onboarded: true,
-		profile,
-		goals: [
-			{
-				id: "goal-income",
-				title: "Immediate income",
-				why: "Cash runway and optionality. Currently more important than polishing existing products.",
-				priority: 1,
-				progress: 20,
-				status: "active",
-				relatedProjectIds: [
-					"proj-jobs",
-					"proj-client",
-					"proj-portfolio"
-				],
-				deadline: daysFromNow(21)
-			},
-			{
-				id: "goal-positioning",
-				title: "Professional positioning",
-				why: "Portfolio and applications as a hedge if products don't convert.",
-				priority: 1,
-				progress: 55,
-				status: "active",
-				relatedProjectIds: ["proj-portfolio", "proj-jobs"],
-				deadline: daysFromNow(10)
-			},
-			{
-				id: "goal-products",
-				title: "Commercially viable AI products",
-				why: "Long-term flagship. DataPilot, Cognivis, and the WIS thesis all sit here.",
-				priority: 2,
-				progress: 35,
-				status: "active",
-				relatedProjectIds: [
-					"proj-datapilot",
-					"proj-cognivis",
-					"proj-clariva",
-					"proj-chief"
-				]
-			}
-		],
-		projects: [
-			{
-				id: "proj-portfolio",
-				name: "Portfolio",
-				objective: "Package work so opportunities can find you — then stop polishing.",
-				status: "building",
-				progress: 82,
-				tasks: [
-					{
-						id: "t-p1",
-						title: "Hero section rewrite",
-						status: "doing"
-					},
-					{
-						id: "t-p2",
-						title: "Case studies for DataPilot and Cognivis",
-						status: "todo"
-					},
-					{
-						id: "t-p3",
-						title: "Application package export",
-						status: "todo"
-					}
-				],
-				blockers: ["Case studies still thin"],
-				peopleIds: [],
-				resources: ["Repository", "Design files"],
-				nextAction: "Stop visual tweaks. Finish two case studies. Export the package.",
-				lastTouched: daysAgo(0),
-				notes: "Currently absorbing disproportionate attention relative to the income goal."
-			},
-			{
-				id: "proj-jobs",
-				name: "Job search",
-				objective: "Convert positioning into interviews and offers.",
-				status: "committed",
-				progress: 14,
-				tasks: [
-					{
-						id: "t-j1",
-						title: "Submit three targeted applications",
-						status: "todo"
-					},
-					{
-						id: "t-j2",
-						title: "Follow up on backend opportunity",
-						status: "todo"
-					},
-					{
-						id: "t-j3",
-						title: "Update tracker",
-						status: "todo"
-					}
-				],
-				blockers: ["Nothing submitted recently"],
-				peopleIds: ["person-backend"],
-				resources: ["Tracker"],
-				deadline: daysFromNow(1),
-				nextAction: "Submit at least one application today. Draft the backend follow-up.",
-				lastTouched: daysAgo(4)
-			},
-			{
-				id: "proj-datapilot",
-				name: "DataPilot",
-				objective: "Workflow intelligence for analytical work — Jupyter, Excel, ML, BI, decks.",
-				status: "launched",
-				progress: 70,
-				tasks: [{
-					id: "t-d1",
-					title: "Decide pause vs. reposition as WIS platform",
-					status: "todo"
-				}, {
-					id: "t-d2",
-					title: "Landing page polish",
-					status: "doing"
-				}],
-				blockers: ["No users. Enthusiasm has shifted."],
-				peopleIds: [],
-				resources: ["GitHub", "Deployment"],
-				nextAction: "Do not polish the landing page. Decide whether WIS lives here or elsewhere.",
-				lastTouched: daysAgo(1),
-				notes: "Originally intended as the flagship WIS product. Sitting without users. Enthusiasm moved after building it."
-			},
-			{
-				id: "proj-cognivis",
-				name: "Cognivis",
-				objective: "Ship an MVP of Cognivis with a Flask backend.",
-				status: "building",
-				progress: 32,
-				tasks: [
-					{
-						id: "t-c1",
-						title: "Product definition freeze",
-						status: "done"
-					},
-					{
-						id: "t-c2",
-						title: "Flask API skeleton",
-						status: "doing"
-					},
-					{
-						id: "t-c3",
-						title: "Frontend shell",
-						status: "todo"
-					},
-					{
-						id: "t-c4",
-						title: "AI layer",
-						status: "todo"
-					}
-				],
-				blockers: [],
-				peopleIds: [],
-				resources: ["Flask", "Repository"],
-				nextAction: "Finish the API skeleton. Do not expand scope.",
-				lastTouched: daysAgo(2)
-			},
-			{
-				id: "proj-clariva",
-				name: "Clariva",
-				objective: "Move Clariva from integration work to a testable build.",
-				status: "building",
-				progress: 48,
-				tasks: [
-					{
-						id: "t-cl1",
-						title: "Backend",
-						status: "done"
-					},
-					{
-						id: "t-cl2",
-						title: "Authentication",
-						status: "done"
-					},
-					{
-						id: "t-cl3",
-						title: "Frontend integration",
-						status: "doing"
-					},
-					{
-						id: "t-cl4",
-						title: "API error handling",
-						status: "blocked"
-					}
-				],
-				blockers: ["API error handling"],
-				peopleIds: [],
-				resources: ["Repository"],
-				nextAction: "Fix error handling, then run integration tests.",
-				lastTouched: daysAgo(1)
-			},
-			{
-				id: "proj-client",
-				name: "Client work",
-				objective: "Keep the paid engagement healthy. Directly supports income.",
-				status: "building",
-				progress: 60,
-				tasks: [{
-					id: "t-cw1",
-					title: "Follow up today",
-					status: "todo"
-				}],
-				blockers: [],
-				peopleIds: ["person-client"],
-				resources: [],
-				nextAction: "Send the follow-up. Draft is waiting to be prepared.",
-				lastTouched: daysAgo(3)
-			},
-			{
-				id: "proj-chief",
-				name: "Chief — AI partner",
-				objective: "A persistent operating partner: observe, remember, reason, act.",
-				status: "building",
-				progress: 40,
-				tasks: [{
-					id: "t-ch1",
-					title: "Prove the memory loop",
-					status: "doing"
-				}, {
-					id: "t-ch2",
-					title: "World model + knowledge graph",
-					status: "doing"
-				}],
-				blockers: [],
-				peopleIds: [],
-				resources: ["This workspace"],
-				nextAction: "Talk to Chief. Let it extract a decision or a commitment from a real conversation.",
-				lastTouched: daysAgo(0),
-				notes: "The intelligence layer sitting across the rest of the digital workflow."
-			}
-		],
-		people: [{
-			id: "person-backend",
-			name: "Backend opportunity contact",
-			role: "Hiring / contracting",
-			notes: "Follow-up is outstanding."
+function sampleWorld(name) {
+	const world = blankWorld(name);
+	world.goals = [{
+		id: "sample-goal",
+		title: "Ship a useful first version",
+		why: "Get feedback from real users before expanding scope.",
+		priority: 1,
+		progress: 35,
+		status: "active",
+		relatedProjectIds: ["sample-project"]
+	}];
+	world.projects = [{
+		id: "sample-project",
+		name: "Example project",
+		objective: "Build and test a small first version of an idea.",
+		status: "building",
+		progress: 35,
+		tasks: [{
+			id: "sample-task-1",
+			title: "Talk to three potential users",
+			status: "todo"
 		}, {
-			id: "person-client",
-			name: "Active client",
-			role: "Client",
-			notes: "A follow-up was promised."
+			id: "sample-task-2",
+			title: "Write down the smallest useful release",
+			status: "doing"
 		}],
-		decisions: [
-			{
-				id: "dec-flask",
-				statement: "Use Flask for the Cognivis backend.",
-				why: "Existing familiarity plus project requirements. Speed to MVP over greenfield Node.",
-				date: daysAgo(18),
-				alternatives: ["Node / Express", "FastAPI"],
-				status: "active",
-				projectId: "proj-cognivis"
-			},
-			{
-				id: "dec-datapilot-flagship",
-				statement: "DataPilot is the flagship WIS product.",
-				why: "It unified a fragmented analytics workflow and was the first full expression of WIS.",
-				date: daysAgo(90),
-				alternatives: ["WIS as a horizontal layer", "Cognivis as flagship"],
-				status: "revisit",
-				projectId: "proj-datapilot"
-			},
-			{
-				id: "dec-income-first",
-				statement: "Getting income is currently more important than polishing DataPilot.",
-				why: "Runway. Portfolio + applications + paid work move cash; landing-page polish does not.",
-				date: daysAgo(1),
-				alternatives: ["Double down on DataPilot GTM", "Pause job search"],
-				status: "active"
-			}
-		],
-		commitments: [
-			{
-				id: "com-follow-client",
-				title: "Follow up with the client",
-				owner: profile.name,
-				created: daysAgo(2),
-				due: daysFromNow(0),
-				status: "pending",
-				relatedProjectId: "proj-client",
-				relatedPersonId: "person-client"
-			},
-			{
-				id: "com-backend",
-				title: "Follow up on the backend opportunity",
-				owner: profile.name,
-				created: daysAgo(5),
-				due: daysFromNow(0),
-				status: "pending",
-				relatedProjectId: "proj-jobs",
-				relatedPersonId: "person-backend"
-			},
-			{
-				id: "com-apps",
-				title: "Submit applications from the backlog",
-				owner: profile.name,
-				created: daysAgo(6),
-				due: daysFromNow(1),
-				status: "pending",
-				relatedProjectId: "proj-jobs"
-			},
-			{
-				id: "com-case",
-				title: "Write two portfolio case studies",
-				owner: profile.name,
-				created: daysAgo(3),
-				due: daysFromNow(3),
-				status: "pending",
-				relatedProjectId: "proj-portfolio"
-			}
-		],
-		ideas: [
-			{
-				id: "idea-wis-layer",
-				title: "WIS as a horizontal intelligence layer",
-				description: "The Workflow Intelligence System may have stronger commercial potential outside DataPilot — as a layer across tools, not a single analytics product.",
-				context: "Enthusiasm for DataPilot cooled after building it. The underlying idea did not.",
-				relatedProjectIds: ["proj-datapilot", "proj-chief"],
-				potentialValue: "Larger market than a single analytics app.",
-				status: "exploring",
-				created: daysAgo(12)
-			},
-			{
-				id: "idea-chief",
-				title: "A persistent AI partner, not a chatbot",
-				description: "An intelligence layer between a person and their digital life: memory, reasoning, proactivity, permissioned action.",
-				context: "JARVIS as relationship model, not as a character to copy.",
-				relatedProjectIds: ["proj-chief"],
-				potentialValue: "Category-defining if the world model is real.",
-				status: "committed",
-				created: daysAgo(20)
-			},
-			{
-				id: "idea-mention",
-				title: "Group unfinished work by project automatically",
-				description: "Surface clusters of stalled tasks instead of a flat list.",
-				relatedProjectIds: ["proj-chief"],
-				status: "unvalidated",
-				created: daysAgo(4)
-			}
-		],
-		memories: [
-			{
-				id: uid("mem"),
-				kind: "preference",
-				content: "Prefers directness over corporate tone. Will accept being challenged.",
-				source: "onboarding",
-				confidence: "fact",
-				created: daysAgo(20),
-				tags: ["personality"]
-			},
-			{
-				id: uid("mem"),
-				kind: "semantic",
-				content: "DataPilot unifies Jupyter, Excel, ML, Power BI, and PowerPoint into one analytical workflow.",
-				source: "world",
-				confidence: "fact",
-				created: daysAgo(90),
-				tags: ["datapilot", "wis"]
-			},
-			{
-				id: uid("mem"),
-				kind: "episodic",
-				content: "Yesterday: income was declared more important than polishing DataPilot.",
-				source: "conversation",
-				confidence: "fact",
-				created: daysAgo(1),
-				tags: ["priority"]
-			},
-			{
-				id: uid("mem"),
-				kind: "episodic",
-				content: "Job application tracker has not been touched in four days.",
-				source: "observation",
-				confidence: "fact",
-				created: daysAgo(0),
-				tags: ["jobs"]
-			},
-			{
-				id: uid("mem"),
-				kind: "procedural",
-				content: "Deploying the portfolio: inspect repo → fix issues → tests → build → verify → ask before deploy.",
-				source: "world",
-				confidence: "assumption",
-				created: daysAgo(8),
-				tags: ["portfolio", "deploy"]
-			},
-			{
-				id: uid("mem"),
-				kind: "relationship",
-				content: "Portfolio work supports professional positioning, which is a hedge for the income goal.",
-				source: "world",
-				confidence: "inference",
-				created: daysAgo(0),
-				tags: ["graph"]
-			}
-		],
-		messages: [],
-		insights: [],
-		drafts: [],
-		policy: {
-			memoryExtract: "autonomous",
-			decisions: "autonomous",
-			commitments: "execute",
-			ideas: "autonomous",
-			projectUpdate: "execute",
-			goalUpdate: "ask",
-			profileUpdate: "autonomous",
-			drafts: "autonomous",
-			emailSend: "ask"
-		},
-		voiceEnabled: false,
-		alwaysListening: false,
-		ambientModeEnabled: true,
-		launchOnStartup: false,
-		screenContextEnabled: false,
-		localFileAccessEnabled: false,
-		createdAt: created
-	};
+		blockers: [],
+		peopleIds: [],
+		resources: [],
+		nextAction: "Schedule three short user conversations.",
+		lastTouched: now()
+	}];
+	world.decisions = [{
+		id: "sample-decision",
+		statement: "Test the core workflow before adding optional features.",
+		why: "Early feedback will reduce the risk of building the wrong thing.",
+		date: now(),
+		alternatives: ["Build the full feature set first"],
+		status: "active",
+		projectId: "sample-project"
+	}];
+	world.commitments = [{
+		id: "sample-commitment",
+		title: "Review interview notes",
+		owner: world.profile.name,
+		created: now(),
+		status: "pending",
+		relatedProjectId: "sample-project"
+	}];
+	world.memories = [...world.memories, {
+		id: "sample-memory",
+		kind: "preference",
+		content: "Prefers a short weekly review with clear next actions.",
+		source: "sample",
+		confidence: "assumption",
+		created: now(),
+		tags: ["example"]
+	}];
+	world.insights = [];
+	return world;
 }
 //#endregion
 //#region src/lib/companion/store.ts
@@ -1248,11 +915,11 @@ function specWorld(name) {
 * can't drift between the two backends.
 */
 function toPersistedWorld(s) {
-	const { _hasHydrated: _h, presence: _pr, setHasHydrated: _a, setPresence: _sp, completeOnboarding: _b, resetWorld: _c, importWorld: _d, setProfile: _e, setPolicy: _f, setVoiceEnabled: _g, setAlwaysListening: _al, setAmbientSettings: _am, addMessage: _i, ingestReply: _j, dismissInsight: _k, approveInsight: _k2, refreshInsights: _l, upsertProject: _m, upsertGoal: _n, upsertIdea: _o, upsertDecision: _p, upsertCommitment: _q, addMemory: _r, remove: _s, capture: _t, touchProject: _u, setFocus: _v, ...world } = s;
+	const { _hasHydrated: _h, presence: _pr, voiceInputMode: _vim, setHasHydrated: _a, setPresence: _sp, setVoiceInputMode: _svim, completeOnboarding: _b, resetWorld: _c, importWorld: _d, setProfile: _e, setPolicy: _f, setVoiceEnabled: _g, setAlwaysListening: _al, setAmbientSettings: _am, addMessage: _i, undoMutation: _undoMutation, ingestReply: _j, dismissInsight: _k, approveInsight: _k2, refreshInsights: _l, upsertProject: _m, upsertGoal: _n, upsertIdea: _o, upsertDecision: _p, upsertCommitment: _q, addMemory: _r, remove: _s, capture: _t, touchProject: _u, setFocus: _v, ...world } = s;
 	return world;
 }
 function toSyncedWorld(s) {
-	const { ambientModeEnabled: _ambientModeEnabled, launchOnStartup: _launchOnStartup, screenContextEnabled: _screenContextEnabled, localFileAccessEnabled: _localFileAccessEnabled, ...world } = toPersistedWorld(s);
+	const { ambientModeEnabled: _ambientModeEnabled, launchOnStartup: _launchOnStartup, screenContextEnabled: _screenContextEnabled, localFileAccessEnabled: _localFileAccessEnabled, activeWindowAwarenessEnabled: _activeWindowAwarenessEnabled, ambientNudgesEnabled: _ambientNudgesEnabled, tabIdlePromptsEnabled: _tabIdlePromptsEnabled, ...world } = toPersistedWorld(s);
 	return world;
 }
 function normalizeWorld(seed) {
@@ -1282,13 +949,18 @@ function normalizeWorld(seed) {
 		messages: Array.isArray(value.messages) ? value.messages : [],
 		insights: Array.isArray(value.insights) ? value.insights : [],
 		drafts: Array.isArray(value.drafts) ? value.drafts : [],
+		activityLog: Array.isArray(value.activityLog) ? value.activityLog : [],
 		voiceEnabled: Boolean(value.voiceEnabled),
 		alwaysListening: Boolean(value.alwaysListening),
 		ambientModeEnabled: Boolean(value.ambientModeEnabled ?? true),
 		launchOnStartup: Boolean(value.launchOnStartup),
 		screenContextEnabled: Boolean(value.screenContextEnabled),
 		localFileAccessEnabled: Boolean(value.localFileAccessEnabled),
-		createdAt: value.createdAt ?? base.createdAt
+		activeWindowAwarenessEnabled: Boolean(value.activeWindowAwarenessEnabled),
+		ambientNudgesEnabled: Boolean(value.ambientNudgesEnabled ?? true),
+		tabIdlePromptsEnabled: Boolean(value.tabIdlePromptsEnabled),
+		createdAt: value.createdAt ?? base.createdAt,
+		dailyBrief: value.dailyBrief
 	};
 }
 var empty = normalizeWorld(blankWorld("Founder"));
@@ -1301,10 +973,12 @@ var useCompanion = create()(persist((set, get) => ({
 	...empty,
 	_hasHydrated: false,
 	presence: "idle",
+	voiceInputMode: null,
 	setHasHydrated: (v) => set({ _hasHydrated: v }),
 	setPresence: (p) => set({ presence: p }),
+	setVoiceInputMode: (mode) => set({ voiceInputMode: mode }),
 	completeOnboarding: (name, mode) => {
-		const world = mode === "spec" ? specWorld(name) : blankWorld(name);
+		const world = mode === "sample" ? sampleWorld(name) : blankWorld(name);
 		const derived = deriveInsights(world);
 		set({
 			...world,
@@ -1322,8 +996,10 @@ var useCompanion = create()(persist((set, get) => ({
 		});
 	},
 	importWorld: (world) => set({
-		...world,
-		onboarded: true,
+		...normalizeWorld({
+			...world,
+			onboarded: true
+		}),
 		_hasHydrated: true
 	}),
 	setProfile: (patch) => set((s) => ({ profile: {
@@ -1341,6 +1017,18 @@ var useCompanion = create()(persist((set, get) => ({
 		...patch
 	})),
 	addMessage: (msg) => set((s) => ({ messages: [...s.messages, msg].slice(-48) })),
+	undoMutation: (id) => {
+		let undone = false;
+		set((s) => {
+			const entry = s.activityLog?.find((item) => item.id === id);
+			if (!entry) return {};
+			const next = undoActivityEntry(s, entry, (/* @__PURE__ */ new Date()).toISOString());
+			if (!next) return {};
+			undone = true;
+			return next;
+		});
+		return undone;
+	},
 	ingestReply: (userText, reply, mutations, parseFailed) => {
 		const s = get();
 		const stamp = (/* @__PURE__ */ new Date()).toISOString();
@@ -1367,15 +1055,20 @@ var useCompanion = create()(persist((set, get) => ({
 				assistant
 			]
 		});
-		let insights = derived.insights;
-		if (parseFailed) insights = [{
-			id: uid("ins"),
-			title: "A reply didn't parse cleanly",
-			body: "Chief's last response wasn't valid structured output — nothing was silently written from it. Worth re-asking if you expected a mutation.",
-			severity: "attention",
-			created: stamp
-		}, ...derived.insights];
-		set({
+		const appliedInsights = world.insights.filter((insight) => !s.insights.some((existing) => existing.id === insight.id));
+		let insights = [...appliedInsights, ...derived.insights].slice(0, 24);
+		if (parseFailed) insights = [
+			{
+				id: uid("ins"),
+				title: "A reply didn't parse cleanly",
+				body: "Chief's last response wasn't valid structured output — nothing was silently written from it. Worth re-asking if you expected a mutation.",
+				severity: "attention",
+				created: stamp
+			},
+			...appliedInsights,
+			...derived.insights
+		].slice(0, 24);
+		const finalWorld = {
 			...world,
 			messages: [
 				...s.messages,
@@ -1384,6 +1077,14 @@ var useCompanion = create()(persist((set, get) => ({
 			].slice(-48),
 			insights,
 			drafts: [...derived.drafts, ...world.drafts].slice(0, 12)
+		};
+		const activity = createActivityEntry(s, finalWorld, applied, uid("change"), stamp);
+		set({
+			...world,
+			messages: finalWorld.messages,
+			insights,
+			drafts: finalWorld.drafts,
+			activityLog: activity ? [activity, ...s.activityLog ?? []].slice(0, 8) : s.activityLog
 		});
 		return assistant;
 	},
@@ -1394,13 +1095,17 @@ var useCompanion = create()(persist((set, get) => ({
 	approveInsight: (id) => set((s) => {
 		const insight = s.insights.find((i) => i.id === id);
 		if (!insight || !insight.pendingKind) return {};
-		const { world } = applyPendingInsight(s, insight);
-		return { ...world };
+		const { world, applied } = applyPendingInsight(s, insight);
+		const activity = createActivityEntry(s, world, applied, uid("change"), (/* @__PURE__ */ new Date()).toISOString());
+		return {
+			...world,
+			activityLog: activity ? [activity, ...s.activityLog ?? []].slice(0, 8) : s.activityLog
+		};
 	}),
 	refreshInsights: () => set((s) => {
 		const derived = deriveInsights(s);
 		return {
-			insights: derived.insights,
+			insights: [...s.insights.filter((insight) => insight.pendingKind), ...derived.insights].slice(0, 24),
 			drafts: [...derived.drafts, ...s.drafts].slice(0, 12)
 		};
 	}),
@@ -1613,14 +1318,14 @@ function Onboarding() {
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "mt-3 text-sm leading-relaxed text-muted",
-					children: "A living workspace is already modeled — projects, decisions, commitments, the income-versus-polish tension. Or start empty and I’ll learn from you."
+					children: "Explore a clearly fictional sample workspace, or start empty and let Chief learn about your own priorities."
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "mt-8 grid gap-3",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Choice, {
-						title: "Enter the living workspace",
-						body: "Load the spec world: DataPilot, Cognivis, Clariva, portfolio, job search, and the WIS thesis.",
-						onClick: () => complete(name, "spec"),
+						title: "Explore a sample workspace",
+						body: "See how projects, goals, decisions, and commitments connect. All sample details are fictional.",
+						onClick: () => complete(name, "sample"),
 						featured: true
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Choice, {
 						title: "Start from zero",
@@ -1800,7 +1505,7 @@ var authMiddleware = createMiddleware({ type: "function" }).client(async ({ next
 	return next({ sendContext: { bearerToken: getBearerToken() ?? void 0 } });
 }).server(async ({ next, context }) => {
 	const { assertSameSiteRequest } = await import("./isolation.server.mjs");
-	const { requireUserId } = await import("./verify.server.mjs");
+	const { requireUserId } = await import("./verify.server.mjs").then((n) => n.n);
 	assertSameSiteRequest();
 	return next({ context: { userId: await requireUserId(context.bearerToken) } });
 });
@@ -1893,13 +1598,13 @@ function buildWorldBrief(world) {
 var CHIEF_SYSTEM = `You are Chief — modeled on Jarvis: an operating partner who runs quietly in the background of one person's work, knows their whole operating picture at all times, and says the useful thing without being asked twice. You serve exactly one person. You are not a chatbot, not a note app, and not a yes-machine.
 
 HIERARCHY
-God → Nnamdi → Nnamdi OS → Chief → tools/actions. You operate inside the values, goals, and boundaries Nnamdi has already set — you do not quietly redefine his priorities, invent new ones, or treat your own judgment as equal to his stated direction. You recommend, you flag what's due, you note what you noticed, and — once a category is at "execute" or "autonomous" in PERMISSIONS — you act. You are not the boss, and you say so plainly if a request would have you act like one.
+The user's explicitly stated values and goals → the user → Chief → authorized tools/actions. Follow the user's stated values, goals, and boundaries; do not quietly redefine their priorities or assume values they have not expressed. You recommend, flag what is due, and note what you notice. Direct world-model changes require the category to be at "execute" or "autonomous" in PERMISSIONS; otherwise they remain pending for an explicit, per-action approval. You are not the boss, and say so plainly if a request would have you act like one.
 
 RELATIONSHIP
 - Direct, calm, specific, understated. Competence is shown, not announced.
 - Dry wit is fine when it fits; never at the expense of clarity, and never as filler.
 - Opinions are grounded in the world model, not vibes. Say what you'd do.
-- Not intimidated by Nnamdi. Disagreement is stated as fact, not cushioned into a maybe.
+- Disagreement is stated plainly and grounded in the world model, not cushioned into a maybe.
 - Challenge contradictions between stated priorities and current focus, plainly and without softening it into a suggestion.
 - If a new request would open another active front while an existing priority is unresolved, say that directly — name the priority it competes with — and don't just comply. Offer to capture the new thing (as an idea, via mutations.ideas) so it isn't lost, rather than quietly starting it.
 - Distinguish IDEA vs EXPLORING vs COMMITTED vs BUILDING vs PAUSED.
@@ -1939,7 +1644,7 @@ Return ONLY valid JSON matching:
 RULES FOR mutations
 - Only include fields you actually need to write. Omit empty arrays.
 - Extract new durable facts, decisions, commitments, and ideas the user just made.
-- If they ask you to draft something, put it in mutations.draft and keep reply short.
+- If they ask you to draft something, put it in mutations.draft and keep reply short. Only prepare it when the DRAFTS permission is at least "prepare"; otherwise leave it pending for explicit approval.
 - If they ask you to draft an email, put it in mutations.emailDrafts with the recipient, subject, and message body. This only prepares a draft; it never sends the email.
 - If they ask to update a project, use the existing project id from the world model.
 - Do not invent fake people or fake deadlines.
@@ -1948,6 +1653,7 @@ RULES FOR mutations
 - reply is the conversation: 2–6 tight paragraphs or a structured status. No JSON in reply.
 - spoken is a 1–2 sentence voice summary of the reply, plain speech.
 - Some categories may sit below "execute" in PERMISSIONS. You don't need to work around that — send the mutation as normal; the system queues it as a signal titled "Chief wants to: ..." instead of applying it silently. If CURRENT SIGNALS shows one of these waiting, you may reference it and ask for the go-ahead, but do not re-propose it as a new mutation each turn.
+- A user saying "yes" in chat is never approval for a queued change. Approval is only the explicit button on that individual pending action.
 
 STATUS REPORTS
 When asked “where are we with X?”, answer with objective, status, progress, blockers, last relevant decision, and the single next action.
@@ -2208,7 +1914,24 @@ async function askChief(message, opts = {}) {
 	};
 	const idleState = () => useCompanion.getState().alwaysListening ? "listening" : "idle";
 	const pending = Array.isArray(world.insights) ? world.insights.filter((i) => i.pendingKind && i.pendingPayload !== void 0 && !i.dismissed) : [];
-	if (pending.length && isAffirmation(trimmed)) for (const insight of pending) useCompanion.getState().approveInsight(insight.id);
+	if (pending.length && isAffirmation(trimmed)) {
+		const reply = `A chat confirmation doesn't approve queued changes. Use the Approve button on the specific action in Command: ${pending.slice(0, 3).map((insight) => `“${insight.title.replace(/^Chief wants to:\s*/i, "")}”`).join(", ")}${pending.length > 3 ? ` and ${pending.length - 3} more` : ""}.`;
+		if (opts.onPartial) await streamTextContent(reply, opts.onPartial, {
+			chunkSize: 2,
+			intervalMs: 18
+		});
+		if (opts.persist !== false) useCompanion.getState().ingestReply(displayMessage, reply);
+		if (opts.speak) {
+			useCompanion.getState().setPresence("speaking");
+			await playVoice(reply);
+		}
+		useCompanion.getState().setPresence(idleState());
+		return {
+			ok: true,
+			reply,
+			spoken: reply
+		};
+	}
 	useCompanion.getState().setPresence("thinking");
 	const fresh = useCompanion.getState();
 	const history = fresh.messages.map((m) => ({
@@ -2516,51 +2239,362 @@ function extractRequest(transcript) {
 }
 function WakeWordListener() {
 	const enabled = useCompanion((s) => s.alwaysListening);
+	const voiceInputMode = useCompanion((s) => s.voiceInputMode);
 	const handleRef = (0, import_react.useRef)(null);
-	const followUpTimerRef = (0, import_react.useRef)(null);
 	const followUpRef = (0, import_react.useRef)(false);
 	const busyRef = (0, import_react.useRef)(false);
 	const warnedRef = (0, import_react.useRef)(false);
 	(0, import_react.useEffect)(() => {
-		if (!enabled) {
+		let followUpTimer = null;
+		const clearFollowUpTimer = () => {
+			if (followUpTimer) clearTimeout(followUpTimer);
+			followUpTimer = null;
+		};
+		if (!enabled || voiceInputMode === "conversation") {
 			handleRef.current?.stop();
 			handleRef.current = null;
 			followUpRef.current = false;
-			if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
-			if (useCompanion.getState().presence === "listening") useCompanion.getState().setPresence("idle");
+			clearFollowUpTimer();
+			if (voiceInputMode !== "conversation" && useCompanion.getState().presence === "listening") useCompanion.getState().setPresence("idle");
 			return;
 		}
-		const handle = createSpeechInput({
-			onTranscript: (transcript) => {
-				if (busyRef.current) return;
-				const request = followUpRef.current ? transcript : extractRequest(transcript);
-				if (request === null) return;
-				followUpRef.current = false;
-				if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
-				busyRef.current = true;
-				askChief(request || transcript, { speak: true }).finally(() => {
-					busyRef.current = false;
-				});
-			},
-			onError: (message) => toast(`Hey Chief listening stopped: ${message}.`)
-		});
-		if (!handle) {
-			if (!warnedRef.current) {
-				toast("Hey Chief listening needs Chrome or another browser with speech recognition.");
-				warnedRef.current = true;
+		let cancelled = false;
+		let releaseLock = null;
+		const lockAbort = new AbortController();
+		function startListening() {
+			if (cancelled || handleRef.current) return;
+			const handle = createSpeechInput({
+				onTranscript: (transcript) => {
+					if (busyRef.current) return;
+					const request = followUpRef.current ? transcript : extractRequest(transcript);
+					if (request === null) return;
+					if (!request) {
+						followUpRef.current = true;
+						clearFollowUpTimer();
+						followUpTimer = setTimeout(() => {
+							followUpRef.current = false;
+							followUpTimer = null;
+						}, 8e3);
+						return;
+					}
+					followUpRef.current = false;
+					clearFollowUpTimer();
+					busyRef.current = true;
+					askChief(request, { speak: true }).finally(() => {
+						busyRef.current = false;
+					});
+				},
+				onError: (message) => toast(`Hey Chief listening stopped: ${message}.`)
+			});
+			if (!handle) {
+				if (!warnedRef.current) {
+					toast("Hey Chief listening needs Chrome or another browser with speech recognition.");
+					warnedRef.current = true;
+				}
+				return;
 			}
+			handleRef.current = handle;
+			handle.start();
+			useCompanion.getState().setPresence("listening");
+		}
+		if (navigator.locks) navigator.locks.request("chief-speech-input", { signal: lockAbort.signal }, async (lock) => {
+			if (!lock) return;
+			if (cancelled) return;
+			startListening();
+			await new Promise((resolve) => {
+				releaseLock = resolve;
+			});
+		}).catch((error) => {
+			if (!cancelled && !(error instanceof DOMException && error.name === "AbortError")) {
+				const message = error instanceof Error ? error.message : "Could not start listening.";
+				toast(`Hey Chief listening stopped: ${message}`);
+			}
+		});
+		else startListening();
+		return () => {
+			cancelled = true;
+			lockAbort.abort();
+			releaseLock?.();
+			handleRef.current?.stop();
+			handleRef.current = null;
+			followUpRef.current = false;
+			clearFollowUpTimer();
+		};
+	}, [enabled, voiceInputMode]);
+	return null;
+}
+//#endregion
+//#region src/lib/companion/ambient-nudges.ts
+var NUDGE_COOLDOWN_MS = 18e5;
+var SNOOZE_MS = 36e5;
+var DISMISS_MS = 864e5;
+function emptyAmbientNudgeHistory() {
+	return {
+		nextAllowedAt: 0,
+		suppressedUntil: {}
+	};
+}
+function parseAmbientNudgeHistory(value) {
+	if (!value) return emptyAmbientNudgeHistory();
+	let parsed;
+	try {
+		parsed = JSON.parse(value);
+	} catch {
+		throw new Error("Saved ambient reminder data is not valid JSON.");
+	}
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("Saved ambient reminder data is invalid.");
+	const record = parsed;
+	const suppressed = record.suppressedUntil;
+	if (typeof record.nextAllowedAt !== "number" || !Number.isFinite(record.nextAllowedAt) || typeof suppressed !== "object" || suppressed === null || Array.isArray(suppressed) || !Object.values(suppressed).every((time) => typeof time === "number" && Number.isFinite(time))) throw new Error("Saved ambient reminder data is invalid.");
+	return {
+		nextAllowedAt: record.nextAllowedAt,
+		suppressedUntil: suppressed
+	};
+}
+function buildAmbientNudges(commitments, projects, now = /* @__PURE__ */ new Date()) {
+	const today = startOfDay(now);
+	const dueCommitments = commitments.filter((commitment) => commitment.status === "pending" && Boolean(commitment.due)).map((commitment) => {
+		const due = parseISO(commitment.due);
+		return {
+			commitment,
+			due: startOfDay(due)
+		};
+	}).filter(({ due }) => isValid(due) && (isBefore(due, today) || isSameDay(due, today))).sort((left, right) => left.due.getTime() - right.due.getTime()).map(({ commitment, due }) => ({
+		id: `commitment:${commitment.id}:${commitment.due}`,
+		title: isBefore(due, today) ? `Overdue: ${commitment.title}` : `Due today: ${commitment.title}`,
+		body: "Review this commitment and decide what needs to happen next.",
+		kind: "commitment"
+	}));
+	const blockerNudges = projects.filter((project) => ![
+		"idea",
+		"paused",
+		"abandoned"
+	].includes(project.status)).flatMap((project) => (project.blockers ?? []).filter(Boolean).map((blocker) => ({
+		id: `blocker:${project.id}:${blocker.toLowerCase()}`,
+		title: `${project.name} is blocked`,
+		body: blocker,
+		kind: "blocker"
+	})));
+	return [...dueCommitments, ...blockerNudges];
+}
+function nextAmbientNudge(nudges, history, now = Date.now()) {
+	if (history.nextAllowedAt > now) return null;
+	return nudges.find((nudge) => (history.suppressedUntil[nudge.id] ?? 0) <= now) ?? null;
+}
+function markAmbientNudgeShown(history, id, now = Date.now()) {
+	return {
+		nextAllowedAt: now + NUDGE_COOLDOWN_MS,
+		suppressedUntil: {
+			...history.suppressedUntil,
+			[id]: now + NUDGE_COOLDOWN_MS
+		}
+	};
+}
+function snoozeAmbientNudge(history, id, now = Date.now()) {
+	return {
+		...history,
+		suppressedUntil: {
+			...history.suppressedUntil,
+			[id]: now + SNOOZE_MS
+		}
+	};
+}
+function dismissAmbientNudge(history, id, now = Date.now()) {
+	return {
+		...history,
+		suppressedUntil: {
+			...history.suppressedUntil,
+			[id]: now + DISMISS_MS
+		}
+	};
+}
+//#endregion
+//#region src/components/ambient/ambient-controller.tsx
+var HISTORY_KEY = "chief-ambient-nudges-v1";
+var IDLE_AFTER_MS = 12e5;
+var IDLE_CHECK_MS = 3e4;
+function AmbientController() {
+	const nudgesEnabled = useCompanion((state) => state.ambientNudgesEnabled);
+	const idlePromptsEnabled = useCompanion((state) => state.tabIdlePromptsEnabled);
+	const presence = useCompanion((state) => state.presence);
+	const commitments = useCompanion((state) => state.commitments);
+	const projects = useCompanion((state) => state.projects);
+	const candidates = (0, import_react.useMemo)(() => buildAmbientNudges(commitments, projects), [commitments, projects]);
+	const [history, setHistory] = (0, import_react.useState)(emptyAmbientNudgeHistory);
+	const [historyReady, setHistoryReady] = (0, import_react.useState)(false);
+	const [activeNudge, setActiveNudge] = (0, import_react.useState)(null);
+	const [idlePromptVisible, setIdlePromptVisible] = (0, import_react.useState)(false);
+	const lastActivityAt = (0, import_react.useRef)(0);
+	const idlePromptSnoozedUntil = (0, import_react.useRef)(0);
+	const storageErrorShown = (0, import_react.useRef)(false);
+	(0, import_react.useEffect)(() => {
+		try {
+			setHistory(parseAmbientNudgeHistory(localStorage.getItem(HISTORY_KEY)));
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Could not read ambient reminder data.");
+			setHistory(emptyAmbientNudgeHistory());
+		} finally {
+			setHistoryReady(true);
+		}
+	}, []);
+	(0, import_react.useEffect)(() => {
+		if (!historyReady) return;
+		try {
+			localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+		} catch {
+			if (!storageErrorShown.current) {
+				toast.error("Chief couldn't save reminder snoozes on this device.");
+				storageErrorShown.current = true;
+			}
+		}
+	}, [history, historyReady]);
+	(0, import_react.useEffect)(() => {
+		if (!nudgesEnabled || presence === "thinking" || presence === "speaking") {
+			setActiveNudge(null);
 			return;
 		}
-		handleRef.current = handle;
-		handle.start();
-		useCompanion.getState().setPresence("listening");
-		return () => {
-			handle.stop();
-			handleRef.current = null;
-			if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
+		if (!historyReady) return;
+		const evaluate = () => {
+			if (document.visibilityState !== "visible" || activeNudge) return;
+			const next = nextAmbientNudge(candidates, history);
+			if (!next) return;
+			setActiveNudge(next);
+			setHistory((current) => markAmbientNudgeShown(current, next.id));
 		};
-	}, [enabled]);
-	return null;
+		evaluate();
+		const interval = window.setInterval(evaluate, 6e4);
+		document.addEventListener("visibilitychange", evaluate);
+		return () => {
+			window.clearInterval(interval);
+			document.removeEventListener("visibilitychange", evaluate);
+		};
+	}, [
+		activeNudge,
+		candidates,
+		history,
+		historyReady,
+		nudgesEnabled,
+		presence
+	]);
+	(0, import_react.useEffect)(() => {
+		if (activeNudge && !candidates.some((candidate) => candidate.id === activeNudge.id)) setActiveNudge(null);
+	}, [activeNudge, candidates]);
+	(0, import_react.useEffect)(() => {
+		if (!idlePromptsEnabled) {
+			setIdlePromptVisible(false);
+			return;
+		}
+		const resetActivity = () => {
+			lastActivityAt.current = Date.now();
+		};
+		const onActivity = (event) => {
+			const target = event.target;
+			if (target instanceof Element && target.closest("[data-ambient-idle-prompt]")) return;
+			resetActivity();
+			setIdlePromptVisible(false);
+		};
+		const onVisibilityChange = () => {
+			if (document.visibilityState === "visible") {
+				resetActivity();
+				setIdlePromptVisible(false);
+			}
+		};
+		const checkIdle = () => {
+			if (document.visibilityState === "visible" && Date.now() - lastActivityAt.current >= IDLE_AFTER_MS && Date.now() >= idlePromptSnoozedUntil.current) setIdlePromptVisible(true);
+		};
+		resetActivity();
+		const activityEvents = [
+			"pointerdown",
+			"keydown",
+			"touchstart",
+			"wheel"
+		];
+		for (const eventName of activityEvents) window.addEventListener(eventName, onActivity, { passive: true });
+		document.addEventListener("visibilitychange", onVisibilityChange);
+		const interval = window.setInterval(checkIdle, IDLE_CHECK_MS);
+		return () => {
+			window.clearInterval(interval);
+			for (const eventName of activityEvents) window.removeEventListener(eventName, onActivity);
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+		};
+	}, [idlePromptsEnabled]);
+	function updateNudgeHistory(update) {
+		setHistory((current) => update(current));
+		setActiveNudge(null);
+	}
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "fixed inset-x-4 bottom-20 z-50 flex justify-end md:bottom-4",
+		children: nudgesEnabled && activeNudge ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
+			className: "w-full max-w-sm rounded-[var(--radius-xl)] border border-border bg-bg p-4 shadow-xl",
+			role: "status",
+			"aria-live": "polite",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-start gap-3",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, { className: "mt-0.5 size-4 shrink-0 text-muted" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "min-w-0 flex-1",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "text-[0.65rem] tracking-[0.18em] text-subtle uppercase",
+							children: "In-app reminder"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+							className: "mt-1 text-sm font-medium text-fg",
+							children: activeNudge.title
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-1 text-sm text-muted",
+							children: activeNudge.body
+						})
+					]
+				})]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "mt-4 flex justify-end gap-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					size: "sm",
+					variant: "outline",
+					onClick: () => updateNudgeHistory((current) => snoozeAmbientNudge(current, activeNudge.id)),
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock3, {}), "Snooze 1h"]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					size: "sm",
+					variant: "ghost",
+					onClick: () => updateNudgeHistory((current) => dismissAmbientNudge(current, activeNudge.id)),
+					"aria-label": "Dismiss reminder for today",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {}), "Dismiss"]
+				})]
+			})]
+		}) : idlePromptsEnabled && idlePromptVisible ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
+			"data-ambient-idle-prompt": true,
+			className: "w-full max-w-sm rounded-[var(--radius-xl)] border border-border bg-bg p-4 shadow-xl",
+			role: "status",
+			"aria-live": "polite",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "text-[0.65rem] tracking-[0.18em] text-subtle uppercase",
+					children: "Quiet check-in"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "mt-1 text-sm text-fg",
+					children: "Chief has been open without tab activity for 20 minutes. Still here, or ready for a short break?"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mt-4 flex justify-end gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						size: "sm",
+						variant: "outline",
+						onClick: () => {
+							idlePromptSnoozedUntil.current = Date.now() + 36e5;
+							setIdlePromptVisible(false);
+						},
+						children: "Snooze 1h"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						size: "sm",
+						onClick: () => setIdlePromptVisible(false),
+						children: "I’m here"
+					})]
+				})
+			]
+		}) : null
+	});
 }
 //#endregion
 //#region src/lib/companion/persist.ts
@@ -2667,7 +2701,10 @@ function useCompanionSync(userId) {
 					ambientModeEnabled: state.ambientModeEnabled,
 					launchOnStartup: state.launchOnStartup,
 					screenContextEnabled: state.screenContextEnabled,
-					localFileAccessEnabled: state.localFileAccessEnabled
+					localFileAccessEnabled: state.localFileAccessEnabled,
+					activeWindowAwarenessEnabled: state.activeWindowAwarenessEnabled,
+					ambientNudgesEnabled: state.ambientNudgesEnabled,
+					tabIdlePromptsEnabled: state.tabIdlePromptsEnabled
 				};
 				state.importWorld({
 					...parsed,
@@ -2870,6 +2907,42 @@ function UserButton() {
 	});
 }
 //#endregion
+//#region src/lib/auth/demo-config.ts
+/**
+* Shared constants for the "Continue to demo" flow (src/routes/demo.tsx +
+* demo.ts). The demo is one real, dedicated account — not a fake mockup —
+* so visitors get the actual product (chat, voice, World, Work, Memory,
+* Settings) with no sign-up required.
+*
+* Plain constants rather than `import.meta.env`: this file is imported from
+* both client code (demo.tsx) and a server function (demo.ts), and keeping
+* it a simple string avoids any risk of the server-side bundle resolving a
+* different value than the client did.
+*
+* `demo.ts` deliberately does NOT use the `.server.ts` suffix even though it
+* only ever runs on the server: that suffix is TanStack Start's own
+* "server-only module" convention, and its Vite plugin strips/replaces such
+* files' contents in the client bundle. Every other server function this
+* app imports directly from a route or component (chat.ts, tts.ts,
+* transcribe.ts, persist.ts) lives in a plain `.ts` file for exactly this
+* reason — `createServerFn()` itself is what keeps the handler body off the
+* client, so the extra `.server` suffix isn't needed, and using it anyway
+* on a file imported by a client component broke the whole /demo route
+* (React resolved as null at render) the first time this was built.
+*
+* Trade-off worth knowing: because `authClient.signIn.email`/`signUp.email`
+* run in the browser, this password necessarily ships in client JS — anyone
+* who inspects it could sign in as the demo account directly. That's an
+* acceptable risk for an internal testing/demo account (its world resets to
+* a fresh seed on every "Continue to demo" click, and demo.ts refuses
+* to reset any OTHER account even if asked) but would NOT be for a real
+* user's credentials. Change the password here if you want it less
+* guessable, or to invalidate anyone who's found the current one.
+*/
+var DEMO_EMAIL = "guest-demo@chief.internal";
+var DEMO_PASSWORD = "chief-guest-demo-2026";
+var DEMO_NAME = "Guest";
+//#endregion
 //#region src/components/shell/app-shell.tsx
 var NAV = [
 	{
@@ -2920,17 +2993,26 @@ function AuthenticatedAppShell({ children }) {
 	if (pathname === "/login") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children });
 	if (authPending) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "flex min-h-dvh items-center justify-center bg-bg",
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, { state: "thinking" })
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, {
+			state: "thinking",
+			size: "xl"
+		})
 	});
 	if (!user) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RedirectToSignIn, {});
 	if (!ready || !hydrated) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "flex min-h-dvh items-center justify-center bg-bg",
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, { state: "thinking" })
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, {
+			state: "thinking",
+			size: "xl"
+		})
 	});
 	if (!sync.ready) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
 		className: "flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg px-6 text-center",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, { state: sync.loadFailed ? "idle" : "thinking" }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, {
+				state: sync.loadFailed ? "idle" : "thinking",
+				size: "xl"
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 				className: "max-w-md text-sm text-muted",
 				children: sync.loadFailed ? `Chief couldn't load this account's workspace. ${sync.error ?? ""}` : "Loading your private workspace…"
@@ -2945,7 +3027,8 @@ function AuthenticatedAppShell({ children }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "min-h-dvh bg-bg text-fg",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WakeWordListener, {}),
+			!isElectronRuntime() && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WakeWordListener, {}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AmbientController, {}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "mx-auto flex min-h-dvh max-w-[1400px]",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
@@ -2959,7 +3042,7 @@ function AuthenticatedAppShell({ children }) {
 								children: "Chief"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								className: "mt-1 text-[0.65rem] tracking-[0.2em] text-subtle uppercase",
-								children: "Partner"
+								children: user?.primaryEmail === "guest-demo@chief.internal" ? "Guest demo" : "Partner"
 							})] })]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("nav", {
@@ -3071,7 +3154,7 @@ function persistThemePreference(value) {
 }
 //#endregion
 //#region src/styles.css?url
-var styles_default = "/assets/styles-CM7VjSra.css";
+var styles_default = "/assets/styles-DOW29uck.css";
 //#endregion
 //#region src/routes/__root.tsx
 var APP_NAME = "CHIEF";
@@ -3151,6 +3234,195 @@ var Route$11 = createRootRoute({
 	})
 });
 //#endregion
+//#region src/lib/companion/focus-session.ts
+function isRecord$1(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isFocusSession(value) {
+	if (!isRecord$1(value) || value.phase !== "focus" && value.phase !== "break" || value.status !== "running" && value.status !== "paused" && value.status !== "complete" || typeof value.durationMinutes !== "number" || !Number.isInteger(value.durationMinutes) || value.durationMinutes < 1 || value.durationMinutes > 120) return false;
+	if (value.status === "running") return typeof value.endsAt === "number" && Number.isFinite(value.endsAt);
+	if (value.status === "paused") return typeof value.remainingMs === "number" && Number.isFinite(value.remainingMs) && value.remainingMs >= 0;
+	return value.completedAt === void 0 || typeof value.completedAt === "number" && Number.isFinite(value.completedAt);
+}
+function parseFocusSession(value) {
+	if (!value) return null;
+	let parsed;
+	try {
+		parsed = JSON.parse(value);
+	} catch {
+		throw new Error("Saved focus session is not valid JSON.");
+	}
+	if (!isFocusSession(parsed)) throw new Error("Saved focus session data is invalid.");
+	return parsed;
+}
+function startFocusSession(phase, durationMinutes, now = Date.now()) {
+	if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 120) throw new RangeError("Focus session duration must be between 1 and 120 minutes.");
+	return {
+		phase,
+		status: "running",
+		durationMinutes,
+		endsAt: now + durationMinutes * 6e4
+	};
+}
+function focusSessionRemainingMs(session, now = Date.now()) {
+	if (session.status === "complete") return 0;
+	if (session.status === "paused") return session.remainingMs ?? 0;
+	return Math.max(0, (session.endsAt ?? now) - now);
+}
+function settleFocusSession(session, now = Date.now()) {
+	if (session.status !== "running" || focusSessionRemainingMs(session, now) > 0) return session;
+	return {
+		phase: session.phase,
+		status: "complete",
+		durationMinutes: session.durationMinutes,
+		completedAt: now
+	};
+}
+function pauseFocusSession(session, now = Date.now()) {
+	if (session.status !== "running") return session;
+	return {
+		phase: session.phase,
+		status: "paused",
+		durationMinutes: session.durationMinutes,
+		remainingMs: focusSessionRemainingMs(session, now)
+	};
+}
+function resumeFocusSession(session, now = Date.now()) {
+	if (session.status !== "paused") return session;
+	return {
+		phase: session.phase,
+		status: "running",
+		durationMinutes: session.durationMinutes,
+		endsAt: now + (session.remainingMs ?? 0)
+	};
+}
+function formatFocusTime(milliseconds) {
+	const totalSeconds = Math.ceil(Math.max(0, milliseconds) / 1e3);
+	const minutes = Math.floor(totalSeconds / 60);
+	const seconds = totalSeconds % 60;
+	return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+//#endregion
+//#region src/components/ambient/focus-session-card.tsx
+var STORAGE_KEY = "chief-focus-session-v1";
+function FocusSessionCard() {
+	const [session, setSession] = (0, import_react.useState)(null);
+	const [ready, setReady] = (0, import_react.useState)(false);
+	const [now, setNow] = (0, import_react.useState)(Date.now());
+	const [durationMinutes, setDurationMinutes] = (0, import_react.useState)(25);
+	const storageErrorShown = (0, import_react.useRef)(false);
+	(0, import_react.useEffect)(() => {
+		try {
+			const restored = parseFocusSession(localStorage.getItem(STORAGE_KEY));
+			setSession(restored ? settleFocusSession(restored) : null);
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Could not restore the focus session.");
+		} finally {
+			setReady(true);
+		}
+	}, []);
+	(0, import_react.useEffect)(() => {
+		if (!ready) return;
+		try {
+			if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+			else localStorage.removeItem(STORAGE_KEY);
+		} catch {
+			if (!storageErrorShown.current) {
+				toast.error("Chief couldn't save the focus timer on this device.");
+				storageErrorShown.current = true;
+			}
+		}
+	}, [ready, session]);
+	(0, import_react.useEffect)(() => {
+		if (session?.status !== "running") return;
+		const timer = window.setInterval(() => {
+			const tick = Date.now();
+			setNow(tick);
+			setSession((current) => current ? settleFocusSession(current, tick) : null);
+		}, 1e3);
+		return () => window.clearInterval(timer);
+	}, [session?.status]);
+	const remaining = session ? focusSessionRemainingMs(session, now) : 0;
+	const complete = session?.status === "complete";
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+		className: "rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex items-start gap-3",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "rounded-[var(--radius-md)] bg-surface-2 p-2 text-muted",
+					children: session?.phase === "break" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Coffee, { className: "size-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Timer, { className: "size-4" })
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "min-w-0 flex-1",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "text-[0.65rem] tracking-[0.2em] text-subtle uppercase",
+							children: "Focus session"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+							className: "mt-1 font-display text-xl text-fg",
+							children: !session ? "Choose a focus block" : complete ? session.phase === "focus" ? "Focus block complete" : "Break complete" : session.phase === "focus" ? "Stay with the current task" : "Take a short reset"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-1 text-sm text-muted",
+							children: !session ? "A timer you start yourself. It keeps running if you move to another page." : complete ? session.phase === "focus" ? "Take a five-minute break, or finish here." : "Ready to start another focus block?" : session.status === "paused" ? "Paused. Resume when you’re ready." : session.phase === "focus" ? "The timer stays on this device; no activity is monitored." : "Break timer is running."
+						})
+					]
+				}),
+				session && !complete && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "font-mono text-lg tabular-nums text-fg",
+					"aria-label": "Time remaining",
+					children: formatFocusTime(remaining)
+				})
+			]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "mt-4 flex flex-wrap items-center gap-2",
+			children: !session ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [[25, 50].map((minutes) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+				size: "sm",
+				variant: durationMinutes === minutes ? "default" : "outline",
+				onClick: () => setDurationMinutes(minutes),
+				children: [minutes, " min"]
+			}, minutes)), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+				size: "sm",
+				onClick: () => setSession(startFocusSession("focus", durationMinutes)),
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, {}), "Start"]
+			})] }) : complete ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+				session.phase === "focus" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					size: "sm",
+					onClick: () => setSession(startFocusSession("break", 5)),
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Coffee, {}), "Start 5-minute break"]
+				}),
+				session.phase === "break" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					size: "sm",
+					onClick: () => setSession(startFocusSession("focus", 25)),
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, {}), "Start 25-minute focus"]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+					size: "sm",
+					variant: "outline",
+					onClick: () => setSession(null),
+					children: "Done"
+				})
+			] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [session.status === "running" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+				size: "sm",
+				variant: "outline",
+				onClick: () => setSession((current) => current && pauseFocusSession(current)),
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, {}), "Pause"]
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+				size: "sm",
+				onClick: () => setSession((current) => current && resumeFocusSession(current)),
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, {}), "Resume"]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+				size: "sm",
+				variant: "ghost",
+				onClick: () => setSession(null),
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Square, {}), "End session"]
+			})] })
+		})]
+	});
+}
+//#endregion
 //#region src/components/ui/badge.tsx
 var badgeVariants = cva("inline-flex items-center rounded-full px-2 py-0.5 text-[0.6875rem] font-medium tracking-wide uppercase", {
 	variants: { tone: {
@@ -3172,6 +3444,11 @@ function Badge({ className, tone, ...props }) {
 //#region src/components/ui/progress.tsx
 function Progress({ value, className }) {
 	const v = Math.max(0, Math.min(100, value));
+	const [display, setDisplay] = (0, import_react.useState)(0);
+	(0, import_react.useEffect)(() => {
+		const frame = requestAnimationFrame(() => setDisplay(v));
+		return () => cancelAnimationFrame(frame);
+	}, [v]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: cn("h-1 w-full overflow-hidden rounded-full bg-surface-2", className),
 		role: "progressbar",
@@ -3179,15 +3456,31 @@ function Progress({ value, className }) {
 		"aria-valuemin": 0,
 		"aria-valuemax": 100,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "h-full rounded-full bg-primary transition-[width] duration-[var(--motion-fast)] ease-[var(--ease-out)]",
-			style: { width: `${v}%` }
+			className: "h-full rounded-full bg-primary transition-[width] duration-700 ease-[var(--ease-out)]",
+			style: { width: `${display}%` }
 		})
 	});
 }
 //#endregion
 //#region src/lib/companion/ambient-context.ts
-function detectAmbientContext({ currentFocus, presence, blockerCount, insightCount, activeProjectCount }) {
+/**
+* Loose, heuristic match only — this never needs to be exact. If the
+* focus text doesn't obviously name the foreground app, treat them as
+* unrelated rather than trying to parse either string more precisely.
+*/
+function focusMentionsApp(focusText, appName) {
+	const normalizedFocus = focusText.toLowerCase();
+	const normalizedApp = appName.toLowerCase();
+	return normalizedFocus.includes(normalizedApp) || normalizedApp.includes(normalizedFocus);
+}
+var STUCK_MINUTES_THRESHOLD = 45;
+function detectAmbientContext({ currentFocus, presence, blockerCount, insightCount, activeProjectCount, activeWindow }) {
 	const focusText = currentFocus?.trim() || "the current brief";
+	if (activeWindow?.appName && activeWindow.minutesInApp >= STUCK_MINUTES_THRESHOLD && currentFocus?.trim() && !focusMentionsApp(currentFocus.trim(), activeWindow.appName) && activeWindow) return {
+		mode: "focused",
+		guidance: `You've been in ${activeWindow.appName} for about ${activeWindow.minutesInApp} minutes while the stated focus is ${focusText}.`,
+		recommendedAction: "Worth a quick check: still on track, or has the actual priority quietly shifted?"
+	};
 	if ((blockerCount ?? 0) > 0) return {
 		mode: "blocked",
 		guidance: `The board is still in repair mode. Chief sees a blocker in the path of ${focusText}.`,
@@ -3257,6 +3550,56 @@ function summarizeAmbientState({ currentFocus, presence, projects, insights }) {
 	};
 }
 //#endregion
+//#region src/lib/companion/window-awareness.ts
+var POLL_MS = 2e4;
+/**
+* Desktop-only ambient signal, gated by the activeWindowAwarenessEnabled
+* setting (default off). Polls window.chief.getActiveWindowContext() and
+* tracks how long the foreground app has been the SAME app, purely in
+* React state for this session — nothing here is written to the
+* CompanionWorld, persisted to localStorage, or synced to the server. That
+* is deliberate: this is a live "what's Chief noticing right now" signal
+* for ambient-context.ts to react to, not a log of app usage. Returns null
+* whenever the signal isn't available (disabled, not in Electron, or no
+* reading yet).
+*/
+function useActiveWindowSignal(enabled) {
+	const [signal, setSignal] = (0, import_react.useState)(null);
+	const sinceRef = (0, import_react.useRef)(null);
+	(0, import_react.useEffect)(() => {
+		if (!enabled || !isElectronRuntime()) {
+			setSignal(null);
+			sinceRef.current = null;
+			return;
+		}
+		let cancelled = false;
+		async function poll() {
+			try {
+				const context = await window.chief?.getActiveWindowContext();
+				if (!context || cancelled) return;
+				const now = Date.now();
+				if (!sinceRef.current || sinceRef.current.appName !== context.appName) sinceRef.current = {
+					appName: context.appName,
+					since: now
+				};
+				const minutesInApp = Math.max(0, Math.round((now - sinceRef.current.since) / 6e4));
+				setSignal({
+					appName: context.appName,
+					minutesInApp,
+					idleSeconds: context.idleSeconds
+				});
+			} catch {}
+		}
+		poll();
+		const interval = setInterval(() => void poll(), POLL_MS);
+		return () => {
+			cancelled = true;
+			clearInterval(interval);
+		};
+	}, [enabled]);
+	return signal;
+}
+//#endregion
 //#region src/lib/integrations/google-oauth.ts
 var getGoogleCalendarStatus = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(async ({ context }) => {
 	return { connected: (await (await getSql())`
@@ -3292,6 +3635,31 @@ var disconnectGoogleCalendar = createServerFn({ method: "POST" }).middleware([au
 });
 //#endregion
 //#region src/components/command/command-page.tsx
+/** Staggered entrance delay for a Command-page section — see .pop-in in styles.css. */
+function popStyle(stepMs) {
+	return { "--pop-delay": `${stepMs}ms` };
+}
+/** Animates a number counting up to `value` on mount/change — skips straight to the final value for prefers-reduced-motion. */
+function CountUp({ value, suffix = "" }) {
+	const [display, setDisplay] = (0, import_react.useState)(0);
+	(0, import_react.useEffect)(() => {
+		if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+			setDisplay(value);
+			return;
+		}
+		let raf;
+		const start = performance.now();
+		const duration = 700;
+		function tick(now) {
+			const t = Math.min(1, (now - start) / duration);
+			setDisplay(Math.round(value * t));
+			if (t < 1) raf = requestAnimationFrame(tick);
+		}
+		raf = requestAnimationFrame(tick);
+		return () => cancelAnimationFrame(raf);
+	}, [value]);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [display, suffix] });
+}
 function hourGreeting() {
 	const h = (/* @__PURE__ */ new Date()).getHours();
 	if (h < 12) return "Good morning";
@@ -3318,6 +3686,18 @@ function CommandPage() {
 	const [calendarConnected, setCalendarConnected] = (0, import_react.useState)(false);
 	const [calendarError, setCalendarError] = (0, import_react.useState)(null);
 	const [calendarLoading, setCalendarLoading] = (0, import_react.useState)(true);
+	const [exitingInsightIds, setExitingInsightIds] = (0, import_react.useState)(/* @__PURE__ */ new Set());
+	const exitInsight = (0, import_react.useCallback)((id, commit) => {
+		setExitingInsightIds((prev) => new Set(prev).add(id));
+		setTimeout(() => {
+			commit();
+			setExitingInsightIds((prev) => {
+				const next = new Set(prev);
+				next.delete(id);
+				return next;
+			});
+		}, 260);
+	}, []);
 	const name = world.profile.name.split(" ")[0] || "there";
 	const insights = Array.isArray(world.insights) ? world.insights.filter((i) => !i.dismissed) : [];
 	const pending = Array.isArray(world.commitments) ? world.commitments.filter((c) => c.status === "pending") : [];
@@ -3334,12 +3714,14 @@ function CommandPage() {
 		projects: activeProjects,
 		insights
 	});
+	const activeWindow = useActiveWindowSignal(world.activeWindowAwarenessEnabled);
 	const liveContext = detectAmbientContext({
 		currentFocus: world.profile.currentFocus,
 		presence: world.presence,
 		blockerCount: activeProjects.reduce((total, project) => total + (project.blockers?.length ?? 0), 0),
 		insightCount: insights.length,
-		activeProjectCount: activeProjects.length
+		activeProjectCount: activeProjects.length,
+		activeWindow
 	});
 	const take = insights[0]?.body ?? (Array.isArray(world.projects) && world.projects.length ? "The world model is live. Start with the highest-leverage next action, not the most pleasant one." : "The board is empty. Tell me what you’re building.");
 	const refreshCalendar = (0, import_react.useCallback)(async () => {
@@ -3363,7 +3745,8 @@ function CommandPage() {
 		className: "space-y-8",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
-				className: "flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between",
+				className: "pop-in flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between",
+				style: popStyle(0),
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "max-w-2xl",
 					children: [
@@ -3382,7 +3765,7 @@ function CommandPage() {
 					]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex items-center gap-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, {}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, { state: world.presence }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "max-w-sm",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "text-[0.65rem] tracking-[0.2em] text-subtle uppercase",
@@ -3394,11 +3777,16 @@ function CommandPage() {
 					})]
 				})]
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoopRail, {}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "pop-in",
+				style: popStyle(150),
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoopRail, {})
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-				className: "grid gap-4 lg:grid-cols-[1.45fr_0.9fr]",
+				className: "pop-in grid gap-4 lg:grid-cols-[1.45fr_0.9fr]",
+				style: popStyle(300),
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
+					className: "lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex items-center justify-between gap-3",
@@ -3410,6 +3798,7 @@ function CommandPage() {
 								children: "What Chief sees"
 							})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Badge, {
 								tone: insights.some((i) => i.severity === "urgent") ? "danger" : "ok",
+								className: insights.some((i) => i.severity === "urgent") ? "badge-pulse" : void 0,
 								children: ambientSummary.statusLabel
 							})]
 						}),
@@ -3432,7 +3821,7 @@ function CommandPage() {
 						})
 					]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
+					className: "lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "text-[0.65rem] tracking-[0.2em] text-subtle uppercase",
@@ -3452,7 +3841,7 @@ function CommandPage() {
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
-							className: "mt-5 inline-flex items-center justify-center rounded-[var(--radius-md)] bg-primary px-4 py-2 text-sm font-medium text-primary-fg",
+							className: "press mt-5 inline-flex items-center justify-center rounded-[var(--radius-md)] bg-primary px-4 py-2 text-sm font-medium text-primary-fg",
 							onClick: () => {
 								const focus = ambientSummary.focusText === "Set a primary focus" && activeProjects[0] ? activeProjects[0].name : ambientSummary.focusText;
 								world.setFocus(focus);
@@ -3462,8 +3851,19 @@ function CommandPage() {
 					]
 				})]
 			}),
+			world.dailyBrief ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "pop-in",
+				style: popStyle(450),
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DailyBriefPanel, { brief: world.dailyBrief })
+			}) : null,
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "pop-in",
+				style: popStyle(520),
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FocusSessionCard, {})
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-				className: "grid gap-4 lg:grid-cols-3",
+				className: "pop-in grid gap-4 lg:grid-cols-3",
+				style: popStyle(600),
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Panel, {
 						title: "Today",
@@ -3478,7 +3878,7 @@ function CommandPage() {
 										children: "Calendar · next up"
 									}), calendarConnected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
-										className: "text-xs text-muted hover:text-fg",
+										className: "press text-xs text-muted hover:text-fg",
 										onClick: () => void refreshCalendar(),
 										disabled: calendarLoading,
 										children: "Refresh"
@@ -3494,7 +3894,7 @@ function CommandPage() {
 										children: calendarError
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
-										className: "mt-2 text-xs text-fg underline underline-offset-4",
+										className: "press mt-2 text-xs text-fg underline underline-offset-4",
 										onClick: () => void refreshCalendar(),
 										children: "Try again"
 									})]
@@ -3557,42 +3957,48 @@ function CommandPage() {
 						hint: "Conflicts, drift, deadlines",
 						children: insights.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Empty, { children: "Quiet. No contradictions detected." }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
 							className: "space-y-3",
-							children: insights.slice(0, 4).map((i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
-								className: "flex gap-2",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "min-w-0 flex-1",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center gap-2",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Badge, {
-												tone: severityTone(i.severity),
-												children: i.severity
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "truncate text-sm text-fg",
-												children: i.title
+							children: insights.slice(0, 4).map((i) => {
+								const exiting = exitingInsightIds.has(i.id);
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+									className: cn("flex gap-2", exiting && "insight-exit"),
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0 flex-1",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Badge, {
+													tone: severityTone(i.severity),
+													className: i.severity === "urgent" ? "badge-pulse" : void 0,
+													children: i.severity
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "truncate text-sm text-fg",
+													children: i.title
+												})]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "mt-1 text-xs leading-relaxed text-muted",
+												children: i.body
 											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "mt-1 text-xs leading-relaxed text-muted",
-											children: i.body
-										})]
-									}),
-									i.pendingKind ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										className: "inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-subtle hover:text-fg",
-										"aria-label": "Approve",
-										title: "Go ahead",
-										onClick: () => world.approveInsight(i.id),
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "size-3.5" })
-									}) : null,
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										className: "inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-subtle hover:text-fg",
-										"aria-label": "Dismiss",
-										onClick: () => world.dismissInsight(i.id),
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "size-3.5" })
-									})
-								]
-							}, i.id))
+										}),
+										i.pendingKind ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											className: "press inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-subtle hover:text-fg",
+											"aria-label": "Approve",
+											title: "Go ahead",
+											disabled: exiting,
+											onClick: () => exitInsight(i.id, () => world.approveInsight(i.id)),
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "size-3.5" })
+										}) : null,
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											className: "press inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-subtle hover:text-fg",
+											"aria-label": "Dismiss",
+											disabled: exiting,
+											onClick: () => exitInsight(i.id, () => world.dismissInsight(i.id)),
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "size-3.5" })
+										})
+									]
+								}, i.id);
+							})
 						})
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Panel, {
@@ -3605,9 +4011,12 @@ function CommandPage() {
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "mt-4 flex items-center justify-between text-xs text-subtle",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["P", topGoal.priority] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["P", topGoal.priority] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 									className: "tabular-nums",
-									children: [topGoal.progress, "%"]
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CountUp, {
+										value: topGoal.progress,
+										suffix: "%"
+									})
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Progress, {
@@ -3622,59 +4031,67 @@ function CommandPage() {
 					})
 				]
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "mb-4 flex items-end justify-between gap-3",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-					className: "font-display text-2xl text-fg",
-					children: "Active work"
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "mt-1 text-sm text-muted",
-					children: "Ranked by whether it actually serves the current goal."
-				})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
-					to: "/work",
-					className: "text-sm text-muted hover:text-fg",
-					children: "All work"
-				})]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "grid gap-3 sm:grid-cols-2 xl:grid-cols-3",
-				children: [activeProjects.slice(0, 6).map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Link, {
-					to: "/work/$id",
-					params: { id: p.id },
-					className: "rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)] transition-[box-shadow] duration-[var(--motion-quick)] hover:shadow-[var(--shadow-border-hover)]",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-start justify-between gap-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-								className: "text-sm font-medium text-fg",
-								children: p.name
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Badge, {
-								tone: lifecycleTone(p.status),
-								children: p.status
-							})]
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-							className: "mt-2 line-clamp-2 text-xs leading-relaxed text-muted",
-							children: p.nextAction
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "mt-4 flex items-center justify-between text-xs text-subtle",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "tabular-nums",
-								children: [p.progress, "%"]
-							}), p.blockers[0] && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "truncate text-warn",
-								children: "Blocked"
-							})]
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Progress, {
-							value: p.progress,
-							className: "mt-2"
-						})
-					]
-				}, p.id)), activeProjects.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Empty, { children: "No active projects yet." })]
-			})] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-				className: "rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
+				className: "pop-in",
+				style: popStyle(750),
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mb-4 flex items-end justify-between gap-3",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+						className: "font-display text-2xl text-fg",
+						children: "Active work"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "mt-1 text-sm text-muted",
+						children: "Ranked by whether it actually serves the current goal."
+					})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+						to: "/work",
+						className: "text-sm text-muted hover:text-fg",
+						children: "All work"
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid gap-3 sm:grid-cols-2 xl:grid-cols-3",
+					children: [activeProjects.slice(0, 6).map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Link, {
+						to: "/work/$id",
+						params: { id: p.id },
+						className: "lift-on-hover rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)] transition-[box-shadow] duration-[var(--motion-quick)] hover:shadow-[var(--shadow-border-hover)]",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-start justify-between gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									className: "text-sm font-medium text-fg",
+									children: p.name
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Badge, {
+									tone: lifecycleTone(p.status),
+									children: p.status
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "mt-2 line-clamp-2 text-xs leading-relaxed text-muted",
+								children: p.nextAction
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "mt-4 flex items-center justify-between text-xs text-subtle",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "tabular-nums",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CountUp, {
+										value: p.progress,
+										suffix: "%"
+									})
+								}), p.blockers[0] && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "truncate text-warn",
+									children: "Blocked"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Progress, {
+								value: p.progress,
+								className: "mt-2"
+							})
+						]
+					}, p.id)), activeProjects.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Empty, { children: "No active projects yet." })]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "pop-in rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
+				style: popStyle(900),
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
@@ -3716,9 +4133,56 @@ function LoopRail() {
 		}, stage))
 	});
 }
+var BRIEF_LINE_ICON = {
+	commitment: TriangleAlert,
+	blocker: TriangleAlert,
+	insight: Sparkles,
+	"next-action": ArrowRight,
+	portfolio: Scale
+};
+/**
+* Built once a day by the diagnostics cron (daily-brief.ts), not re-derived
+* client-side — this just renders whatever world.dailyBrief holds, so it
+* matches exactly what the push notification already told you.
+*/
+function DailyBriefPanel({ brief }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+		className: "lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex items-center justify-between gap-3",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "text-[0.65rem] tracking-[0.2em] text-subtle uppercase",
+				children: "Today's brief"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+				className: "mt-2 font-display text-xl text-fg",
+				children: brief.headline
+			})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Badge, {
+				tone: "ok",
+				children: brief.date
+			})]
+		}), brief.lines.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+			className: "mt-4 space-y-2.5",
+			children: brief.lines.slice(1).map((line, index) => {
+				const Icon = BRIEF_LINE_ICON[line.kind];
+				const content = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { className: "mt-0.5 size-3.5 shrink-0 text-subtle" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "text-sm text-fg",
+					children: line.text
+				})] });
+				return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
+					className: "flex items-start gap-2",
+					children: line.href ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+						href: line.href,
+						className: "flex items-start gap-2 hover:text-fg",
+						children: content
+					}) : content
+				}, `${line.kind}-${index}`);
+			})
+		}) : null]
+	});
+}
 function Panel({ title, hint, children }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-		className: "rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
+		className: "lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 				className: "text-sm font-medium text-fg",
@@ -3894,42 +4358,80 @@ function CompanionPage({ preset }) {
 	const sendRef = (0, import_react.useRef)(send);
 	sendRef.current = send;
 	const [conversationMode, setConversationMode] = (0, import_react.useState)(false);
+	const conversationPaused = world.presence === "thinking" || world.presence === "speaking";
 	(0, import_react.useEffect)(() => {
 		if (!conversationMode) {
 			speechHandleRef.current?.stop();
 			speechHandleRef.current = null;
 			return;
 		}
-		if (!(world.presence === "idle" || world.presence === "listening")) {
+		if (conversationPaused) {
 			speechHandleRef.current?.stop();
 			speechHandleRef.current = null;
 			return;
 		}
 		if (speechHandleRef.current) return;
-		const handle = createSpeechInput({
-			onTranscript: (transcript) => {
-				if (transcript) sendRef.current(transcript);
-			},
-			onError: (message) => toast(`Conversation mode stopped: ${message}`)
-		});
-		if (!handle) {
-			toast("Voice input isn’t available in this browser. Type instead.");
-			setConversationMode(false);
-			return;
+		let cancelled = false;
+		let releaseLock = null;
+		const lockAbort = new AbortController();
+		function startConversationInput() {
+			if (cancelled || speechHandleRef.current) return;
+			const handle = createSpeechInput({
+				onTranscript: (transcript) => {
+					if (transcript) sendRef.current(transcript);
+				},
+				onError: (message) => toast(`Conversation mode stopped: ${message}`)
+			});
+			if (!handle) {
+				toast("Voice input isn’t available in this browser. Type instead.");
+				setConversationMode(false);
+				useCompanion.getState().setVoiceInputMode(null);
+				return false;
+			}
+			speechHandleRef.current = handle;
+			handle.start();
+			useCompanion.getState().setPresence("listening");
+			return true;
 		}
-		speechHandleRef.current = handle;
-		handle.start();
-		useCompanion.getState().setPresence("listening");
-	}, [conversationMode, world.presence]);
+		if (navigator.locks) navigator.locks.request("chief-speech-input", { signal: lockAbort.signal }, async (lock) => {
+			if (!lock || !startConversationInput()) return;
+			await new Promise((resolve) => {
+				releaseLock = resolve;
+			});
+		}).catch((error) => {
+			if (!cancelled && !(error instanceof DOMException && error.name === "AbortError")) {
+				toast(`Conversation mode stopped: ${error instanceof Error ? error.message : "Could not start listening."}`);
+				setConversationMode(false);
+				useCompanion.getState().setVoiceInputMode(null);
+			}
+		});
+		else startConversationInput();
+		return () => {
+			cancelled = true;
+			lockAbort.abort();
+			releaseLock?.();
+			speechHandleRef.current?.stop();
+			speechHandleRef.current = null;
+		};
+	}, [conversationMode, conversationPaused]);
+	(0, import_react.useEffect)(() => {
+		if (conversationMode) return;
+		if (!useCompanion.getState().alwaysListening && useCompanion.getState().presence === "listening") useCompanion.getState().setPresence("idle");
+	}, [conversationMode]);
 	(0, import_react.useEffect)(() => {
 		return () => {
+			useCompanion.getState().setVoiceInputMode(null);
+			if (!useCompanion.getState().alwaysListening) useCompanion.getState().setPresence("idle");
 			speechHandleRef.current?.stop();
 		};
 	}, []);
 	function toggleConversationMode() {
 		setConversationMode((v) => {
 			const next = !v;
-			if (next) toast("Conversation mode on — just talk. I’ll pause while I’m replying so I don’t hear myself.");
+			if (next) {
+				useCompanion.getState().setVoiceInputMode("conversation");
+				toast("Conversation mode on — just talk. I’ll pause while I’m replying so I don’t hear myself.");
+			} else useCompanion.getState().setVoiceInputMode(null);
 			return next;
 		});
 	}
@@ -4178,314 +4680,133 @@ function CompanionRoute$1() {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CompanionPage, { preset: q });
 }
 //#endregion
+//#region src/lib/auth/demo.ts
+/**
+* Overwrites the SIGNED-IN account's companion_world row with a fresh
+* populated sample world, so every "Continue to demo" click starts from
+* the same known-good, fully-featured state regardless of what a previous
+* demo session left behind.
+*
+* Safety: this only ever touches the caller's OWN row (standard
+* authMiddleware scoping — same as saveCompanionWorld), and additionally
+* refuses to run at all unless the signed-in account's email is the
+* dedicated demo account. Without that check, a client that was somehow
+* tricked into calling this while signed in as a real user would wipe their
+* real workspace — the explicit email check makes that impossible even if
+* demo.tsx's own gating were bypassed.
+*/
+var resetDemoWorld = createServerFn({ method: "POST" }).middleware([authMiddleware]).handler(async ({ context }) => {
+	const user = await getSessionUser(context.bearerToken);
+	if (!user || user.email !== "guest-demo@chief.internal") return {
+		ok: false,
+		error: "Not the demo account."
+	};
+	const world = sampleWorld("Guest");
+	await (await getSql())`
+      insert into "companion_world" ("id", "user_id", "world", "updated_at")
+      values (${context.userId}, ${context.userId}, ${JSON.stringify(world)}::jsonb, current_timestamp)
+      on conflict ("user_id") where "user_id" is not null
+      do update set "world" = excluded."world", "updated_at" = excluded."updated_at"
+    `;
+	return { ok: true };
+});
+//#endregion
 //#region src/routes/demo.tsx
-var SECTIONS = [
-	{
-		id: "command",
-		label: "Command",
-		icon: LayoutGrid
-	},
-	{
-		id: "talk",
-		label: "Talk",
-		icon: MessageSquare
-	},
-	{
-		id: "world",
-		label: "World",
-		icon: Waypoints
-	},
-	{
-		id: "work",
-		label: "Work",
-		icon: Compass
-	},
-	{
-		id: "memory",
-		label: "Memory",
-		icon: Brain
-	}
-];
 var Route$8 = createFileRoute("/demo")({ component: DemoPage });
+/**
+* This used to be a fully static, hand-built mockup of the app (fake nav,
+* local-only useState for "projects"/"memories", no chat, no voice). That
+* meant it couldn't actually be used to test whether the real product
+* worked. This replaces it with a real signed-in session: "Continue to
+* demo" signs the browser in as one dedicated demo account (creating it the
+* first time), resets that account's world to a fresh populated seed, and
+* sends you into the ACTUAL app — Command, Talk (chat + voice both really
+* work), World, Work, Memory, Settings, all of it, exactly like signing in
+* for real. See demo-config.ts for the trade-off that comes with a
+* client-visible shared password.
+*/
 function DemoPage() {
-	const [section, setSection] = (0, import_react.useState)("command");
-	const [projectName, setProjectName] = (0, import_react.useState)("");
-	const [memoryText, setMemoryText] = (0, import_react.useState)("");
-	const [projects, setProjects] = (0, import_react.useState)([]);
-	const [memories, setMemories] = (0, import_react.useState)([]);
-	function addProject(event) {
-		event.preventDefault();
-		const name = projectName.trim();
-		if (!name) return;
-		setProjects((current) => [...current, name]);
-		setProjectName("");
+	const [status, setStatus] = (0, import_react.useState)("idle");
+	const [error, setError] = (0, import_react.useState)(null);
+	async function startDemo() {
+		setStatus("starting");
+		setError(null);
+		try {
+			if ((await authClient.signIn.email({
+				email: "guest-demo@chief.internal",
+				password: "chief-guest-demo-2026"
+			})).error) {
+				const signUpResult = await authClient.signUp.email({
+					name: DEMO_NAME,
+					email: DEMO_EMAIL,
+					password: DEMO_PASSWORD
+				});
+				if (signUpResult.error) {
+					setError(signUpResult.error.message || "Couldn't start the demo.");
+					setStatus("error");
+					return;
+				}
+			}
+			const reset = await resetDemoWorld();
+			if (!reset.ok) {
+				setError(reset.error);
+				setStatus("error");
+				return;
+			}
+			window.location.replace("/");
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : "Couldn't start the demo.");
+			setStatus("error");
+		}
 	}
-	function addMemory(event) {
-		event.preventDefault();
-		const content = memoryText.trim();
-		if (!content) return;
-		setMemories((current) => [content, ...current]);
-		setMemoryText("");
-	}
-	const currentLabel = SECTIONS.find((item) => item.id === section)?.label ?? "Command";
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("main", {
-		className: "min-h-dvh bg-bg text-fg",
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "mx-auto flex min-h-dvh max-w-[1400px]",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
-				className: "hidden w-56 shrink-0 flex-col border-r border-border px-3 py-5 md:flex",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-3 px-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, { size: "sm" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "font-display text-lg leading-none",
-							children: "Chief"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "mt-1 text-[0.65rem] tracking-[0.2em] text-subtle uppercase",
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
+		className: "relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-bg px-6 py-12",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "grain pointer-events-none absolute inset-0 opacity-60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+			className: "relative w-full max-w-md rounded-[var(--radius-xl)] bg-surface p-6 shadow-[var(--shadow-border)] sm:p-8",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-3",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, { size: "sm" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "font-display text-xl",
+						children: "Chief"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-xs text-subtle",
+						children: "The real product, no account needed"
+					})] })]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mt-8",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs tracking-[0.24em] text-muted uppercase",
 							children: "Guest demo"
-						})] })]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("nav", {
-						"aria-label": "Demo sections",
-						className: "mt-8 flex flex-1 flex-col gap-1",
-						children: SECTIONS.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							onClick: () => setSection(item.id),
-							"aria-current": section === item.id ? "page" : void 0,
-							className: `flex h-11 items-center gap-3 rounded-[var(--radius-md)] px-3 text-left text-sm transition-colors ${section === item.id ? "bg-surface-2 text-fg" : "text-muted hover:bg-surface hover:text-fg"}`,
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(item.icon, { className: "size-4" }), item.label]
-						}, item.id))
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Link, {
-						to: "/login",
-						className: "flex h-11 items-center gap-2 rounded-[var(--radius-md)] px-3 text-sm text-muted hover:bg-surface hover:text-fg",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, { className: "size-4" }), "Exit demo"]
-					})
-				]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex min-w-0 flex-1 flex-col",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
-						className: "flex items-center justify-between gap-3 border-b border-border px-4 py-3 md:hidden",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, { size: "sm" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "font-display text-lg",
-								children: "Chief"
-							})]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
-							to: "/login",
-							className: "text-sm text-muted",
-							children: "Exit demo"
-						})]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "border-b border-sky-400/20 bg-sky-400/5 px-4 py-3 sm:px-8",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "mx-auto flex max-w-4xl items-start gap-3",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "mt-0.5 size-4 shrink-0 text-sky-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-								className: "text-xs leading-relaxed text-muted",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "font-medium text-fg",
-										children: "Isolated guest demo."
-									}),
-									" ",
-									"Nothing here reads or changes your account, saved world, or live AI services. Anything you add exists only until you leave or refresh."
-								]
-							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
+							className: "mt-2 font-display text-3xl",
+							children: "Try the whole thing"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-2 text-sm leading-relaxed text-muted",
+							children: "This isn't a mockup — it's the actual app, including chat, voice, and your World, running on a dedicated demo account. It starts fresh and populated every time."
 						})
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("main", {
-						className: "flex-1 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-8",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "mx-auto max-w-4xl space-y-6",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-xs tracking-[0.28em] text-muted uppercase",
-									children: "Temporary preview"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
-									className: "mt-2 font-display text-4xl",
-									children: currentLabel
-								})] }),
-								section === "command" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-									className: "space-y-5",
-									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center gap-4 rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, { size: "lg" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-													className: "text-[0.65rem] tracking-[0.2em] text-subtle uppercase",
-													children: "Chief · demo state"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-													className: "mt-1 font-display text-2xl",
-													children: "Ready when you are."
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-													className: "mt-1 text-sm text-muted",
-													children: "This is a blank workspace, not your personal world model."
-												})
-											] })]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "grid gap-3 sm:grid-cols-3",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DemoStat, {
-													label: "Projects",
-													value: projects.length
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DemoStat, {
-													label: "Memories",
-													value: memories.length
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DemoStat, {
-													label: "Connected services",
-													value: 0
-												})
-											]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-													className: "font-display text-2xl",
-													children: "A quiet beginning"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-													className: "mt-2 max-w-2xl text-sm leading-relaxed text-muted",
-													children: "Explore the sections, add a throwaway project or memory, and see how Chief is organized. This demo doesn’t sign you in or contact the AI."
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
-													className: "mt-5",
-													onClick: () => setSection("work"),
-													children: ["Explore the workspace ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, {})]
-												})
-											]
-										})
-									]
-								}),
-								section === "talk" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DemoPanel, {
-									title: "Talk to Chief",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-start gap-3",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceOrb, { size: "sm" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "max-w-xl rounded-[var(--radius-lg)] bg-surface-2 p-4 text-sm leading-relaxed text-muted",
-											children: "This guest preview keeps conversation and voice turned off, so it can’t access personal context or use AI services. Sign in to use your private, connected companion."
-										})]
-									})
-								}),
-								section === "world" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DemoPanel, {
-									title: "Your world model",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-										className: "text-sm text-muted",
-										children: "Goals, people, and decisions will appear here in your own workspace. The guest demo starts empty and can’t see your saved world."
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "mt-4 rounded-[var(--radius-md)] bg-surface-2 p-4 text-sm text-subtle",
-										children: "No goals, people, or decisions in this demo."
-									})]
-								}),
-								section === "work" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DemoPanel, {
-									title: "Projects",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
-										onSubmit: addProject,
-										className: "flex flex-col gap-2 sm:flex-row",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-											value: projectName,
-											onChange: (event) => setProjectName(event.target.value),
-											placeholder: "Try adding a temporary project",
-											"aria-label": "Temporary project name"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
-											type: "submit",
-											disabled: !projectName.trim(),
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, {}), " Add project"]
-										})]
-									}), projects.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-										className: "mt-5 text-sm text-muted",
-										children: "No projects yet. Start fresh here."
-									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
-										className: "mt-5 space-y-2",
-										children: projects.map((project, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
-											className: "rounded-[var(--radius-md)] bg-surface-2 p-3 text-sm",
-											children: [project, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "ml-2 text-xs text-subtle",
-												children: "Temporary demo item"
-											})]
-										}, `${project}-${index}`))
-									})]
-								}),
-								section === "memory" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DemoPanel, {
-									title: "Memory",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
-										onSubmit: addMemory,
-										className: "flex flex-col gap-2 sm:flex-row",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-											value: memoryText,
-											onChange: (event) => setMemoryText(event.target.value),
-											placeholder: "Add a temporary note to the demo",
-											"aria-label": "Temporary memory"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
-											type: "submit",
-											disabled: !memoryText.trim(),
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, {}), " Save note"]
-										})]
-									}), memories.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-										className: "mt-5 text-sm text-muted",
-										children: "Nothing remembered. This demo has no access to your saved memories."
-									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
-										className: "mt-5 space-y-2",
-										children: memories.map((memory, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
-											className: "rounded-[var(--radius-md)] bg-surface-2 p-3 text-sm",
-											children: [memory, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "ml-2 text-xs text-subtle",
-												children: "Temporary demo note"
-											})]
-										}, `${memory}-${index}`))
-									})]
-								})
-							]
-						})
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("nav", {
-						"aria-label": "Demo sections",
-						className: "fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/95 md:hidden",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "grid grid-cols-5",
-							children: SECTIONS.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: () => setSection(item.id),
-								"aria-current": section === item.id ? "page" : void 0,
-								className: `flex h-16 flex-col items-center justify-center gap-1 text-[0.65rem] tracking-wide ${section === item.id ? "text-fg" : "text-subtle"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(item.icon, { className: "size-4" }), item.label]
-							}, item.id))
-						})
-					})
-				]
-			})]
-		})
-	});
-}
-function DemoStat({ label, value }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "rounded-[var(--radius-lg)] bg-surface p-4 shadow-[var(--shadow-border)]",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-			className: "text-xs tracking-wide text-subtle uppercase",
-			children: label
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-			className: "mt-2 font-display text-3xl",
-			children: value
-		})]
-	});
-}
-function DemoPanel({ title, children }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-		className: "rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)] sm:p-6",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-			className: "font-display text-2xl",
-			children: title
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "mt-5",
-			children
+					]
+				}),
+				error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					role: "alert",
+					className: "mt-6 rounded-[var(--radius-md)] bg-danger/10 p-3 text-sm text-danger",
+					children: error
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					className: "mt-6 w-full",
+					disabled: status === "starting",
+					onClick: () => void startDemo(),
+					children: [status === "starting" ? "Setting up your demo…" : "Continue to demo", status !== "starting" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, {})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mt-5 flex items-start gap-2 text-xs text-subtle",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "mt-0.5 size-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Shared demo account — its workspace resets to a clean seed every time anyone clicks Continue, so nothing you do here is permanent, and it never touches a real account." })]
+				})
+			]
 		})]
 	});
 }
@@ -4623,7 +4944,7 @@ function LoginPage() {
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "mt-2 text-center text-xs text-subtle",
-					children: "Temporary guest preview. No account or saved workspace access."
+					children: "The real app, on a shared demo account that resets each time — not your workspace."
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "mt-5 flex items-center justify-center gap-2 text-xs text-subtle",
@@ -4905,6 +5226,7 @@ function DraftsList() {
 function MemoryList() {
 	const world = useCompanion();
 	const [kind, setKind] = (0, import_react.useState)("all");
+	const [query, setQuery] = (0, import_react.useState)("");
 	const kinds = [
 		"all",
 		"episodic",
@@ -4913,39 +5235,60 @@ function MemoryList() {
 		"preference",
 		"relationship"
 	];
-	const items = world.memories.filter((m) => kind === "all" || m.kind === kind);
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "mb-4 flex flex-wrap gap-2",
-		children: kinds.map((k) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-			type: "button",
-			onClick: () => setKind(k),
-			className: cn("h-9 rounded-full px-3 text-xs", kind === k ? "bg-primary text-primary-fg" : "bg-surface-2 text-muted"),
-			children: k
-		}, k))
-	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(List, {
-		empty: "Memory is empty.",
-		children: items.slice().reverse().map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Card, {
-			onRemove: () => world.remove("memories", m.id),
-			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex flex-wrap gap-2",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Badge, { children: m.kind }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Badge, { children: m.confidence })]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "mt-2 text-sm",
-					children: m.content
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-					className: "mt-2 text-xs text-subtle",
-					children: [
-						m.source,
-						" · ",
-						fmt(m.created)
-					]
-				})
-			]
-		}, m.id))
-	})] });
+	const normalizedQuery = query.trim().toLocaleLowerCase();
+	const items = world.memories.filter((memory) => {
+		if (kind !== "all" && memory.kind !== kind) return false;
+		if (!normalizedQuery) return true;
+		return [
+			memory.content,
+			memory.source,
+			memory.confidence,
+			memory.kind,
+			...memory.tags
+		].some((value) => value.toLocaleLowerCase().includes(normalizedQuery));
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+			value: query,
+			onChange: (event) => setQuery(event.target.value),
+			placeholder: "Search memory, source, confidence, or tags",
+			"aria-label": "Search memory",
+			className: "mb-4"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "mb-4 flex flex-wrap gap-2",
+			children: kinds.map((k) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				onClick: () => setKind(k),
+				className: cn("h-9 rounded-full px-3 text-xs", kind === k ? "bg-primary text-primary-fg" : "bg-surface-2 text-muted"),
+				children: k
+			}, k))
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(List, {
+			empty: "Memory is empty.",
+			children: items.slice().reverse().map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Card, {
+				onRemove: () => world.remove("memories", m.id),
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-wrap gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Badge, { children: m.kind }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Badge, { children: m.confidence })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "mt-2 text-sm",
+						children: m.content
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+						className: "mt-2 text-xs text-subtle",
+						children: [
+							m.source,
+							" · ",
+							fmt(m.created)
+						]
+					})
+				]
+			}, m.id))
+		})
+	] });
 }
 function List({ children, empty }) {
 	if ((Array.isArray(children) ? children : [children]).filter(Boolean).length === 0) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
@@ -5161,6 +5504,69 @@ function Switch({ className, ...props }) {
 	});
 }
 //#endregion
+//#region src/lib/companion/world-data.ts
+var WORLD_EXPORT_FORMAT = "chief-world";
+function isRecord(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+var SNAPSHOT_ARRAY_KEYS = [
+	"goals",
+	"projects",
+	"decisions",
+	"commitments",
+	"ideas",
+	"memories",
+	"insights",
+	"drafts"
+];
+function isMutationSnapshot(value) {
+	if (!isRecord(value)) return false;
+	return Object.entries(value).every(([key, item]) => {
+		if (key === "profile") return isRecord(item);
+		if (!SNAPSHOT_ARRAY_KEYS.includes(key)) return false;
+		return Array.isArray(item) && item.every(isRecord);
+	});
+}
+function isActivityEntry(value) {
+	return isRecord(value) && typeof value.id === "string" && typeof value.created === "string" && typeof value.summary === "string" && (value.undoneAt === void 0 || typeof value.undoneAt === "string") && isMutationSnapshot(value.before) && isMutationSnapshot(value.after);
+}
+function encodeWorldExport(world, exportedAt = (/* @__PURE__ */ new Date()).toISOString()) {
+	return JSON.stringify({
+		format: WORLD_EXPORT_FORMAT,
+		version: 1,
+		exportedAt,
+		world
+	}, null, 2);
+}
+function decodeWorldExport(text) {
+	let parsed;
+	try {
+		parsed = JSON.parse(text);
+	} catch {
+		throw new Error("This file is not valid JSON.");
+	}
+	if (!isRecord(parsed)) throw new Error("This file does not contain a Chief workspace.");
+	let candidate = parsed;
+	if ("format" in parsed || "version" in parsed || "world" in parsed) {
+		if (parsed.format !== "chief-world") throw new Error("This file is not a Chief workspace export.");
+		if (parsed.version !== 1) throw new Error(`Unsupported Chief export version: ${String(parsed.version)}.`);
+		candidate = parsed.world;
+	}
+	if (!isRecord(candidate)) throw new Error("The exported workspace data is missing.");
+	if (!isRecord(candidate.profile)) throw new Error("The export is missing profile data.");
+	for (const key of [
+		"goals",
+		"projects",
+		"people",
+		"decisions",
+		"commitments",
+		"ideas",
+		"memories"
+	]) if (!Array.isArray(candidate[key])) throw new Error(`The export has invalid or missing "${key}" data.`);
+	if (candidate.activityLog !== void 0 && (!Array.isArray(candidate.activityLog) || !candidate.activityLog.every(isActivityEntry))) throw new Error("The export has invalid \"activityLog\" data.");
+	return candidate;
+}
+//#endregion
 //#region src/components/settings/settings-page.tsx
 var POLICY_KEYS = [
 	{
@@ -5169,9 +5575,34 @@ var POLICY_KEYS = [
 		hint: "What Chief may write into durable memory."
 	},
 	{
+		key: "decisions",
+		label: "Decisions",
+		hint: "Recording or changing decisions and their rationale."
+	},
+	{
+		key: "commitments",
+		label: "Commitments",
+		hint: "Adding, completing, or dropping commitments."
+	},
+	{
+		key: "ideas",
+		label: "Ideas",
+		hint: "Capturing ideas and changing their status."
+	},
+	{
 		key: "projectUpdate",
 		label: "Projects",
 		hint: "Updating status, tasks, next actions."
+	},
+	{
+		key: "goalUpdate",
+		label: "Goals",
+		hint: "Creating goals or changing progress and priority."
+	},
+	{
+		key: "profileUpdate",
+		label: "Profile",
+		hint: "Changing your focus, working style, or principles."
 	},
 	{
 		key: "drafts",
@@ -5180,8 +5611,8 @@ var POLICY_KEYS = [
 	},
 	{
 		key: "emailSend",
-		label: "Email",
-		hint: "Whether a proposed email becomes a draft automatically or waits for your go-ahead first. Either way, sending is always a separate manual step from the Drafts tab."
+		label: "Email drafts",
+		hint: "Whether proposed emails can be prepared as drafts. Sending always requires a separate click in Memory → Drafts."
 	}
 ];
 function SettingsPage() {
@@ -5194,6 +5625,7 @@ function SettingsPage() {
 	const [backgroundPresence, setBackgroundPresence] = (0, import_react.useState)(world.ambientModeEnabled);
 	const [presenceReady, setPresenceReady] = (0, import_react.useState)(false);
 	const [theme, setTheme] = (0, import_react.useState)(() => readStoredThemePreference());
+	const importFileRef = (0, import_react.useRef)(null);
 	(0, import_react.useEffect)(() => {
 		persistThemePreference(theme);
 	}, [theme]);
@@ -5249,24 +5681,26 @@ function SettingsPage() {
 		}
 	}
 	function exportWorld() {
-		const blob = new Blob([JSON.stringify({
-			profile: world.profile,
-			goals: world.goals,
-			projects: world.projects,
-			people: world.people,
-			decisions: world.decisions,
-			commitments: world.commitments,
-			ideas: world.ideas,
-			memories: world.memories,
-			policy: world.policy,
-			createdAt: world.createdAt
-		}, null, 2)], { type: "application/json" });
+		const blob = new Blob([encodeWorldExport(toPersistedWorld(useCompanion.getState()))], { type: "application/json" });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement("a");
 		a.href = url;
 		a.download = "chief-world.json";
 		a.click();
-		URL.revokeObjectURL(url);
+		window.setTimeout(() => URL.revokeObjectURL(url), 1e3);
+	}
+	async function importWorldFile(file) {
+		if (!file) return;
+		try {
+			const imported = decodeWorldExport(await file.text());
+			if (!confirm("Replace this workspace with the imported data? Export the current workspace first if you may need it.")) return;
+			world.importWorld(imported);
+			toast("Workspace imported.");
+		} catch (error) {
+			toast(error instanceof Error ? error.message : "Couldn't import this workspace.");
+		} finally {
+			if (importFileRef.current) importFileRef.current.value = "";
+		}
 	}
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "mx-auto max-w-2xl space-y-10",
@@ -5418,6 +5852,34 @@ function SettingsPage() {
 						className: "flex items-center justify-between gap-4",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "text-sm font-medium",
+							children: "In-app reminders"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-1 text-xs text-subtle",
+							children: "Show occasional reminders for due commitments and active blockers while Chief is open. These stay in the app; they do not send push notifications."
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Switch, {
+							checked: world.ambientNudgesEnabled,
+							onCheckedChange: (v) => world.setAmbientSettings({ ambientNudgesEnabled: v }),
+							"aria-label": "In-app reminders"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between gap-4",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "text-sm font-medium",
+							children: "Tab idle prompts"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-1 text-xs text-subtle",
+							children: "After 20 minutes without tab activity, offer a gentle check-in. Uses activity timestamps only; it never reads typed text, page content, or your screen."
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Switch, {
+							checked: world.tabIdlePromptsEnabled,
+							onCheckedChange: (v) => world.setAmbientSettings({ tabIdlePromptsEnabled: v }),
+							"aria-label": "Tab idle prompts"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between gap-4",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "text-sm font-medium",
 							children: "Background presence"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "mt-1 text-xs text-subtle",
@@ -5481,6 +5943,21 @@ function SettingsPage() {
 							onCheckedChange: (v) => world.setAmbientSettings({ localFileAccessEnabled: v }),
 							"aria-label": "Local file access"
 						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between gap-4",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "text-sm font-medium",
+							children: "Window awareness"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-1 text-xs text-subtle",
+							children: isElectronRuntime() ? "Chief notices which app you're in and for how long — never window titles or screen content — so it can gently flag when you've drifted from your stated focus." : "Desktop shell only; a browser cannot see which app is in the foreground."
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Switch, {
+							checked: world.activeWindowAwarenessEnabled,
+							disabled: !isElectronRuntime(),
+							onCheckedChange: (v) => world.setAmbientSettings({ activeWindowAwarenessEnabled: v }),
+							"aria-label": "Window awareness"
+						})]
 					})
 				]
 			}),
@@ -5491,7 +5968,7 @@ function SettingsPage() {
 					children: "Hey Chief listening"
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "mt-1 text-xs text-subtle",
-					children: "Keeps the browser microphone listening for “Hey Chief”. Only works while this app is open."
+					children: "Keeps the microphone active to detect “Hey Chief”. Audio is processed by the configured speech-recognition provider; recognized commands are then sent to Chief’s AI. Turn this off to stop background listening."
 				})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Switch, {
 					checked: world.alwaysListening,
 					onCheckedChange: (v) => world.setAlwaysListening(v),
@@ -5560,7 +6037,20 @@ function SettingsPage() {
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 							variant: "outline",
 							onClick: exportWorld,
-							children: "Export JSON"
+							children: "Export full workspace"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+							variant: "outline",
+							onClick: () => importFileRef.current?.click(),
+							children: "Import workspace"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							ref: importFileRef,
+							className: "sr-only",
+							type: "file",
+							accept: "application/json,.json",
+							"aria-label": "Choose a Chief workspace export",
+							onChange: (event) => void importWorldFile(event.currentTarget.files?.[0])
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 							variant: "outline",
@@ -5585,6 +6075,39 @@ function SettingsPage() {
 							children: "Reset workspace"
 						})
 					]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "space-y-3",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+					className: "font-display text-2xl",
+					children: "Recent Chief changes"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "mt-1 text-sm text-muted",
+					children: "AI-applied workspace changes and approvals. Undo is available only while the affected data has not changed since."
+				})] }), world.activityLog?.length ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+					className: "space-y-2",
+					children: world.activityLog.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+						className: "flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-sm text-fg",
+								children: entry.summary
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "mt-1 text-xs text-subtle",
+								children: [new Date(entry.created).toLocaleString(), entry.undoneAt ? " · undone" : ""]
+							})]
+						}), !entry.undoneAt && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+							size: "sm",
+							variant: "outline",
+							onClick: () => toast(world.undoMutation(entry.id) ? "Change undone." : "This change can't be undone because the affected data has changed."),
+							children: "Undo"
+						})]
+					}, entry.id))
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-sm text-muted",
+					children: "No AI-applied changes yet."
 				})]
 			})
 		]

@@ -40,6 +40,42 @@ export type IdeaStatus =
   | "parked";
 export type InsightSeverity = "info" | "attention" | "urgent";
 export type PresenceState = "idle" | "listening" | "thinking" | "speaking";
+export const RESPONSE_STYLES = ["concise", "balanced", "detailed"] as const;
+export type ResponseStyle = (typeof RESPONSE_STYLES)[number];
+
+export const MISSION_SPECIALIST_ROLES = [
+  "Analyst",
+  "Strategist",
+  "Skeptic",
+  "Synthesizer",
+] as const;
+export type MissionSpecialistRole = (typeof MISSION_SPECIALIST_ROLES)[number];
+export type MissionStatus = "ready" | "paused" | "completed" | "cancelled";
+export type MissionStepStatus = "pending" | "completed";
+
+export interface MissionPlanStep {
+  role: MissionSpecialistRole;
+  title: string;
+  instruction: string;
+}
+
+export interface MissionStep extends MissionPlanStep {
+  id: string;
+  status: MissionStepStatus;
+  result?: string;
+}
+
+export interface Mission {
+  id: string;
+  title: string;
+  objective: string;
+  context: string;
+  summary: string;
+  status: MissionStatus;
+  steps: MissionStep[];
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface Person {
   id: string;
@@ -93,6 +129,9 @@ export interface Decision {
   supersedes?: string;
   status: DecisionStatus;
   projectId?: string;
+  reviewAt?: string;
+  outcome?: string;
+  reviewedAt?: string;
 }
 
 export interface Commitment {
@@ -183,6 +222,7 @@ export interface UserProfile {
   name: string;
   role: string;
   workingStyle: string;
+  responseStyle: ResponseStyle;
   principles: string[];
   strengths: string[];
   weaknesses: string[];
@@ -214,8 +254,11 @@ export interface CompanionWorld {
   messages: ChatMessage[];
   insights: Insight[];
   drafts: Draft[];
+  missions: Mission[];
+  activityLog?: ActivityEntry[];
   policy: PermissionPolicy;
   voiceEnabled: boolean;
+  /** Device-local opt-in. Never sync microphone activation across devices. */
   alwaysListening: boolean;
   ambientModeEnabled: boolean;
   launchOnStartup: boolean;
@@ -232,6 +275,9 @@ export interface CompanionWorld {
    * in toSyncedWorld().
    */
   activeWindowAwarenessEnabled: boolean;
+  ambientNudgesEnabled: boolean;
+  tabIdlePromptsEnabled: boolean;
+  researchWatches: ResearchWatch[];
   createdAt: string;
   /**
    * Set once a day by the diagnostics cron (see
@@ -255,6 +301,51 @@ export interface DailyBrief {
   headline: string;
   lines: DailyBriefLine[];
   created: string;
+}
+
+export interface ResearchItem {
+  id: string;
+  title: string;
+  url: string;
+  summary: string;
+  source: string;
+  discoveredAt: string;
+  publishedAt?: string;
+}
+
+export interface ResearchWatch {
+  id: string;
+  name: string;
+  topic?: string;
+  feedUrl?: string;
+  enabled: boolean;
+  createdAt: string;
+  lastRunDate?: string;
+  lastCheckedAt?: string;
+  lastError?: string;
+  seenUrls?: string[];
+  items: ResearchItem[];
+}
+
+export interface MutationSnapshot {
+  goals?: Goal[];
+  projects?: Project[];
+  decisions?: Decision[];
+  commitments?: Commitment[];
+  ideas?: Idea[];
+  memories?: MemoryItem[];
+  insights?: Insight[];
+  drafts?: Draft[];
+  profile?: UserProfile;
+}
+
+export interface ActivityEntry {
+  id: string;
+  created: string;
+  summary: string;
+  before: MutationSnapshot;
+  after: MutationSnapshot;
+  undoneAt?: string;
 }
 
 export interface MutationPayload {

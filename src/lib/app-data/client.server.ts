@@ -211,7 +211,9 @@ function tokenIdentityKey(token: string): string {
             .digest("base64url");
         }
       }
-    } catch {}
+    } catch {
+      // Invalid or unavailable JWKS data falls through to the bearer-token cache key.
+    }
   }
   return createHash("sha256").update(token).digest("base64url");
 }

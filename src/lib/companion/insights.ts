@@ -1,7 +1,8 @@
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { uid } from "@/lib/utils";
-import type { CompanionWorld, Draft, Insight, PermissionLevel } from "./types";
-import { PERMISSION_ORDER } from "./types";
+import type { CompanionWorld, Draft, Insight } from "./types";
+import { permissionAtLeast } from "./policy";
+import { decisionReviewIsDue } from "./decision-journal";
 
 function dayDiff(iso?: string) {
   if (!iso) return null;
@@ -10,10 +11,6 @@ function dayDiff(iso?: string) {
   } catch {
     return null;
   }
-}
-
-function meets(level: PermissionLevel, min: PermissionLevel): boolean {
-  return PERMISSION_ORDER.indexOf(level) >= PERMISSION_ORDER.indexOf(min);
 }
 
 /**
@@ -47,7 +44,7 @@ export function deriveInsights(
   const out: Insight[] = [];
   const newDrafts: Draft[] = [];
   const created = new Date().toISOString();
-  const canPrepare = meets(world.policy.drafts, "prepare");
+  const canPrepare = permissionAtLeast(world.policy.drafts, "prepare");
 
   const pending = world.commitments.filter((c) => c.status === "pending");
   for (const c of pending) {
@@ -79,7 +76,19 @@ export function deriveInsights(
     }
   }
 
-  // The "north star" is whatever active goal Nnamdi has actually marked
+  for (const decision of world.decisions) {
+    if (!decisionReviewIsDue(decision)) continue;
+    out.push({
+      id: uid("ins"),
+      title: "Decision review due",
+      body: `Review “${decision.statement}” and record what happened.`,
+      severity: "attention",
+      created,
+      href: "/memory",
+    });
+  }
+
+  // The "north star" is whichever active goal the user has marked
   // priority 1 — not a goal we guess at by title keyword. Ties broken by
   // whichever was created/appears first in the array.
   const northStar = world.goals

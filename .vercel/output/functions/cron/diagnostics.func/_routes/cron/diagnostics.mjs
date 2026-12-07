@@ -1,6 +1,6 @@
 import { o as __toESM, r as __exportAll } from "../../_runtime.mjs";
 import { r as defineHandler } from "../../_libs/h3+rou3.mjs";
-import { i as differenceInCalendarDays, t as parseISO } from "../../_libs/date-fns.mjs";
+import { s as differenceInCalendarDays, t as parseISO } from "../../_libs/date-fns.mjs";
 import { n as clsx } from "../../_libs/class-variance-authority+clsx.mjs";
 import { t as twMerge } from "../../_libs/tailwind-merge.mjs";
 import { r as getSql } from "../../_chunks/db.mjs";
@@ -35,17 +35,19 @@ var PERMISSION_ORDER = [
 	"autonomous"
 ];
 //#endregion
+//#region src/lib/companion/policy.ts
+function permissionAtLeast(level, required) {
+	return PERMISSION_ORDER.indexOf(level) >= PERMISSION_ORDER.indexOf(required);
+}
+//#endregion
 //#region src/lib/companion/insights.ts
-function dayDiff(iso) {
+function dayDiff$1(iso) {
 	if (!iso) return null;
 	try {
 		return differenceInCalendarDays(parseISO(iso), /* @__PURE__ */ new Date());
 	} catch {
 		return null;
 	}
-}
-function meets(level, min) {
-	return PERMISSION_ORDER.indexOf(level) >= PERMISSION_ORDER.indexOf(min);
 }
 /**
 * "Notices → proposes → prepares" without waiting to be asked, matched to
@@ -72,10 +74,10 @@ function deriveInsights(world) {
 	const out = [];
 	const newDrafts = [];
 	const created = (/* @__PURE__ */ new Date()).toISOString();
-	const canPrepare = meets(world.policy.drafts, "prepare");
+	const canPrepare = permissionAtLeast(world.policy.drafts, "prepare");
 	const pending = world.commitments.filter((c) => c.status === "pending");
 	for (const c of pending) {
-		const d = dayDiff(c.due);
+		const d = dayDiff$1(c.due);
 		if (d !== null && d <= 0) {
 			const insight = {
 				id: uid("ins"),
@@ -107,7 +109,7 @@ function deriveInsights(world) {
 	}
 	const watchlist = northStarProjects.length ? northStarProjects : world.projects.filter((p) => p.status === "committed" || p.status === "building");
 	for (const p of watchlist) {
-		const stale = dayDiff(p.lastTouched);
+		const stale = dayDiff$1(p.lastTouched);
 		if (stale !== null && stale <= -4) {
 			const insight = {
 				id: uid("ins"),
@@ -127,7 +129,7 @@ function deriveInsights(world) {
 	}
 	for (const p of world.projects) {
 		if (p.status !== "launched") continue;
-		const stale = dayDiff(p.lastTouched);
+		const stale = dayDiff$1(p.lastTouched);
 		if (stale !== null && stale <= -10) out.push({
 			id: uid("ins"),
 			title: `${p.name} is waiting on a decision`,
@@ -190,6 +192,153 @@ function suggestedPrompts(world) {
 	if (decision) prompts.push(`Should we still stand by: ${decision.statement}`);
 	prompts.push("Challenge this week's priorities.");
 	return prompts.slice(0, 5);
+}
+//#endregion
+//#region src/lib/companion/portfolio-balance.ts
+/**
+* Minimum gap (in days) between the most-recently-touched active project
+* and the most-neglected one before it's worth a nudge. Below this, uneven
+* attention is just normal week-to-week variance, not a pattern.
+*/
+var IMBALANCE_THRESHOLD_DAYS = 3;
+function daysSince(iso) {
+	if (!iso) return null;
+	try {
+		return Math.max(0, differenceInCalendarDays(/* @__PURE__ */ new Date(), parseISO(iso)));
+	} catch {
+		return null;
+	}
+}
+function describeRecency(days) {
+	if (days === null) return "hasn't been touched yet";
+	if (days === 0) return "was touched today";
+	return `hasn't moved in ${days} day${days === 1 ? "" : "s"}`;
+}
+/**
+* Cross-venture attention signal — distinct from insights.ts's per-project
+* "is this one stale" checks, which only fire against a fixed day
+* threshold. This instead compares ALL active projects against each other:
+* is attention badly skewed toward one venture while another quietly goes
+* untouched, even if the neglected one isn't stale enough to trip the
+* absolute threshold on its own. Pure and read-only — never creates a
+* draft, decision, or mutation; just a line for daily-brief.ts to surface
+* occasionally. Returns null when there's nothing to compare (fewer than
+* two active projects) or the gap isn't wide enough to be worth a nudge.
+*/
+function detectPortfolioImbalance(world) {
+	const active = (world.projects ?? []).filter((p) => ![
+		"idea",
+		"paused",
+		"abandoned"
+	].includes(p.status));
+	if (active.length < 2) return null;
+	const sorted = [...active.map((p) => ({
+		p,
+		days: daysSince(p.lastTouched)
+	}))].sort((a, b) => {
+		return (a.days ?? Number.POSITIVE_INFINITY) - (b.days ?? Number.POSITIVE_INFINITY);
+	});
+	const mostActive = sorted[0];
+	const mostNeglected = sorted[sorted.length - 1];
+	if (mostActive.p.id === mostNeglected.p.id) return null;
+	const activeDays = mostActive.days ?? 0;
+	if ((mostNeglected.days ?? Number.POSITIVE_INFINITY) - activeDays < IMBALANCE_THRESHOLD_DAYS) return null;
+	const activeText = mostActive.days === 0 ? "today" : `${mostActive.days} day${mostActive.days === 1 ? "" : "s"} ago`;
+	return {
+		mostActive: {
+			name: mostActive.p.name,
+			id: mostActive.p.id,
+			daysSinceTouch: mostActive.days
+		},
+		mostNeglected: {
+			name: mostNeglected.p.name,
+			id: mostNeglected.p.id,
+			daysSinceTouch: mostNeglected.days
+		},
+		line: `${mostActive.p.name} got attention ${activeText}, while ${mostNeglected.p.name} ${describeRecency(mostNeglected.days)} — worth a deliberate check that's still the right split.`
+	};
+}
+//#endregion
+//#region src/lib/companion/daily-brief.ts
+function dayDiff(iso) {
+	if (!iso) return null;
+	try {
+		return differenceInCalendarDays(parseISO(iso), /* @__PURE__ */ new Date());
+	} catch {
+		return null;
+	}
+}
+function todayKey() {
+	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+}
+/**
+* A cross-world, ranked "here's what actually matters today" summary —
+* distinct from deriveInsights() in insights.ts, which notices individual
+* things as they happen. This instead picks the handful most worth your
+* attention right now and orders them, so the cron (diagnostics.get.ts) has
+* something to put in a daily push/Command card instead of a raw insight
+* dump. Pure function, no mutation, capped at MAX_LINES so it stays a
+* glance, not a report.
+*/
+var MAX_LINES = 5;
+function buildDailyBrief(world) {
+	const lines = [];
+	const commitments = Array.isArray(world.commitments) ? world.commitments : [];
+	const projects = Array.isArray(world.projects) ? world.projects : [];
+	const insights = Array.isArray(world.insights) ? world.insights : [];
+	const pending = commitments.filter((c) => c.status === "pending").map((c) => ({
+		c,
+		d: dayDiff(c.due)
+	})).filter((x) => x.d !== null && x.d <= 0).sort((a, b) => (a.d ?? 0) - (b.d ?? 0));
+	for (const { c, d } of pending) lines.push({
+		kind: "commitment",
+		text: (d ?? 0) < 0 ? `Overdue: ${c.title}` : `Due today: ${c.title}`,
+		href: "/memory"
+	});
+	const activeProjects = projects.filter((p) => ![
+		"idea",
+		"paused",
+		"abandoned"
+	].includes(p.status));
+	for (const p of activeProjects) for (const blocker of p.blockers ?? []) lines.push({
+		kind: "blocker",
+		text: `${p.name} is blocked: ${blocker}`,
+		href: `/work/${p.id}`
+	});
+	const liveInsights = insights.filter((i) => !i.dismissed && (i.severity === "urgent" || i.severity === "attention")).sort((a, b) => (a.severity === "urgent" ? -1 : 0) - (b.severity === "urgent" ? -1 : 0));
+	for (const i of liveInsights) lines.push({
+		kind: "insight",
+		text: i.title,
+		href: i.href
+	});
+	if (lines.length < MAX_LINES) {
+		const topProject = [...activeProjects].sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0))[0];
+		if (topProject?.nextAction) lines.push({
+			kind: "next-action",
+			text: `${topProject.name}: ${topProject.nextAction}`,
+			href: `/work/${topProject.id}`
+		});
+	}
+	if (lines.length < MAX_LINES) {
+		const imbalance = detectPortfolioImbalance(world);
+		if (imbalance) lines.push({
+			kind: "portfolio",
+			text: imbalance.line,
+			href: "/work"
+		});
+	}
+	const capped = lines.slice(0, MAX_LINES);
+	const headline = capped[0]?.text ?? (activeProjects.length ? "Nothing urgent — pick the highest-leverage next step." : "No active projects yet. Set one up to get a real brief.");
+	return {
+		date: todayKey(),
+		headline,
+		lines: capped,
+		created: (/* @__PURE__ */ new Date()).toISOString()
+	};
+}
+/** True once a day — guards the cron from rebuilding/re-pushing this more than once per calendar day per user. */
+function dailyBriefIsStale(world) {
+	return world.dailyBrief?.date !== todayKey();
 }
 //#endregion
 //#region src/lib/push/send.server.ts
@@ -273,6 +422,7 @@ var diagnostics_get_default = defineHandler(async (event) => {
 	let processed = 0;
 	let insightsAdded = 0;
 	let draftsAdded = 0;
+	let briefsBuilt = 0;
 	let pushSent = 0;
 	for (const { user_id: userId, world } of rows) {
 		if (!world || typeof world !== "object" || !Array.isArray(world.goals)) continue;
@@ -282,11 +432,18 @@ var diagnostics_get_default = defineHandler(async (event) => {
 		const freshInsights = derived.insights.filter((i) => !existingInsightKeys.has(dedupeKey(i)));
 		const existingDraftTitles = new Set((world.drafts ?? []).map((draft) => draft.title));
 		const freshDrafts = derived.drafts.filter((draft) => !existingDraftTitles.has(draft.title));
-		if (freshInsights.length === 0 && freshDrafts.length === 0) continue;
+		const worldForBrief = {
+			...world,
+			insights: [...freshInsights, ...world.insights ?? []]
+		};
+		const buildBrief = dailyBriefIsStale(world);
+		const dailyBrief = buildBrief ? buildDailyBrief(worldForBrief) : world.dailyBrief;
+		if (freshInsights.length === 0 && freshDrafts.length === 0 && !buildBrief) continue;
 		const nextWorld = {
 			...world,
 			insights: [...freshInsights, ...world.insights ?? []].slice(0, 40),
-			drafts: [...freshDrafts, ...world.drafts ?? []].slice(0, 12)
+			drafts: [...freshDrafts, ...world.drafts ?? []].slice(0, 12),
+			dailyBrief
 		};
 		await sql`
       update "companion_world"
@@ -295,13 +452,20 @@ var diagnostics_get_default = defineHandler(async (event) => {
     `;
 		insightsAdded += freshInsights.length;
 		draftsAdded += freshDrafts.length;
-		const headline = freshInsights[0]?.title ?? freshDrafts[0]?.title ?? "New activity";
-		const extraCount = freshInsights.length + freshDrafts.length - 1;
-		const push = await sendPushToUser(userId, {
-			title: "Chief noticed something",
-			body: extraCount > 0 ? `${headline} (+${extraCount} more)` : headline,
+		if (buildBrief) briefsBuilt += 1;
+		const push = buildBrief && dailyBrief ? await sendPushToUser(userId, {
+			title: "Chief's morning brief",
+			body: dailyBrief.headline,
 			url: "/"
-		});
+		}) : freshInsights.length + freshDrafts.length > 0 ? await sendPushToUser(userId, {
+			title: "Chief noticed something",
+			body: (() => {
+				const headline = freshInsights[0]?.title ?? freshDrafts[0]?.title ?? "New activity";
+				const extraCount = freshInsights.length + freshDrafts.length - 1;
+				return extraCount > 0 ? `${headline} (+${extraCount} more)` : headline;
+			})(),
+			url: "/"
+		}) : { sent: 0 };
 		pushSent += push.sent;
 	}
 	return Response.json({
@@ -309,8 +473,9 @@ var diagnostics_get_default = defineHandler(async (event) => {
 		processed,
 		insightsAdded,
 		draftsAdded,
+		briefsBuilt,
 		pushSent
 	});
 });
 //#endregion
-export { PERMISSION_ORDER as a, diagnostics_get_default as default, LIFECYCLE_ORDER as i, deriveInsights as n, cn as o, suggestedPrompts as r, uid as s, diagnostics_get_exports as t };
+export { LIFECYCLE_ORDER as a, uid as c, diagnostics_get_default as default, permissionAtLeast as i, deriveInsights as n, PERMISSION_ORDER as o, suggestedPrompts as r, cn as s, diagnostics_get_exports as t };

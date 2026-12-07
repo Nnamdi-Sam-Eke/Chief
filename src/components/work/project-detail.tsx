@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ClipboardCopy, Download, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,15 +7,19 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { lifecycleTone } from "@/components/status";
 import { useCompanion } from "@/lib/companion/store";
+import { buildProjectReport, type ProjectReport } from "@/lib/companion/project-report";
 import { uid } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import type { Lifecycle, TaskStatus } from "@/lib/companion/types";
 import { LIFECYCLE_ORDER } from "@/lib/companion/types";
+import { toast } from "sonner";
 
 export function ProjectDetail({ id }: { id: string }) {
   const world = useCompanion();
   const project = world.projects.find((p) => p.id === id);
   const [taskTitle, setTaskTitle] = useState("");
+  const [report, setReport] = useState<ProjectReport | null>(null);
+  const [reportCopied, setReportCopied] = useState(false);
 
   useEffect(() => {
     if (project) world.touchProject(project.id);
@@ -36,6 +40,29 @@ export function ProjectDetail({ id }: { id: string }) {
   const decisions = world.decisions.filter((d) => d.projectId === project.id);
   const commitments = world.commitments.filter((c) => c.relatedProjectId === project.id);
   const relatedGoals = world.goals.filter((g) => g.relatedProjectIds.includes(project.id));
+
+  async function copyReport() {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(report.markdown);
+      setReportCopied(true);
+      window.setTimeout(() => setReportCopied(false), 1500);
+    } catch {
+      toast("Couldn't copy the report. You can still select and copy its text.");
+    }
+  }
+
+  function downloadReport() {
+    if (!report) return;
+    const url = URL.createObjectURL(
+      new Blob([report.markdown], { type: "text/markdown;charset=utf-8" }),
+    );
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = report.filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="space-y-8">
@@ -60,6 +87,41 @@ export function ProjectDetail({ id }: { id: string }) {
           <Progress value={project.progress} className="mt-2" />
         </div>
       </header>
+
+      <section className="rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl">Project report</h2>
+            <p className="mt-1 text-sm text-muted">
+              Generate a shareable snapshot from Chief’s current workspace data.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => setReport(buildProjectReport(world, project.id))}
+          >
+            <FileText />
+            Generate report
+          </Button>
+        </div>
+        {report && (
+          <div className="mt-4 space-y-3" aria-live="polite">
+            <pre className="max-h-[28rem] overflow-auto rounded-[var(--radius-lg)] bg-surface-2 p-4 text-xs leading-relaxed whitespace-pre-wrap text-muted">
+              {report.markdown}
+            </pre>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => void copyReport()}>
+                <ClipboardCopy />
+                {reportCopied ? "Copied" : "Copy report"}
+              </Button>
+              <Button size="sm" variant="outline" onClick={downloadReport}>
+                <Download />
+                Download Markdown
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
 
       <section className="grid gap-4 lg:grid-cols-3">
         <article className="rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)] lg:col-span-2">

@@ -29,20 +29,23 @@ function DemoPage() {
     setStatus("starting");
     setError(null);
     try {
-      let result = await authClient.signIn.email({ email: DEMO_EMAIL, password: DEMO_PASSWORD });
-      if (result.error) {
+      const signInResult = await authClient.signIn.email({
+        email: DEMO_EMAIL,
+        password: DEMO_PASSWORD,
+      });
+      if (signInResult.error) {
         // First-ever demo visit: the account doesn't exist yet. Sign-up signs
         // the browser in immediately on success, same as sign-in would.
-        result = await authClient.signUp.email({
+        const signUpResult = await authClient.signUp.email({
           name: DEMO_NAME,
           email: DEMO_EMAIL,
           password: DEMO_PASSWORD,
         });
-      }
-      if (result.error) {
-        setError(result.error.message || "Couldn't start the demo.");
-        setStatus("error");
-        return;
+        if (signUpResult.error) {
+          setError(signUpResult.error.message || "Couldn't start the demo.");
+          setStatus("error");
+          return;
+        }
       }
 
       const reset = await resetDemoWorld();

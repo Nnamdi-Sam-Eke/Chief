@@ -40,6 +40,10 @@ should use a deployed `CHIEF_APP_URL`; it does not start the development server.
   open the full app.
 - Closing the main window does NOT quit the app — it stays in the tray. Quit
   from the tray menu.
+- Screen capture and foreground-app awareness are off until enabled in
+  Settings. Screen images are captured only after the user presses Capture
+  and sent only with that message; foreground-app name and idle time stay on
+  the device and are never recorded as activity history.
 
 ## Before shipping a real build
 

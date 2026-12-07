@@ -3,7 +3,12 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { uid } from "@/lib/utils";
 import { deriveInsights } from "./insights";
 import { applyMutations, applyPendingInsight } from "./mutations";
-import { blankWorld, specWorld } from "./seed";
+import { createActivityEntry, undoActivityEntry } from "./activity";
+import { normalizeDecisions } from "./decision-journal";
+import { normalizeResearchWatches } from "@/lib/ambient/research";
+import { blankWorld, sampleWorld } from "./seed";
+import { RESPONSE_STYLES } from "./types";
+import { toSyncedWorldData } from "./world-sync";
 import type {
   ChatMessage,
   CompanionWorld,
@@ -14,12 +19,15 @@ import type {
   Idea,
   Insight,
   MemoryItem,
+  Mission,
   MutationPayload,
   PermissionPolicy,
   PresenceState,
   Project,
+  ResearchWatch,
   UserProfile,
 } from "./types";
+import { MAX_SAVED_MISSIONS, normalizeMissions } from "./mission-validation";
 
 // `presence` lives alongside `_hasHydrated` here: both are transient session
 // state (not part of the durable CompanionWorld), excluded from persistence
@@ -27,25 +35,34 @@ import type {
 // listener and any orb display (the Talk page, and the standalone /orb route
 // used by the Electron shell) all reflect the same "is Chief alive right
 // now" state instead of each keeping their own out-of-sync copy.
-type Hydrated = { _hasHydrated: boolean; presence: PresenceState };
+type Hydrated = {
+  _hasHydrated: boolean;
+  presence: PresenceState;
+  voiceInputMode: "wake-word" | "conversation" | null;
+};
 
 type Actions = {
   setHasHydrated: (v: boolean) => void;
   setPresence: (p: PresenceState) => void;
-  completeOnboarding: (name: string, mode: "spec" | "blank") => void;
+  setVoiceInputMode: (mode: Hydrated["voiceInputMode"]) => void;
+  completeOnboarding: (name: string, mode: "sample" | "blank") => void;
   resetWorld: () => void;
-  importWorld: (world: CompanionWorld) => void;
+  importWorld: (world: Partial<CompanionWorld>) => void;
   setProfile: (patch: Partial<UserProfile>) => void;
   setPolicy: (patch: Partial<PermissionPolicy>) => void;
   setVoiceEnabled: (v: boolean) => void;
   setAlwaysListening: (v: boolean) => void;
-  setAmbientSettings: (patch: Partial<Pick<CompanionWorld, "ambientModeEnabled" | "launchOnStartup" | "screenContextEnabled" | "localFileAccessEnabled" | "activeWindowAwarenessEnabled">>) => void;
+  setAmbientSettings: (patch: Partial<Pick<CompanionWorld, "ambientModeEnabled" | "launchOnStartup" | "screenContextEnabled" | "localFileAccessEnabled" | "activeWindowAwarenessEnabled" | "ambientNudgesEnabled" | "tabIdlePromptsEnabled">>) => void;
+  setResearchWatches: (watches: ResearchWatch[]) => void;
+  upsertMission: (mission: Mission) => void;
   addMessage: (msg: ChatMessage) => void;
+  undoMutation: (id: string) => boolean;
   ingestReply: (
     userText: string,
     reply: string,
     mutations?: MutationPayload | null,
     parseFailed?: boolean,
+    userMessage?: Pick<ChatMessage, "id" | "created">,
   ) => ChatMessage;
   dismissInsight: (id: string) => void;
   approveInsight: (id: string) => void;
@@ -65,17 +82,18 @@ type Actions = {
 export type CompanionStore = CompanionWorld & Hydrated & Actions;
 
 /**
- * Strip zustand actions/hydration flags off the store, leaving just the
- * CompanionWorld data. Shared by localStorage's `partialize` below AND by the
- * server-sync hook (use-companion-sync.ts), so "what actually gets persisted"
- * can't drift between the two backends.
+ * Strip zustand actions/hydration flags off the store, leaving CompanionWorld
+ * data. Local storage persists this directly; server sync filters device-only
+ * settings from it in toSyncedWorld().
  */
 export function toPersistedWorld(s: CompanionStore): CompanionWorld {
   const {
     _hasHydrated: _h,
     presence: _pr,
+    voiceInputMode: _vim,
     setHasHydrated: _a,
     setPresence: _sp,
+    setVoiceInputMode: _svim,
     completeOnboarding: _b,
     resetWorld: _c,
     importWorld: _d,
@@ -84,7 +102,10 @@ export function toPersistedWorld(s: CompanionStore): CompanionWorld {
     setVoiceEnabled: _g,
     setAlwaysListening: _al,
     setAmbientSettings: _am,
+    setResearchWatches: _research,
+    upsertMission: _upsertMission,
     addMessage: _i,
+    undoMutation: _undoMutation,
     ingestReply: _j,
     dismissInsight: _k,
     approveInsight: _k2,
@@ -105,21 +126,19 @@ export function toPersistedWorld(s: CompanionStore): CompanionWorld {
 }
 
 export function toSyncedWorld(s: CompanionStore): Partial<CompanionWorld> {
-  const {
-    ambientModeEnabled: _ambientModeEnabled,
-    launchOnStartup: _launchOnStartup,
-    screenContextEnabled: _screenContextEnabled,
-    localFileAccessEnabled: _localFileAccessEnabled,
-    activeWindowAwarenessEnabled: _activeWindowAwarenessEnabled,
-    ...world
-  } = toPersistedWorld(s);
-  return world;
+  return toSyncedWorldData(toPersistedWorld(s));
 }
 
 function normalizeWorld(seed?: Partial<CompanionWorld> | null): CompanionWorld {
   const base = blankWorld("Founder");
   const value = (seed && typeof seed === "object" ? seed : {}) as Partial<CompanionWorld>;
-  const profile = { ...base.profile, ...(value.profile ?? {}) };
+  const profileValues = { ...base.profile, ...(value.profile ?? {}) };
+  const profile = {
+    ...profileValues,
+    responseStyle: RESPONSE_STYLES.includes(profileValues.responseStyle)
+      ? profileValues.responseStyle
+      : base.profile.responseStyle,
+  };
   const policy = { ...base.policy, ...(value.policy ?? {}) };
 
   return {
@@ -131,13 +150,15 @@ function normalizeWorld(seed?: Partial<CompanionWorld> | null): CompanionWorld {
     goals: Array.isArray(value.goals) ? (value.goals as Goal[]) : [],
     projects: Array.isArray(value.projects) ? (value.projects as Project[]) : [],
     people: Array.isArray(value.people) ? (value.people as CompanionWorld["people"]) : [],
-    decisions: Array.isArray(value.decisions) ? (value.decisions as Decision[]) : [],
+    decisions: normalizeDecisions(value.decisions),
     commitments: Array.isArray(value.commitments) ? (value.commitments as Commitment[]) : [],
     ideas: Array.isArray(value.ideas) ? (value.ideas as Idea[]) : [],
     memories: Array.isArray(value.memories) ? (value.memories as MemoryItem[]) : [],
     messages: Array.isArray(value.messages) ? (value.messages as ChatMessage[]) : [],
     insights: Array.isArray(value.insights) ? (value.insights as Insight[]) : [],
     drafts: Array.isArray(value.drafts) ? (value.drafts as Draft[]) : [],
+    missions: normalizeMissions(value.missions),
+    activityLog: Array.isArray(value.activityLog) ? value.activityLog : [],
     voiceEnabled: Boolean(value.voiceEnabled),
     alwaysListening: Boolean(value.alwaysListening),
     ambientModeEnabled: Boolean(value.ambientModeEnabled ?? true),
@@ -145,6 +166,9 @@ function normalizeWorld(seed?: Partial<CompanionWorld> | null): CompanionWorld {
     screenContextEnabled: Boolean(value.screenContextEnabled),
     localFileAccessEnabled: Boolean(value.localFileAccessEnabled),
     activeWindowAwarenessEnabled: Boolean(value.activeWindowAwarenessEnabled),
+    ambientNudgesEnabled: Boolean(value.ambientNudgesEnabled ?? true),
+    tabIdlePromptsEnabled: Boolean(value.tabIdlePromptsEnabled),
+    researchWatches: normalizeResearchWatches(value.researchWatches),
     createdAt: value.createdAt ?? base.createdAt,
     dailyBrief: value.dailyBrief,
   };
@@ -164,10 +188,12 @@ export const useCompanion = create<CompanionStore>()(
       ...empty,
       _hasHydrated: false,
       presence: "idle",
+      voiceInputMode: null,
       setHasHydrated: (v) => set({ _hasHydrated: v }),
       setPresence: (p) => set({ presence: p }),
+      setVoiceInputMode: (mode) => set({ voiceInputMode: mode }),
       completeOnboarding: (name, mode) => {
-        const world = mode === "spec" ? specWorld(name) : blankWorld(name);
+        const world = mode === "sample" ? sampleWorld(name) : blankWorld(name);
         const derived = deriveInsights(world);
         set({
           ...world,
@@ -181,25 +207,64 @@ export const useCompanion = create<CompanionStore>()(
         cleared.onboarded = false;
         set({ ...cleared, _hasHydrated: true });
       },
-      importWorld: (world) => set({ ...world, onboarded: true, _hasHydrated: true }),
+      importWorld: (world) =>
+        set({
+          ...normalizeWorld({ ...world, onboarded: true }),
+          _hasHydrated: true,
+        }),
       setProfile: (patch) =>
         set((s) => ({ profile: { ...s.profile, ...patch } })),
       setPolicy: (patch) => set((s) => ({ policy: { ...s.policy, ...patch } })),
       setVoiceEnabled: (v) => set({ voiceEnabled: v }),
       setAlwaysListening: (v) => set({ alwaysListening: v }),
       setAmbientSettings: (patch) => set((s) => ({ ...s, ...patch })),
+      setResearchWatches: (researchWatches) => set({ researchWatches }),
+      upsertMission: (mission) =>
+        set((s) => {
+          const missions = [
+            mission,
+            ...s.missions.filter((existing) => existing.id !== mission.id),
+          ];
+          while (missions.length > MAX_SAVED_MISSIONS) {
+            let evictIndex = -1;
+            for (let index = missions.length - 1; index >= 0; index -= 1) {
+              if (
+                missions[index].status === "completed" ||
+                missions[index].status === "cancelled"
+              ) {
+                evictIndex = index;
+                break;
+              }
+            }
+            if (evictIndex < 0) break;
+            missions.splice(evictIndex, 1);
+          }
+          return { missions: normalizeMissions(missions) };
+        }),
       addMessage: (msg) =>
         set((s) => ({
           messages: [...s.messages, msg].slice(-48),
         })),
-      ingestReply: (userText, reply, mutations, parseFailed) => {
+      undoMutation: (id) => {
+        let undone = false;
+        set((s) => {
+          const entry = s.activityLog?.find((item) => item.id === id);
+          if (!entry) return {};
+          const next = undoActivityEntry(s, entry, new Date().toISOString());
+          if (!next) return {};
+          undone = true;
+          return next;
+        });
+        return undone;
+      },
+      ingestReply: (userText, reply, mutations, parseFailed, userMessage) => {
         const s = get();
         const stamp = new Date().toISOString();
         const userMsg: ChatMessage = {
-          id: uid("msg"),
+          id: userMessage?.id ?? uid("msg"),
           role: "user",
           content: userText,
-          created: stamp,
+          created: userMessage?.created ?? stamp,
         };
         const { world, applied, draft } = applyMutations(s, mutations);
         const assistant: ChatMessage = {
@@ -211,24 +276,44 @@ export const useCompanion = create<CompanionStore>()(
           draft,
         };
         const derived = deriveInsights({ ...world, messages: [...s.messages, userMsg, assistant] });
-        let insights = derived.insights;
+        const appliedInsights = world.insights.filter(
+          (insight) => !s.insights.some((existing) => existing.id === insight.id),
+        );
+        let insights = [...appliedInsights, ...derived.insights].slice(0, 24);
         if (parseFailed) {
           insights = [
             {
               id: uid("ins"),
               title: "A reply didn't parse cleanly",
               body: "Chief's last response wasn't valid structured output — nothing was silently written from it. Worth re-asking if you expected a mutation.",
-              severity: "attention",
+              severity: "attention" as const,
               created: stamp,
             },
+            ...appliedInsights,
             ...derived.insights,
-          ];
+          ].slice(0, 24);
         }
-        set({
+        const finalWorld: CompanionWorld = {
           ...world,
           messages: [...s.messages, userMsg, assistant].slice(-48),
           insights,
           drafts: [...derived.drafts, ...world.drafts].slice(0, 12),
+        };
+        const activity = createActivityEntry(
+          s,
+          finalWorld,
+          applied,
+          uid("change"),
+          stamp,
+        );
+        set({
+          ...world,
+          messages: finalWorld.messages,
+          insights,
+          drafts: finalWorld.drafts,
+          activityLog: activity
+            ? [activity, ...(s.activityLog ?? [])].slice(0, 8)
+            : s.activityLog,
         });
         return assistant;
       },
@@ -240,14 +325,29 @@ export const useCompanion = create<CompanionStore>()(
         set((s) => {
           const insight = s.insights.find((i) => i.id === id);
           if (!insight || !insight.pendingKind) return {};
-          const { world } = applyPendingInsight(s, insight);
-          return { ...world };
+          const { world, applied } = applyPendingInsight(s, insight);
+          const activity = createActivityEntry(
+            s,
+            world,
+            applied,
+            uid("change"),
+            new Date().toISOString(),
+          );
+          return {
+            ...world,
+            activityLog: activity
+              ? [activity, ...(s.activityLog ?? [])].slice(0, 8)
+              : s.activityLog,
+          };
         }),
       refreshInsights: () =>
         set((s) => {
           const derived = deriveInsights(s);
           return {
-            insights: derived.insights,
+            insights: [
+              ...s.insights.filter((insight) => insight.pendingKind),
+              ...derived.insights,
+            ].slice(0, 24),
             drafts: [...derived.drafts, ...s.drafts].slice(0, 12),
           };
         }),

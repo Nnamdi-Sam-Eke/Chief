@@ -34,8 +34,23 @@ let mainWindow = null;
 /** @type {Tray | null} */
 let tray = null;
 let backgroundPresenceEnabled = true;
+let windowAwarenessEnabled = false;
+let screenCaptureEnabled = false;
 let backgroundPresenceMenuItem = null;
 let ownedDevServer = null;
+
+function isTrustedAppSender(event) {
+  try {
+    const frame = event.senderFrame;
+    return Boolean(
+      frame &&
+        frame === event.sender.mainFrame &&
+        new URL(frame.url).origin === APP_ORIGIN,
+    );
+  } catch {
+    return false;
+  }
+}
 
 function isLocalDevelopmentTarget() {
   const target = new URL(APP_URL);
@@ -114,16 +129,45 @@ function setOrbVisible(visible) {
   }
 }
 
-function setBackgroundPresence(enabled) {
-  const nextEnabled = Boolean(enabled);
+function readDeviceSettings() {
+  const settingsPath = path.join(app.getPath("userData"), "ambient-settings.json");
+  let contents;
+  try {
+    contents = fs.readFileSync(settingsPath, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    console.error("[chief-shell] Could not read desktop privacy settings:", error);
+    return {};
+  }
+  try {
+    const settings = JSON.parse(contents);
+    if (settings && typeof settings === "object" && !Array.isArray(settings)) return settings;
+    console.error("[chief-shell] Desktop privacy settings must be a JSON object.");
+  } catch (error) {
+    console.error("[chief-shell] Could not parse desktop privacy settings:", error);
+  }
+  return {};
+}
+
+function writeDeviceSettings(patch) {
   try {
     const settingsPath = path.join(app.getPath("userData"), "ambient-settings.json");
     fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
-    fs.writeFileSync(settingsPath, JSON.stringify({ backgroundPresenceEnabled: nextEnabled }), "utf8");
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify({ ...readDeviceSettings(), ...patch }),
+      "utf8",
+    );
+    return true;
   } catch (error) {
-    console.error("[chief-shell] Could not save background presence setting:", error);
+    console.error("[chief-shell] Could not save desktop privacy settings:", error);
     return false;
   }
+}
+
+function setBackgroundPresence(enabled) {
+  const nextEnabled = Boolean(enabled);
+  if (!writeDeviceSettings({ backgroundPresenceEnabled: nextEnabled })) return false;
   backgroundPresenceEnabled = nextEnabled;
   if (backgroundPresenceMenuItem) {
     backgroundPresenceMenuItem.checked = backgroundPresenceEnabled;
@@ -132,17 +176,27 @@ function setBackgroundPresence(enabled) {
   return true;
 }
 
-function loadBackgroundPresence() {
-  try {
-    const settingsPath = path.join(app.getPath("userData"), "ambient-settings.json");
-    const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
-    if (typeof settings.backgroundPresenceEnabled === "boolean") {
-      return settings.backgroundPresenceEnabled;
-    }
-  } catch {
-    // First launch has no per-device setting yet.
-  }
+function setWindowAwarenessEnabled(enabled) {
+  const nextEnabled = Boolean(enabled);
+  if (!writeDeviceSettings({ windowAwarenessEnabled: nextEnabled })) return false;
+  windowAwarenessEnabled = nextEnabled;
   return true;
+}
+
+function setScreenCaptureEnabled(enabled) {
+  const nextEnabled = Boolean(enabled);
+  if (!writeDeviceSettings({ screenCaptureEnabled: nextEnabled })) return false;
+  screenCaptureEnabled = nextEnabled;
+  return true;
+}
+
+function loadBackgroundPresence() {
+  const settings = readDeviceSettings();
+  windowAwarenessEnabled = settings.windowAwarenessEnabled === true;
+  screenCaptureEnabled = settings.screenCaptureEnabled === true;
+  return typeof settings.backgroundPresenceEnabled === "boolean"
+    ? settings.backgroundPresenceEnabled
+    : true;
 }
 
 function createOrbWindow() {
@@ -348,7 +402,11 @@ app.whenReady().then(async () => {
       }
     };
 
-    if (!request.videoRequested || request.securityOrigin !== APP_ORIGIN) {
+    if (
+      !screenCaptureEnabled ||
+      !request.videoRequested ||
+      request.securityOrigin !== APP_ORIGIN
+    ) {
       respond({});
       return;
     }
@@ -418,7 +476,20 @@ app.whenReady().then(async () => {
   ipcMain.handle("set-background-presence", (_event, enabled) =>
     setBackgroundPresence(enabled),
   );
-  ipcMain.handle("get-active-window-context", async () => {
+  ipcMain.handle("get-screen-capture-enabled", (event) =>
+    isTrustedAppSender(event) && screenCaptureEnabled,
+  );
+  ipcMain.handle("set-screen-capture-enabled", (event, enabled) =>
+    isTrustedAppSender(event) && typeof enabled === "boolean" && setScreenCaptureEnabled(enabled),
+  );
+  ipcMain.handle("get-window-awareness-enabled", (event) =>
+    isTrustedAppSender(event) && windowAwarenessEnabled,
+  );
+  ipcMain.handle("set-window-awareness-enabled", (event, enabled) =>
+    isTrustedAppSender(event) && typeof enabled === "boolean" && setWindowAwarenessEnabled(enabled),
+  );
+  ipcMain.handle("get-active-window-context", async (event) => {
+    if (!isTrustedAppSender(event) || !windowAwarenessEnabled) return null;
     const idleSeconds = powerMonitor.getSystemIdleTime();
     const appName = await getForegroundAppName();
     return { appName, idleSeconds };

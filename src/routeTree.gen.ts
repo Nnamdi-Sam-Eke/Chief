@@ -14,12 +14,14 @@ import { Route as CompanionRouteImport } from './routes/companion'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MemoryRouteImport } from './routes/memory'
+import { Route as MissionsRouteImport } from './routes/missions'
 import { Route as OrbRouteImport } from './routes/orb'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as WorldRouteImport } from './routes/world'
 import { Route as WorkIdRouteImport } from './routes/work.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiChatStreamRouteImport } from './routes/api/chat/stream'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -44,6 +46,11 @@ const LoginRoute = LoginRouteImport.update({
 const MemoryRoute = MemoryRouteImport.update({
   id: '/memory',
   path: '/memory',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MissionsRoute = MissionsRouteImport.update({
+  id: '/missions',
+  path: '/missions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrbRoute = OrbRouteImport.update({
@@ -76,6 +83,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChatStreamRoute = ApiChatStreamRouteImport.update({
+  id: '/api/chat/stream',
+  path: '/api/chat/stream',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -83,12 +95,14 @@ export interface FileRoutesByFullPath {
   '/demo': typeof DemoRoute
   '/login': typeof LoginRoute
   '/memory': typeof MemoryRoute
+  '/missions': typeof MissionsRoute
   '/orb': typeof OrbRoute
   '/settings': typeof SettingsRoute
   '/work': typeof WorkRouteWithChildren
   '/world': typeof WorldRoute
   '/work/$id': typeof WorkIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/chat/stream': typeof ApiChatStreamRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -96,12 +110,14 @@ export interface FileRoutesByTo {
   '/demo': typeof DemoRoute
   '/login': typeof LoginRoute
   '/memory': typeof MemoryRoute
+  '/missions': typeof MissionsRoute
   '/orb': typeof OrbRoute
   '/settings': typeof SettingsRoute
   '/work': typeof WorkRouteWithChildren
   '/world': typeof WorldRoute
   '/work/$id': typeof WorkIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/chat/stream': typeof ApiChatStreamRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -110,12 +126,14 @@ export interface FileRoutesById {
   '/demo': typeof DemoRoute
   '/login': typeof LoginRoute
   '/memory': typeof MemoryRoute
+  '/missions': typeof MissionsRoute
   '/orb': typeof OrbRoute
   '/settings': typeof SettingsRoute
   '/work': typeof WorkRouteWithChildren
   '/world': typeof WorldRoute
   '/work/$id': typeof WorkIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/chat/stream': typeof ApiChatStreamRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -125,12 +143,14 @@ export interface FileRouteTypes {
     | '/demo'
     | '/login'
     | '/memory'
+    | '/missions'
     | '/orb'
     | '/settings'
     | '/work'
     | '/world'
     | '/work/$id'
     | '/api/auth/$'
+    | '/api/chat/stream'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -138,12 +158,14 @@ export interface FileRouteTypes {
     | '/demo'
     | '/login'
     | '/memory'
+    | '/missions'
     | '/orb'
     | '/settings'
     | '/work'
     | '/world'
     | '/work/$id'
     | '/api/auth/$'
+    | '/api/chat/stream'
   id:
     | '__root__'
     | '/'
@@ -151,12 +173,14 @@ export interface FileRouteTypes {
     | '/demo'
     | '/login'
     | '/memory'
+    | '/missions'
     | '/orb'
     | '/settings'
     | '/work'
     | '/world'
     | '/work/$id'
     | '/api/auth/$'
+    | '/api/chat/stream'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -165,11 +189,13 @@ export interface RootRouteChildren {
   DemoRoute: typeof DemoRoute
   LoginRoute: typeof LoginRoute
   MemoryRoute: typeof MemoryRoute
+  MissionsRoute: typeof MissionsRoute
   OrbRoute: typeof OrbRoute
   SettingsRoute: typeof SettingsRoute
   WorkRoute: typeof WorkRouteWithChildren
   WorldRoute: typeof WorldRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiChatStreamRoute: typeof ApiChatStreamRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -207,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: '/memory'
       fullPath: '/memory'
       preLoaderRoute: typeof MemoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/missions': {
+      id: '/missions'
+      path: '/missions'
+      fullPath: '/missions'
+      preLoaderRoute: typeof MissionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/orb': {
@@ -251,6 +284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/chat/stream': {
+      id: '/api/chat/stream'
+      path: '/api/chat/stream'
+      fullPath: '/api/chat/stream'
+      preLoaderRoute: typeof ApiChatStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -270,11 +310,13 @@ const rootRouteChildren: RootRouteChildren = {
   DemoRoute: DemoRoute,
   LoginRoute: LoginRoute,
   MemoryRoute: MemoryRoute,
+  MissionsRoute: MissionsRoute,
   OrbRoute: OrbRoute,
   SettingsRoute: SettingsRoute,
   WorkRoute: WorkRouteWithChildren,
   WorldRoute: WorldRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiChatStreamRoute: ApiChatStreamRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

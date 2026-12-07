@@ -16,7 +16,7 @@
     "preview:stop": "node scripts/preview.mjs stop",
     "typecheck": "tsc --noEmit",
     "check:auth": "node scripts/check-auth-invariant.mjs",
-    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/auth/gate-identity.test.ts",
+    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/streaming.test.ts src/lib/app-data/app-data.test.ts src/lib/actions/email-policy.test.ts src/lib/auth/gate-identity.test.ts src/lib/ai/mission-budget.test.ts src/lib/ai/chat-sse.test.ts src/lib/ai/streamed-json-field.test.ts src/lib/ambient/research.test.ts src/lib/companion/activity.test.ts src/lib/companion/ambient-nudges.test.ts src/lib/companion/decision-journal.test.ts src/lib/companion/focus-session.test.ts src/lib/companion/mission-validation.test.ts src/lib/companion/policy.test.ts src/lib/companion/project-report.test.ts src/lib/companion/world-data.test.ts src/lib/companion/world-brief.test.ts src/lib/companion/device-preferences.test.ts src/lib/voice/speech-input.test.ts src/lib/voice/local-speech-api.test.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

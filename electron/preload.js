@@ -1,8 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
-// Exposed as window.chief in the renderer (see src/routes/orb.tsx and
-// src/lib/electron-bridge.ts). This bridge stays limited to the orb page's
-// actual needs and external OAuth navigation.
+// Exposed as window.chief in the renderer (see src/lib/electron-bridge.ts).
+// Keep it limited to UI window controls, external OAuth, and explicit
+// desktop privacy settings/context.
 contextBridge.exposeInMainWorld("chief", {
   openMain: () => ipcRenderer.send("open-main"),
   // OAuth providers block sign-in inside embedded app windows, so open the
@@ -16,5 +16,9 @@ contextBridge.exposeInMainWorld("chief", {
   setLaunchOnStartup: (enabled) => ipcRenderer.invoke("set-launch-on-startup", enabled),
   getBackgroundPresence: () => ipcRenderer.invoke("get-background-presence"),
   setBackgroundPresence: (enabled) => ipcRenderer.invoke("set-background-presence", enabled),
+  getScreenCaptureEnabled: () => ipcRenderer.invoke("get-screen-capture-enabled"),
+  setScreenCaptureEnabled: (enabled) => ipcRenderer.invoke("set-screen-capture-enabled", enabled),
+  getWindowAwarenessEnabled: () => ipcRenderer.invoke("get-window-awareness-enabled"),
+  setWindowAwarenessEnabled: (enabled) => ipcRenderer.invoke("set-window-awareness-enabled", enabled),
   getActiveWindowContext: () => ipcRenderer.invoke("get-active-window-context"),
 });

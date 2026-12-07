@@ -1,16 +1,97 @@
 import { useEffect, useRef, useState } from "react";
-import { FolderOpen, Mic, MonitorUp, Send, Square, Trash2, Volume2 } from "lucide-react";
-import { PresenceOrb } from "@/components/presence/orb";
+import {
+  Expand,
+  FolderOpen,
+  MessageSquare,
+  Mic,
+  MonitorUp,
+  Send,
+  Square,
+  Trash2,
+  Volume2,
+  X,
+} from "lucide-react";
+import { PresenceOrb, PresenceStatus } from "@/components/presence/orb";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { askChief } from "@/lib/ai/ask";
+import { askChief, interruptCurrentResponse } from "@/lib/ai/ask";
 import { suggestedPrompts } from "@/lib/companion/insights";
 import { useCompanion } from "@/lib/companion/store";
 import { createSpeechInput } from "@/lib/voice/speech-input";
 import type { SpeechInputHandle } from "@/lib/voice/speech-input";
-import { cn } from "@/lib/utils";
+import type { ChatMessage } from "@/lib/companion/types";
+import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
+
+type PendingTurn = {
+  userMessage: ChatMessage;
+  assistantMessageId: string;
+};
+
+function mergePendingTurns(messages: ChatMessage[], pendingTurns: PendingTurn[]) {
+  const merged = messages.filter(
+    (message) => !(message.id.startsWith("stream-") && !message.content),
+  );
+  for (const turn of pendingTurns) {
+    if (merged.some((message) => message.id === turn.userMessage.id)) continue;
+    const assistantIndex = merged.findIndex((message) => message.id === turn.assistantMessageId);
+    merged.splice(assistantIndex < 0 ? merged.length : assistantIndex, 0, turn.userMessage);
+  }
+  return merged;
+}
+
+function renderChatMessage(message: ChatMessage) {
+  return (
+    <article
+      key={message.id}
+      className={cn("max-w-[42rem]", message.role === "user" ? "ml-auto" : "mr-auto")}
+    >
+      <div
+        className={cn(
+          "rounded-[var(--radius-lg)] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap",
+          message.role === "user"
+            ? "bg-surface-2 text-fg shadow-[var(--shadow-border)]"
+            : "bg-surface text-fg shadow-[var(--shadow-border)]",
+        )}
+      >
+        {message.content}
+      </div>
+      {message.mutations && message.mutations.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {message.mutations.map((mutation, index) => (
+            <Badge key={`${message.id}-${index}`}>
+              {mutation.kind}: {mutation.label}
+            </Badge>
+          ))}
+        </div>
+      )}
+      {message.draft && (
+        <div className="mt-2 rounded-[var(--radius-lg)] bg-surface-2 p-3 shadow-[var(--shadow-border)]">
+          <div className="text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
+            Prepared {message.draft.kind}
+          </div>
+          <div className="mt-1 text-sm font-medium">{message.draft.title}</div>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted">
+            {message.draft.body}
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-3"
+            onClick={() => {
+              void navigator.clipboard.writeText(message.draft!.body);
+              toast("Copied draft");
+            }}
+          >
+            Copy
+          </Button>
+        </div>
+      )}
+    </article>
+  );
+}
 
 export function CompanionPage({ preset }: { preset?: string }) {
   const world = useCompanion();
@@ -19,14 +100,22 @@ export function CompanionPage({ preset }: { preset?: string }) {
   const [screenCapture, setScreenCapture] = useState<string | null>(null);
   const [screenBusy, setScreenBusy] = useState(false);
   const [fileContext, setFileContext] = useState<{ label: string; text: string } | null>(null);
+  const [viewChoiceOpen, setViewChoiceOpen] = useState(true);
+  const [facefulMode, setFacefulMode] = useState(false);
+  const [pendingTurns, setPendingTurns] = useState<PendingTurn[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const speechHandleRef = useRef<SpeechInputHandle | null>(null);
+  const responseAbortRef = useRef<AbortController | null>(null);
   const prompts = suggestedPrompts(world);
+  const transcriptMessages = mergePendingTurns(world.messages, pendingTurns);
 
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [world.messages.length, world.presence]);
+    scroller.current?.scrollTo({
+      top: scroller.current.scrollHeight,
+      behavior: world.presence === "thinking" ? "auto" : "smooth",
+    });
+  }, [world.messages, world.presence, pendingTurns, facefulMode]);
 
   useEffect(() => {
     if (preset) setText(preset);
@@ -83,8 +172,12 @@ export function CompanionPage({ preset }: { preset?: string }) {
       setScreenCapture(dataUrl);
       toast("Screen captured. It will only be sent with your next message.");
     } catch (captureError) {
-      const message = captureError instanceof Error ? captureError.message : "Screen capture was cancelled.";
-      if (!message.toLowerCase().includes("permission denied") && !message.toLowerCase().includes("cancel")) {
+      const message =
+        captureError instanceof Error ? captureError.message : "Screen capture was cancelled.";
+      if (
+        !message.toLowerCase().includes("permission denied") &&
+        !message.toLowerCase().includes("cancel")
+      ) {
         toast(message);
       }
     } finally {
@@ -95,7 +188,8 @@ export function CompanionPage({ preset }: { preset?: string }) {
 
   async function attachFolder(files: File[]) {
     if (!world.localFileAccessEnabled) return;
-    const supported = /\.(txt|md|csv|json|ya?ml|toml|js|jsx|ts|tsx|css|html|xml|log|py|go|rs|java|c|cpp|h|sql|sh|ps1)$/i;
+    const supported =
+      /\.(txt|md|csv|json|ya?ml|toml|js|jsx|ts|tsx|css|html|xml|log|py|go|rs|java|c|cpp|h|sql|sh|ps1)$/i;
     const selected = files.filter((file) => supported.test(file.name)).slice(0, 20);
     const entries: string[] = [];
     let remaining = 16000;
@@ -110,25 +204,49 @@ export function CompanionPage({ preset }: { preset?: string }) {
       toast("No supported text files found in that folder.");
       return;
     }
-    setFileContext({ label: `${entries.length} text file${entries.length === 1 ? "" : "s"}`, text: entries.join("\n\n") });
+    setFileContext({
+      label: `${entries.length} text file${entries.length === 1 ? "" : "s"}`,
+      text: entries.join("\n\n"),
+    });
     toast("Selected folder content is ready for your next message only.");
   }
 
   async function send(raw?: string) {
     const hasContext = Boolean(screenCapture || fileContext);
-    const message = (raw ?? text).trim() || (hasContext
-      ? "Please review the context I attached and tell me what matters."
-      : "");
+    const message =
+      (raw ?? text).trim() ||
+      (hasContext ? "Please review the context I attached and tell me what matters." : "");
     const store = useCompanion.getState();
-    if (!message || store.presence === "thinking") return;
+    if (
+      !message ||
+      (responseAbortRef.current && !responseAbortRef.current.signal.aborted)
+    ) {
+      return;
+    }
+    const responseController = new AbortController();
+    responseAbortRef.current = responseController;
     const displayMessage = [
       message,
       screenCapture ? "[Screen capture attached]" : "",
       fileContext ? `[${fileContext.label} attached]` : "",
-    ].filter(Boolean).join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
     const contextText = fileContext?.text;
     const imageDataUrl = screenCapture ?? undefined;
     const streamingAssistantId = `stream-${Date.now()}`;
+    const pendingTurn: PendingTurn | null = facefulMode
+      ? {
+          userMessage: {
+            id: uid("msg"),
+            role: "user",
+            content: displayMessage,
+            created: new Date().toISOString(),
+          },
+          assistantMessageId: streamingAssistantId,
+        }
+      : null;
+    if (pendingTurn) setPendingTurns((turns) => [...turns, pendingTurn]);
     setText("");
     setError(null);
     setScreenCapture(null);
@@ -136,7 +254,12 @@ export function CompanionPage({ preset }: { preset?: string }) {
     useCompanion.setState((state) => ({
       messages: [
         ...state.messages,
-        { id: streamingAssistantId, role: "assistant", content: "", created: new Date().toISOString() },
+        {
+          id: streamingAssistantId,
+          role: "assistant",
+          content: "",
+          created: new Date().toISOString(),
+        },
       ],
     }));
 
@@ -148,36 +271,75 @@ export function CompanionPage({ preset }: { preset?: string }) {
     // (not the closured `world` prop) matters here since this function gets
     // captured once inside the conversation-mode recognition callback below,
     // not re-created per render.
-    const res = await askChief(message, {
-      speak: store.voiceEnabled,
-      contextText,
-      imageDataUrl,
-      displayMessage,
-      persist: false,
-      onPartial: (partial) => {
-        useCompanion.setState((state) => ({
-          messages: state.messages.map((m) =>
-            m.id === streamingAssistantId ? { ...m, content: partial } : m,
-          ),
-        }));
-      },
-    });
+    let res: Awaited<ReturnType<typeof askChief>>;
+    try {
+      res = await askChief(message, {
+        speak: store.voiceEnabled,
+        contextText,
+        imageDataUrl,
+        displayMessage,
+        persist: false,
+        signal: responseController.signal,
+        onPartial: (partial) => {
+          useCompanion.setState((state) => ({
+            messages: state.messages.map((m) =>
+              m.id === streamingAssistantId ? { ...m, content: partial } : m,
+            ),
+          }));
+        },
+      });
+    } finally {
+      if (responseAbortRef.current === responseController) responseAbortRef.current = null;
+    }
     if (!res.ok) {
+      const partialReply =
+        useCompanion.getState().messages.find((m) => m.id === streamingAssistantId)?.content ?? "";
       useCompanion.setState((state) => ({
         messages: state.messages.filter((m) => m.id !== streamingAssistantId),
       }));
+      if (res.interrupted) {
+        store.ingestReply(
+          displayMessage,
+          partialReply.trim() ? `${partialReply.trimEnd()}\n\n[Interrupted]` : "I stopped to listen.",
+          undefined,
+          undefined,
+          pendingTurn?.userMessage,
+        );
+        if (pendingTurn) {
+          setPendingTurns((turns) =>
+            turns.filter((turn) => turn.userMessage.id !== pendingTurn.userMessage.id),
+          );
+        }
+        setError(null);
+        return;
+      }
       setError(res.error);
       store.ingestReply(
-        message,
+        pendingTurn?.userMessage.content ?? message,
         "I couldn't reach the reasoning layer. Your world model is still here — try again in a moment.",
+        undefined,
+        undefined,
+        pendingTurn?.userMessage,
       );
+      if (pendingTurn) {
+        setPendingTurns((turns) =>
+          turns.filter((turn) => turn.userMessage.id !== pendingTurn.userMessage.id),
+        );
+      }
       return;
     }
 
     useCompanion.setState((state) => ({
       messages: state.messages.filter((m) => m.id !== streamingAssistantId),
     }));
-    useCompanion.getState().ingestReply(displayMessage, res.reply, res.mutations, res.parseFailed);
+    useCompanion
+      .getState()
+      .ingestReply(displayMessage, res.reply, res.mutations, res.parseFailed, pendingTurn?.userMessage);
+    if (pendingTurn) {
+      setPendingTurns((turns) =>
+        turns.filter((turn) => turn.userMessage.id !== pendingTurn.userMessage.id),
+      );
+    }
   }
 
   const sendRef = useRef(send);
@@ -194,6 +356,7 @@ export function CompanionPage({ preset }: { preset?: string }) {
   // which is exactly why that concern lives here rather than inside either
   // backend.
   const [conversationMode, setConversationMode] = useState(false);
+  const conversationPaused = world.presence === "thinking" || world.presence === "speaking";
 
   useEffect(() => {
     if (!conversationMode) {
@@ -201,269 +364,468 @@ export function CompanionPage({ preset }: { preset?: string }) {
       speechHandleRef.current = null;
       return;
     }
-    const shouldListen = world.presence === "idle" || world.presence === "listening";
-    if (!shouldListen) {
+    if (conversationPaused) {
       speechHandleRef.current?.stop();
       speechHandleRef.current = null;
       return;
     }
     if (speechHandleRef.current) return; // already listening, nothing to do
 
-    const handle = createSpeechInput({
-      onTranscript: (transcript) => {
-        if (transcript) void sendRef.current(transcript);
-      },
-      onError: (message) => toast(`Conversation mode stopped: ${message}`),
-    });
-    if (!handle) {
-      toast("Voice input isn’t available in this browser. Type instead.");
-      setConversationMode(false);
-      return;
+    let cancelled = false;
+    let releaseLock: (() => void) | null = null;
+    const lockAbort = new AbortController();
+
+    function startConversationInput() {
+      if (cancelled || speechHandleRef.current) return;
+      const handle = createSpeechInput({
+        onTranscript: (transcript) => {
+          if (transcript) void sendRef.current(transcript);
+        },
+        onSpeechActivity: (active) => {
+          if (!facefulMode) return;
+          const companion = useCompanion.getState();
+          if (active) companion.setPresence("listening");
+          else if (companion.presence === "listening") companion.setPresence("idle");
+        },
+        onError: (message, terminal) => {
+          toast(`Conversation mode stopped: ${message}`);
+          if (terminal) {
+            setConversationMode(false);
+            useCompanion.getState().setVoiceInputMode(null);
+            useCompanion.getState().setPresence("idle");
+          }
+        },
+      });
+      if (!handle) {
+        toast("Voice input isn’t available in this browser. Type instead.");
+        setConversationMode(false);
+        useCompanion.getState().setVoiceInputMode(null);
+        useCompanion.getState().setPresence("idle");
+        return false;
+      }
+      speechHandleRef.current = handle;
+      handle.start();
+      useCompanion.getState().setPresence(facefulMode ? "idle" : "listening");
+      return true;
     }
-    speechHandleRef.current = handle;
-    handle.start();
-    useCompanion.getState().setPresence("listening");
-  }, [conversationMode, world.presence]);
+
+    if (navigator.locks) {
+      void navigator.locks
+        .request("chief-speech-input", { signal: lockAbort.signal }, async (lock) => {
+          if (!lock || !startConversationInput()) return;
+          await new Promise<void>((resolve) => {
+            releaseLock = resolve;
+          });
+        })
+        .catch((error: unknown) => {
+          if (!cancelled && !(error instanceof DOMException && error.name === "AbortError")) {
+            toast(
+              `Conversation mode stopped: ${error instanceof Error ? error.message : "Could not start listening."}`,
+            );
+            setConversationMode(false);
+            useCompanion.getState().setVoiceInputMode(null);
+            useCompanion.getState().setPresence("idle");
+          }
+        });
+    } else {
+      startConversationInput();
+    }
+
+    return () => {
+      cancelled = true;
+      lockAbort.abort();
+      releaseLock?.();
+      speechHandleRef.current?.stop();
+      speechHandleRef.current = null;
+    };
+  }, [conversationMode, conversationPaused, facefulMode]);
+
+  useEffect(() => {
+    if (conversationMode) return;
+    if (
+      !useCompanion.getState().alwaysListening &&
+      useCompanion.getState().presence === "listening"
+    ) {
+      useCompanion.getState().setPresence("idle");
+    }
+  }, [conversationMode]);
 
   // Stop the mic if you navigate away mid-conversation.
   useEffect(() => {
     return () => {
+      responseAbortRef.current?.abort();
+      interruptCurrentResponse();
+      useCompanion.getState().setVoiceInputMode(null);
+      if (!useCompanion.getState().alwaysListening) {
+        useCompanion.getState().setPresence("idle");
+      }
       speechHandleRef.current?.stop();
     };
   }, []);
 
-  function toggleConversationMode() {
-    setConversationMode((v) => {
-      const next = !v;
-      if (next) {
-        toast("Conversation mode on — just talk. I’ll pause while I’m replying so I don’t hear myself.");
+  function toggleConversationMode(showToast = true) {
+    const next = !conversationMode;
+    setConversationMode(next);
+    if (next) {
+      useCompanion.getState().setVoiceInputMode("conversation");
+      if (showToast) {
+        toast(
+          "Conversation mode on — just talk. Tap the mic to interrupt and take the floor.",
+        );
       }
-      return next;
-    });
+    } else {
+      useCompanion.getState().setVoiceInputMode(null);
+    }
+  }
+
+  function interruptAndListen() {
+    responseAbortRef.current?.abort();
+    responseAbortRef.current = null;
+    interruptCurrentResponse();
+    setError(null);
+    if (!conversationMode) {
+      setConversationMode(true);
+      useCompanion.getState().setVoiceInputMode("conversation");
+    }
+    useCompanion.getState().setPresence("idle");
+  }
+
+  function enterFacefulMode() {
+    setViewChoiceOpen(false);
+    setFacefulMode(true);
+    if (!conversationMode) toggleConversationMode(false);
+  }
+
+  function exitFacefulMode() {
+    setFacefulMode(false);
+    if (conversationMode) toggleConversationMode(false);
+    else useCompanion.getState().setVoiceInputMode(null);
+  }
+
+  if (facefulMode) {
+    const facefulHint =
+      world.presence === "thinking"
+        ? "Thinking through your request"
+        : world.presence === "speaking"
+          ? "Chief is speaking"
+          : world.presence === "listening"
+            ? "Go ahead. Chief is listening."
+            : conversationMode
+              ? "Say something whenever you’re ready."
+              : "Listening is paused.";
+
+    return (
+      <main className="faceful-mode" data-state={world.presence} aria-label="Faceful conversation">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="faceful-exit"
+          aria-label="Exit Faceful mode"
+          title="Exit Faceful mode"
+          onClick={exitFacefulMode}
+        >
+          <X />
+        </Button>
+        <div className="faceful-center">
+          <PresenceOrb state={world.presence} className="faceful-orb" />
+          <PresenceStatus state={world.presence} className="faceful-status" />
+          <p className="faceful-hint" aria-live="polite">
+            {facefulHint}
+          </p>
+        </div>
+        {world.presence === "thinking" || world.presence === "speaking" ? (
+          <Button type="button" className="faceful-listen" onClick={interruptAndListen}>
+            <Mic />
+            Interrupt & speak
+          </Button>
+        ) : !conversationMode ? (
+          <Button type="button" className="faceful-listen" onClick={() => toggleConversationMode()}>
+            <Mic />
+            Start listening
+          </Button>
+        ) : null}
+      </main>
+    );
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-7.5rem)] max-w-3xl flex-col md:h-[calc(100dvh-4rem)]">
-      <header className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <PresenceOrb state={world.presence} size="sm" />
-          <div>
-            <h1 className="font-display text-2xl leading-none">Chief</h1>
-            <p className="mt-1 text-xs text-subtle">
-              {world.presence === "thinking"
-                ? "Reasoning over your world model"
-                : world.presence === "listening"
-                  ? "Listening"
-                  : world.presence === "speaking"
-                    ? "Speaking"
-                    : world.profile.currentFocus || "Holding context"}
-            </p>
-          </div>
-        </div>
-        <Button
-          variant={world.voiceEnabled ? "default" : "outline"}
-          size="sm"
-          onClick={() => world.setVoiceEnabled(!world.voiceEnabled)}
-        >
-          <Volume2 />
-          Voice {world.voiceEnabled ? "on" : "off"}
-        </Button>
-      </header>
-
-      <div
-        ref={scroller}
-        className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
-      >
-        {world.messages.length === 0 && (
-          <div className="rounded-[var(--radius-xl)] bg-surface p-6 shadow-[var(--shadow-border)]">
-            <p className="font-display text-2xl leading-snug text-fg">
-              I’m holding your world. Don’t brief me from scratch.
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-muted">
-              Ask where things stand, capture a thought, or tell me to challenge the week.
-              I’ll remember decisions, commitments, and ideas — and I’ll say when the
-              work doesn’t match the goal.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {prompts.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => void send(q)}
-                  className="rounded-full bg-surface-2 px-3 py-2 text-left text-xs text-muted shadow-[var(--shadow-border)] hover:text-fg"
-                >
-                  {q}
-                </button>
-              ))}
+    <>
+      <div className="mx-auto flex h-[calc(100dvh-7.5rem)] max-w-3xl flex-col md:h-[calc(100dvh-4rem)]">
+        <header className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <PresenceOrb state={world.presence} size="sm" />
+            <div>
+              <h1 className="font-display text-2xl leading-none">Chief</h1>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <PresenceStatus state={world.presence} />
+                <p className="text-xs text-subtle">
+                  {world.presence === "thinking"
+                    ? "Reasoning over your world model"
+                    : world.presence === "listening"
+                      ? "Microphone active"
+                      : world.presence === "speaking"
+                        ? "Audio reply in progress"
+                        : world.profile.currentFocus || "Holding context"}
+                </p>
+              </div>
             </div>
           </div>
-        )}
-
-        {world.messages.map((m) => (
-          <article
-            key={m.id}
-            className={cn(
-              "max-w-[42rem]",
-              m.role === "user" ? "ml-auto" : "mr-auto",
-            )}
+          <Button
+            variant={world.voiceEnabled ? "default" : "outline"}
+            size="sm"
+            onClick={() => world.setVoiceEnabled(!world.voiceEnabled)}
           >
-            <div
-              className={cn(
-                "rounded-[var(--radius-lg)] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap",
-                m.role === "user"
-                  ? "bg-surface-2 text-fg shadow-[var(--shadow-border)]"
-                  : "bg-surface text-fg shadow-[var(--shadow-border)]",
-              )}
-            >
-              {m.content}
-            </div>
-            {m.mutations && m.mutations.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {m.mutations.map((mu, i) => (
-                  <Badge key={`${m.id}-${i}`}>{mu.kind}: {mu.label}</Badge>
+            <Volume2 />
+            Voice {world.voiceEnabled ? "on" : "off"}
+          </Button>
+        </header>
+
+        <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+          {transcriptMessages.length === 0 && (
+            <div className="rounded-[var(--radius-xl)] bg-surface p-6 shadow-[var(--shadow-border)]">
+              <p className="font-display text-2xl leading-snug text-fg">
+                I’m holding your world. Don’t brief me from scratch.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Ask where things stand, capture a thought, or tell me to challenge the week. I’ll
+                remember decisions, commitments, and ideas — and I’ll say when the work doesn’t
+                match the goal.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {prompts.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => void send(q)}
+                    className="rounded-full bg-surface-2 px-3 py-2 text-left text-xs text-muted shadow-[var(--shadow-border)] hover:text-fg"
+                  >
+                    {q}
+                  </button>
                 ))}
               </div>
-            )}
-            {m.draft && (
-              <div className="mt-2 rounded-[var(--radius-lg)] bg-surface-2 p-3 shadow-[var(--shadow-border)]">
-                <div className="text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
-                  Prepared {m.draft.kind}
-                </div>
-                <div className="mt-1 text-sm font-medium">{m.draft.title}</div>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted">
-                  {m.draft.body}
+            </div>
+          )}
+
+          {transcriptMessages.map(renderChatMessage)}
+
+          {world.presence === "thinking" &&
+            !transcriptMessages.some((message) => message.id.startsWith("stream-") && message.content) && (
+            <div className="flex items-center gap-3 text-sm text-muted">
+              <PresenceOrb state="thinking" size="sm" />
+              <span className="shimmer bg-clip-text">Reading the board…</span>
+            </div>
+          )}
+        </div>
+
+        {error && (
+          <p className="mt-2 text-xs text-danger" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="mt-3 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!world.screenContextEnabled || screenBusy}
+              onClick={() => void captureScreen()}
+            >
+              <MonitorUp />
+              {screenBusy ? "Capturing…" : "Capture screen"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!world.localFileAccessEnabled}
+              onClick={() => folderInput.current?.click()}
+            >
+              <FolderOpen />
+              Choose folder
+            </Button>
+            <input
+              ref={folderInput}
+              className="sr-only"
+              type="file"
+              multiple
+              {...({ webkitdirectory: "" } as Record<string, string>)}
+              onChange={(event) => {
+                const files = Array.from(event.currentTarget.files ?? []);
+                event.currentTarget.value = "";
+                void attachFolder(files);
+              }}
+            />
+          </div>
+          {(screenCapture || fileContext) && (
+            <div className="space-y-2 rounded-[var(--radius-md)] bg-surface px-3 py-2 shadow-[var(--shadow-border)]">
+              <div className="flex items-center gap-3">
+                {screenCapture && (
+                  <img
+                    src={screenCapture}
+                    alt="Screen capture attached"
+                    className="h-12 w-20 rounded object-cover"
+                  />
+                )}
+                <p className="min-w-0 flex-1 text-xs text-muted">
+                  {[screenCapture && "Screen capture", fileContext?.label]
+                    .filter(Boolean)
+                    .join(" · ")}{" "}
+                  ready to send once.
                 </p>
                 <Button
-                  size="sm"
-                  variant="outline"
-                  className="mt-3"
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Remove attached context"
                   onClick={() => {
-                    void navigator.clipboard.writeText(m.draft!.body);
-                    toast("Copied draft");
+                    setScreenCapture(null);
+                    setFileContext(null);
                   }}
                 >
-                  Copy
+                  <Trash2 />
                 </Button>
               </div>
+              {fileContext && (
+                <details className="text-xs text-muted">
+                  <summary className="cursor-pointer">
+                    Review selected file contents before sending
+                  </summary>
+                  <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-2">
+                    {fileContext.text}
+                  </pre>
+                </details>
+              )}
+            </div>
+          )}
+          <p className="text-xs text-subtle">
+            Selected content is sent to Chief’s configured AI provider only when you send a message;
+            it is not saved to your world memory.
+          </p>
+        </div>
+
+        <form
+          className="mt-3 flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+        >
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Enter Faceful mode"
+            title="Enter Faceful mode"
+            onClick={enterFacefulMode}
+          >
+            <Expand />
+          </Button>
+          <Button
+            type="button"
+            variant={
+              world.presence === "thinking" || world.presence === "speaking"
+                ? "default"
+                : conversationMode
+                  ? "default"
+                  : "outline"
+            }
+            size="icon"
+            aria-label={
+              world.presence === "thinking" || world.presence === "speaking"
+                ? "Interrupt Chief and speak"
+                : conversationMode
+                  ? "Stop conversation mode"
+                  : "Start conversation mode (speak instead of typing)"
+            }
+            onClick={() =>
+              world.presence === "thinking" || world.presence === "speaking"
+                ? interruptAndListen()
+                : toggleConversationMode()
+            }
+          >
+            {world.presence === "thinking" || world.presence === "speaking" ? (
+              <Mic />
+            ) : conversationMode ? (
+              <Square />
+            ) : (
+              <Mic />
             )}
-          </article>
-        ))}
-
-        {world.presence === "thinking" && (
-          <div className="flex items-center gap-3 text-sm text-muted">
-            <PresenceOrb state="thinking" size="sm" />
-            <span className="shimmer bg-clip-text">Reading the board…</span>
-          </div>
-        )}
-      </div>
-
-      {error && (
-        <p className="mt-2 text-xs text-danger" role="alert">
-          {error}
-        </p>
-      )}
-
-      <div className="mt-3 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={!world.screenContextEnabled || screenBusy}
-            onClick={() => void captureScreen()}
-          >
-            <MonitorUp />
-            {screenBusy ? "Capturing…" : "Capture screen"}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={!world.localFileAccessEnabled}
-            onClick={() => folderInput.current?.click()}
-          >
-            <FolderOpen />
-            Choose folder
-          </Button>
-          <input
-            ref={folderInput}
-            className="sr-only"
-            type="file"
-            multiple
-            {...({ webkitdirectory: "" } as Record<string, string>)}
-            onChange={(event) => {
-              const files = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = "";
-              void attachFolder(files);
+          <Textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Talk to Chief"
+            rows={2}
+            className="min-h-12 resize-none"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void send();
+              }
             }}
           />
-        </div>
-        {(screenCapture || fileContext) && (
-          <div className="space-y-2 rounded-[var(--radius-md)] bg-surface px-3 py-2 shadow-[var(--shadow-border)]">
-            <div className="flex items-center gap-3">
-              {screenCapture && <img src={screenCapture} alt="Screen capture attached" className="h-12 w-20 rounded object-cover" />}
-              <p className="min-w-0 flex-1 text-xs text-muted">
-                {[screenCapture && "Screen capture", fileContext?.label].filter(Boolean).join(" · ")} ready to send once.
+          <Button
+            type="submit"
+            size="icon"
+            disabled={
+              (!text.trim() && !screenCapture && !fileContext) || world.presence === "thinking"
+            }
+            aria-label="Send"
+          >
+            <Send />
+          </Button>
+        </form>
+      </div>
+      <Dialog open={viewChoiceOpen} onOpenChange={setViewChoiceOpen}>
+        <DialogContent
+          title="Choose your Talk experience"
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        >
+          <p className="-mt-2 mb-4 text-sm leading-relaxed text-muted">
+            Choose the way you want to talk with Chief. Switch to Faceful anytime with the expand
+            button beside the microphone.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <section className="flex flex-col rounded-[var(--radius-lg)] bg-surface-2 p-4">
+              <p className="text-[0.65rem] font-semibold tracking-[0.18em] text-subtle uppercase">
+                Faceless
+              </p>
+              <h3 className="mt-2 font-display text-xl">Keep the chat view</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
+                Stay with messages and the keyboard. Voice stays optional, just as it is now.
               </p>
               <Button
                 type="button"
-                size="icon-sm"
-                variant="ghost"
-                aria-label="Remove attached context"
-                onClick={() => {
-                  setScreenCapture(null);
-                  setFileContext(null);
-                }}
+                variant="outline"
+                className="mt-4"
+                onClick={() => setViewChoiceOpen(false)}
               >
-                <Trash2 />
+                <MessageSquare />
+                Continue in chat
               </Button>
-            </div>
-            {fileContext && (
-              <details className="text-xs text-muted">
-                <summary className="cursor-pointer">Review selected file contents before sending</summary>
-                <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-2">{fileContext.text}</pre>
-              </details>
-            )}
+            </section>
+            <section className="flex flex-col rounded-[var(--radius-lg)] bg-surface-2 p-4">
+              <p className="text-[0.65rem] font-semibold tracking-[0.18em] text-sky-300 uppercase">
+                Faceful
+              </p>
+              <h3 className="mt-2 font-display text-xl">Meet through the orb</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
+                A quiet, full-screen view with Chief’s animated orb. Your conversation stays in
+                Talk and is available when you exit. Hands-free listening starts when you enter,
+                pauses while Chief speaks, then resumes. Your browser or desktop speech service may
+                process microphone audio; the recognized text goes to Chief.
+              </p>
+              <Button type="button" className="mt-4" onClick={enterFacefulMode}>
+                <Mic />
+                Enter Faceful
+              </Button>
+            </section>
           </div>
-        )}
-        <p className="text-xs text-subtle">
-          Selected content is sent to Chief’s configured AI provider only when you send a message; it is not saved to your world memory.
-        </p>
-      </div>
-
-      <form
-        className="mt-3 flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        <Button
-          type="button"
-          variant={conversationMode ? "default" : "outline"}
-          size="icon"
-          aria-label={conversationMode ? "Stop conversation mode" : "Start conversation mode (speak instead of typing)"}
-          onClick={toggleConversationMode}
-        >
-          {conversationMode ? <Square /> : <Mic />}
-        </Button>
-        <Textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Talk to Chief"
-          rows={2}
-          className="min-h-12 resize-none"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-        />
-        <Button type="submit" size="icon" disabled={(!text.trim() && !screenCapture && !fileContext) || world.presence === "thinking"} aria-label="Send">
-          <Send />
-        </Button>
-      </form>
-    </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

@@ -13,6 +13,10 @@ declare global {
       setLaunchOnStartup: (enabled: boolean) => Promise<boolean>;
       getBackgroundPresence: () => Promise<boolean>;
       setBackgroundPresence: (enabled: boolean) => Promise<boolean>;
+      getScreenCaptureEnabled: () => Promise<boolean>;
+      setScreenCaptureEnabled: (enabled: boolean) => Promise<boolean>;
+      getWindowAwarenessEnabled: () => Promise<boolean>;
+      setWindowAwarenessEnabled: (enabled: boolean) => Promise<boolean>;
       /**
        * Best-effort, OS-level only: the foreground app's name and how long
        * the user has been idle. Never a window title, never page/document
@@ -20,7 +24,10 @@ declare global {
        * has no supported way to read it (main.js currently supports macOS
        * and Windows; Linux falls back to idle-time only).
        */
-      getActiveWindowContext: () => Promise<{ appName: string | null; idleSeconds: number }>;
+      getActiveWindowContext: () => Promise<{
+        appName: string | null;
+        idleSeconds: number;
+      } | null>;
     };
   }
 }

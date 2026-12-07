@@ -34,6 +34,7 @@ export function useCompanionSync(userId: string | null) {
     }
 
     let active = true;
+    let unsubscribe: (() => void) | null = null;
     setSync({ userId, status: "loading" });
 
     void loadCompanionWorld()
@@ -48,6 +49,9 @@ export function useCompanionSync(userId: string | null) {
             screenContextEnabled: state.screenContextEnabled,
             localFileAccessEnabled: state.localFileAccessEnabled,
             activeWindowAwarenessEnabled: state.activeWindowAwarenessEnabled,
+            alwaysListening: state.alwaysListening,
+            ambientNudgesEnabled: state.ambientNudgesEnabled,
+            tabIdlePromptsEnabled: state.tabIdlePromptsEnabled,
           };
           state.importWorld({
             ...(parsed as Parameters<typeof state.importWorld>[0]),
@@ -58,41 +62,45 @@ export function useCompanionSync(userId: string | null) {
           emptyWorld.onboarded = false;
           useCompanion.setState({ ...emptyWorld, _hasHydrated: true });
         }
+        let lastObservedWorldJson = JSON.stringify(toSyncedWorld(useCompanion.getState()));
         loadedRef.current = true;
         setSync({ userId, status: "ready" });
+
+        unsubscribe = useCompanion.subscribe(() => {
+          if (!loadedRef.current) return;
+          const worldJson = JSON.stringify(toSyncedWorld(useCompanion.getState()));
+          if (worldJson === lastObservedWorldJson) return;
+          lastObservedWorldJson = worldJson;
+          if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = setTimeout(() => {
+            const latestWorldJson = JSON.stringify(toSyncedWorld(useCompanion.getState()));
+            void saveCompanionWorld({
+              data: { worldJson: latestWorldJson, expectedUserId: userId },
+            })
+              .then((result) => {
+                if (!active) return;
+                setSync((current) =>
+                  current.userId === userId
+                    ? result.ok
+                      ? { userId, status: "ready" }
+                      : { userId, status: "ready", error: result.error }
+                    : current,
+                );
+              })
+              .catch((error: unknown) => {
+                if (active) setSync({ userId, status: "ready", error: errorMessage(error) });
+              });
+          }, SAVE_DEBOUNCE_MS);
+        });
       })
       .catch((error: unknown) => {
         if (active) setSync({ userId, status: "error", error: errorMessage(error) });
       });
 
-    const unsubscribe = useCompanion.subscribe(() => {
-      if (!loadedRef.current) return;
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = setTimeout(() => {
-        const world = toSyncedWorld(useCompanion.getState());
-        void saveCompanionWorld({
-          data: { worldJson: JSON.stringify(world), expectedUserId: userId },
-        })
-          .then((result) => {
-            if (!active) return;
-            setSync((current) =>
-              current.userId === userId
-                ? result.ok
-                  ? { userId, status: "ready" }
-                  : { userId, status: "ready", error: result.error }
-                : current,
-            );
-          })
-          .catch((error: unknown) => {
-            if (active) setSync({ userId, status: "ready", error: errorMessage(error) });
-          });
-      }, SAVE_DEBOUNCE_MS);
-    });
-
     return () => {
       active = false;
       loadedRef.current = false;
-      unsubscribe();
+      unsubscribe?.();
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, [userId, retryCount]);
