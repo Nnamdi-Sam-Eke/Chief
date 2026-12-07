@@ -1,4 +1,4 @@
-# Environment
+# Environments
 .env
 .env.*
 !.env.example
