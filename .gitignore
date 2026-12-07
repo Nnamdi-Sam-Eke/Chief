@@ -42,4 +42,4 @@ pnpm-debug.log*
 .next/
 .nuxt/
 .vercel/Chief_zip.zip 
-.vercel/output/
+.vercel/output/.vercel/ 
