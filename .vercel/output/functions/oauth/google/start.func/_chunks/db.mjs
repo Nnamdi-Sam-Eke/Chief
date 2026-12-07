@@ -13,6 +13,12 @@ var _0004_oauth_tokens_default = "-- OAuth tokens for third-party integrations (
 //#region migrations/0005_account_scoped_data.sql?raw
 var _0005_account_scoped_data_default = "-- Move personal data and integrations onto authenticated accounts.\r\n-- Existing Chief data stays unowned until the first authenticated load claims\r\n-- the legacy world row and its associated integrations together.\r\nalter table \"companion_world\"\r\n  add column if not exists \"user_id\" text references \"user\" (\"id\") on delete cascade;\r\n\r\ncreate unique index if not exists \"companion_world_user_id_idx\"\r\n  on \"companion_world\" (\"user_id\")\r\n  where \"user_id\" is not null;\r\n\r\nalter table \"push_subscriptions\"\r\n  add column if not exists \"user_id\" text references \"user\" (\"id\") on delete cascade;\r\n\r\nalter table \"oauth_tokens\"\r\n  drop constraint if exists \"oauth_tokens_pkey\";\r\n\r\nalter table \"oauth_tokens\"\r\n  add column if not exists \"user_id\" text references \"user\" (\"id\") on delete cascade;\r\n\r\ncreate unique index if not exists \"oauth_tokens_user_provider_idx\"\r\n  on \"oauth_tokens\" (\"user_id\", \"provider\")\r\n  where \"user_id\" is not null;\r\n";
 //#endregion
+//#region migrations/0006_email_send_attempts.sql?raw
+var _0006_email_send_attempts_default = "create table if not exists \"email_send_attempts\" (\r\n  \"user_id\" text not null references \"user\" (\"id\") on delete cascade,\r\n  \"draft_id\" text not null,\r\n  \"status\" text not null check (\"status\" in ('sending', 'sent', 'failed', 'uncertain')),\r\n  \"created_at\" timestamptz not null default current_timestamp,\r\n  \"updated_at\" timestamptz not null default current_timestamp,\r\n  primary key (\"user_id\", \"draft_id\")\r\n);\r\n";
+//#endregion
+//#region migrations/0007_mission_request_limits.sql?raw
+var _0007_mission_request_limits_default = "create table if not exists \"mission_request_limits\" (\r\n  \"user_id\" text primary key references \"user\" (\"id\") on delete cascade,\r\n  \"window_started_at\" timestamptz not null default current_timestamp,\r\n  \"request_count\" integer not null default 0\r\n    check (\"request_count\" between 0 and 20),\r\n  \"updated_at\" timestamptz not null default current_timestamp\r\n);\r\n";
+//#endregion
 //#region scripts/migration-plan.mjs
 /**
 * Migration bookkeeping shared by the two appliers — `scripts/migrate.mjs`
@@ -138,7 +144,9 @@ async function createPgliteSql() {
 			"/migrations/0002_companion_world.sql": _0002_companion_world_default,
 			"/migrations/0003_push_subscriptions.sql": _0003_push_subscriptions_default,
 			"/migrations/0004_oauth_tokens.sql": _0004_oauth_tokens_default,
-			"/migrations/0005_account_scoped_data.sql": _0005_account_scoped_data_default
+			"/migrations/0005_account_scoped_data.sql": _0005_account_scoped_data_default,
+			"/migrations/0006_email_send_attempts.sql": _0006_email_send_attempts_default,
+			"/migrations/0007_mission_request_limits.sql": _0007_mission_request_limits_default
 		});
 		const done = (await pg.query("select name from _migrations")).rows.map((r) => r.name);
 		for (const { name, path } of pendingMigrations(Object.keys(migrations), done)) await pg.transaction(async (tx) => {

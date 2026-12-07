@@ -1,6 +1,6 @@
 import { o as __toESM, r as __exportAll } from "../_runtime.mjs";
 import { n as require_react } from "./@radix-ui/react-compose-refs+[...].mjs";
-import { $ as validateAlgorithms, $t as generateId, A as email, At as checkCryptoKey, B as _coercedString, Bt as ATTR_CONTEXT, C as serializeSignedCookie, Ct as JWEInvalid, D as any, Dt as JWTExpired, E as ZodString, Et as JWTClaimValidationFailed, F as optional, Ft as encode, Gt as getAuthTables, H as base64Url, Ht as ATTR_OPERATION_ID, I as record, It as uint32be, J as validateClaimsSet, Jt as runWithAdapter, K as jwtVerify, Kt as getCurrentAdapter, L as string$1, Lt as uint64be, M as looseObject, Mt as checkUsage, N as number, Nt as concat, O as array, Ot as JWTInvalid, P as object, Pt as decoder, Q as JWS_RECOGNIZED, Qt as initGetFieldName, S as serializeCookie, St as JWEDecryptionFailed, T as ZodBoolean, Tt as JWSInvalid, U as decodeJwt, Ut as import_src, Vt as ATTR_HOOK_TYPE, W as decodeProtectedHeader, Wt as safeJSONParse, X as sign, Xt as getBetterAuthVersion, Y as jwsAlgorithm, Yt as runWithTransaction, Z as JWE_RECOGNIZED, Zt as initGetModelName, _ as runWithRequestState, _n as APIError, _t as isCryptoKey, a as createAuthorizationURL, an as isSafeUrlScheme, at as jwkToKey, b as createRouter$1, bn as BASE_ERROR_CODES, bt as JOSEAlgNotAllowed, c as createRateLimitKey, cn as logger, ct as digest, d as deprecate, dn as env, dt as unprotected, en as createRandomStringGenerator, et as validateCrit, f as createAuthEndpoint, ft as isDisjoint, g as hasRequestState, gn as isTest, gt as assertCryptoKey, h as defineRequestState, hn as isProduction, ht as encode$1, i as refreshAccessToken, in as createFetch, it as prepareKey, jt as checkModulusLength, k as boolean$1, kt as invalidKeyInput, l as findInvalidTrustedProxies, ln as shouldPublishLog, lt as encodeBase64url, m as isAPIError, mn as isDevelopment, mt as isObject, n as socialProviders, nn as toKebabCase, nt as jweAlgorithm, o as applyDefaultAccessTokenExpiry, on as normalizePathname, ot as assertNotSet, p as createAuthMiddleware, pt as isJWK, q as JWTClaimsBuilder, qt as queueAfterTransactionHook, r as validateAuthorizationCode, rn as betterFetch, rt as jweEncryption, s as isLoopbackHost, sn as createLogger, st as decodeBase64url, t as SocialProviderListEnum, tn as capitalizeFirstLetter, tt as validateCritDuplicates, u as getIp, ut as parseJoseHeader, v as getCurrentAuthContext, vn as BetterAuthError, vt as isKeyLike, w as filterOutputFields, wt as JWKInvalid, x as toResponse, xn as defineErrorCodes, xt as JOSENotSupported, y as runWithEndpointContext, yn as kAPIErrorHeaderSymbol, yt as isKeyObject, z as _coercedBoolean, zt as withSpan } from "./@better-auth/core+[...].mjs";
+import { $ as encode$1, A as jwtVerify, At as getCurrentAdapter, B as jweAlgorithm, Bt as ZodString, C as serializeSignedCookie, Ct as withSpan, D as decodeJwt, Dt as import_src, E as base64Url, Et as ATTR_OPERATION_ID, F as JWE_RECOGNIZED, Ft as initGetModelName, G as decodeBase64url, Gt as email, H as prepareKey, Ht as any, I as JWS_RECOGNIZED, It as initGetFieldName, J as parseJoseHeader, Jt as number, K as digest, L as validateAlgorithms, Lt as generateId, M as validateClaimsSet, Mt as runWithAdapter, N as jwsAlgorithm, Nt as runWithTransaction, O as decodeProtectedHeader, Ot as safeJSONParse, P as sign, Pt as getBetterAuthVersion, Q as isObject, Qt as string$1, R as validateCrit, Rt as createRandomStringGenerator, S as serializeCookie, Sn as defineErrorCodes, Tt as ATTR_HOOK_TYPE, U as jwkToKey, Ut as array, V as jweEncryption, W as assertNotSet, Wt as boolean$1, X as isDisjoint, Xt as optional, Y as unprotected, Yt as object, Z as isJWK, Zt as record, _ as runWithRequestState, _n as isTest, _t as concat, a as createAuthorizationURL, an as createFetch, at as JOSENotSupported, b as createRouter$1, bn as kAPIErrorHeaderSymbol, bt as uint32be, c as createRateLimitKey, cn as createLogger, ct as JWKInvalid, d as deprecate, dt as JWTExpired, en as _coercedBoolean, et as assertCryptoKey, f as createAuthEndpoint, fn as env, ft as JWTInvalid, g as hasRequestState, gn as isProduction, gt as checkUsage, h as defineRequestState, hn as isDevelopment, ht as checkModulusLength, i as refreshAccessToken, in as betterFetch, it as JOSEAlgNotAllowed, j as JWTClaimsBuilder, jt as queueAfterTransactionHook, kt as getAuthTables, l as findInvalidTrustedProxies, ln as logger, lt as JWSInvalid, m as isAPIError, mt as checkCryptoKey, n as socialProviders, nn as capitalizeFirstLetter, nt as isKeyLike, o as applyDefaultAccessTokenExpiry, on as isSafeUrlScheme, ot as JWEDecryptionFailed, p as createAuthMiddleware, pt as invalidKeyInput, q as encodeBase64url, qt as looseObject, r as validateAuthorizationCode, rn as toKebabCase, rt as isKeyObject, s as isLoopbackHost, sn as normalizePathname, st as JWEInvalid, t as SocialProviderListEnum, tn as _coercedString, tt as isCryptoKey, u as getIp, un as shouldPublishLog, ut as JWTClaimValidationFailed, v as getCurrentAuthContext, vn as APIError, vt as decoder, w as filterOutputFields, wt as ATTR_CONTEXT, x as toResponse, xn as BASE_ERROR_CODES, xt as uint64be, y as runWithEndpointContext, yn as BetterAuthError, yt as encode, z as validateCritDuplicates, zt as ZodBoolean } from "./@better-auth/core+[...].mjs";
 import { c as sql, n as getKyselyDatabaseType, r as kyselyAdapter, t as createKyselyAdapter } from "./@better-auth/kysely-adapter+[...].mjs";
 import { n as hkdf, t as sha256 } from "./noble__hashes.mjs";
 import { i as verifyPassword$2, n as binary, r as hashPassword, t as createHMAC } from "./better-auth__utils.mjs";
@@ -223,6 +223,14 @@ function createDefu(merger) {
 	return (...arguments_) => arguments_.reduce((p, c) => _defu(p, c, "", merger), {});
 }
 var defu = createDefu();
+//#endregion
+//#region node_modules/zod/v4/classic/coerce.js
+function string(params) {
+	return _coercedString(ZodString, params);
+}
+function boolean(params) {
+	return _coercedBoolean(ZodBoolean, params);
+}
 //#endregion
 //#region node_modules/jose/dist/webapi/lib/content_encryption.js
 var generateCek = (enc) => crypto.getRandomValues(new Uint8Array(enc.cekBits >> 3));
@@ -1205,14 +1213,6 @@ async function calculateJwkThumbprint(key, digestAlgorithm) {
 	}
 	const data = encode(JSON.stringify(components));
 	return encode$1(await digest(digestAlgorithm, data));
-}
-//#endregion
-//#region node_modules/zod/v4/classic/coerce.js
-function string(params) {
-	return _coercedString(ZodString, params);
-}
-function boolean(params) {
-	return _coercedBoolean(ZodBoolean, params);
 }
 //#endregion
 //#region node_modules/better-auth/dist/adapters/kysely-adapter/index.mjs
@@ -10828,4 +10828,4 @@ function createAuthClient(options) {
 	}, $fetch, pluginPathMethods, pluginsAtoms, atomListeners);
 }
 //#endregion
-export { onSet as C, onMount as S, jwtDecrypt as _, bearer as a, listenKeys as b, getSessionFromCtx as c, setRequestCookie as d, boolean as f, SignJWT as g, EncryptJWT as h, genericOAuth as i, setSessionCookie as l, calculateJwkThumbprint as m, genericOAuthClient as n, betterAuth as o, string as p, tanstackStartCookies as r, handleOAuthUserInfo as s, createAuthClient as t, parseSetCookieHeader as u, createDefu as v, atom as w, STORE_UNMOUNT_DELAY as x, defu as y };
+export { onSet as C, onMount as S, string as _, bearer as a, listenKeys as b, getSessionFromCtx as c, setRequestCookie as d, calculateJwkThumbprint as f, boolean as g, jwtDecrypt as h, genericOAuth as i, setSessionCookie as l, SignJWT as m, genericOAuthClient as n, betterAuth as o, EncryptJWT as p, tanstackStartCookies as r, handleOAuthUserInfo as s, createAuthClient as t, parseSetCookieHeader as u, createDefu as v, atom as w, STORE_UNMOUNT_DELAY as x, defu as y };

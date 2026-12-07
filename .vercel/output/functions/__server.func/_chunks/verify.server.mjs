@@ -82,4 +82,4 @@ async function requireUserId(bearerToken) {
 	return user.id;
 }
 //#endregion
-export { verify_server_exports as n, getSessionUser as t };
+export { requireUserId as n, verify_server_exports as r, getSessionUser as t };

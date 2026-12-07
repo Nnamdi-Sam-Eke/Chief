@@ -1,5 +1,10 @@
+import { r as __exportAll } from "../_runtime.mjs";
 import { n as getRequest } from "../_libs/@tanstack/react-start+[...].mjs";
 //#region src/lib/auth/isolation.server.ts
+var isolation_server_exports = /* @__PURE__ */ __exportAll({
+	CrossSiteRequestError: () => CrossSiteRequestError,
+	assertSameSiteRequest: () => assertSameSiteRequest
+});
 /**
 * Fetch-Metadata sibling isolation — **server-only** (`.server.ts` suffix).
 *
@@ -41,4 +46,4 @@ function assertSameSiteRequest() {
 	throw new CrossSiteRequestError();
 }
 //#endregion
-export { assertSameSiteRequest };
+export { isolation_server_exports as n, assertSameSiteRequest as t };

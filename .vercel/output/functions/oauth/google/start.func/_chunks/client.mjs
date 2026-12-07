@@ -178,4 +178,4 @@ async function signOut(redirectTo = "/") {
 	});
 }
 //#endregion
-export { client_exports as n, signOut as r, authClient as t };
+export { signOut as i, client_exports as n, getBearerToken as r, authClient as t };

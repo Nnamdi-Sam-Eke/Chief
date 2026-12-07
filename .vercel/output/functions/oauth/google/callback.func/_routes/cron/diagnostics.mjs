@@ -1,10 +1,12 @@
 import { o as __toESM, r as __exportAll } from "../../_runtime.mjs";
 import { r as defineHandler } from "../../_libs/h3+rou3.mjs";
-import { s as differenceInCalendarDays, t as parseISO } from "../../_libs/date-fns.mjs";
 import { n as clsx } from "../../_libs/class-variance-authority+clsx.mjs";
 import { t as twMerge } from "../../_libs/tailwind-merge.mjs";
+import { s as differenceInCalendarDays, t as parseISO } from "../../_libs/date-fns.mjs";
 import { r as getSql } from "../../_chunks/db.mjs";
 import { t as require_src } from "../../_libs/web-push.mjs";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 //#region src/lib/utils.ts
 function cn(...inputs) {
 	return twMerge(clsx(inputs));
@@ -15,6 +17,17 @@ function uid(prefix = "id") {
 }
 //#endregion
 //#region src/lib/companion/types.ts
+var RESPONSE_STYLES = [
+	"concise",
+	"balanced",
+	"detailed"
+];
+var MISSION_SPECIALIST_ROLES = [
+	"Analyst",
+	"Strategist",
+	"Skeptic",
+	"Synthesizer"
+];
 var LIFECYCLE_ORDER = [
 	"idea",
 	"exploring",
@@ -38,6 +51,49 @@ var PERMISSION_ORDER = [
 //#region src/lib/companion/policy.ts
 function permissionAtLeast(level, required) {
 	return PERMISSION_ORDER.indexOf(level) >= PERMISSION_ORDER.indexOf(required);
+}
+//#endregion
+//#region src/lib/companion/decision-journal.ts
+var DECISION_STATUSES = /* @__PURE__ */ new Set([
+	"active",
+	"superseded",
+	"revisit"
+]);
+function isRecord$1(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isDateOnly(value) {
+	if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	const parsed = /* @__PURE__ */ new Date(`${value}T00:00:00.000Z`);
+	return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+function normalizeDecisions(value) {
+	if (!Array.isArray(value)) return [];
+	return value.flatMap((entry) => {
+		if (!isRecord$1(entry) || typeof entry.id !== "string" || typeof entry.statement !== "string") return [];
+		const status = typeof entry.status === "string" && DECISION_STATUSES.has(entry.status) ? entry.status : "active";
+		const alternatives = Array.isArray(entry.alternatives) ? entry.alternatives.filter((alternative) => typeof alternative === "string").slice(0, 20).map((alternative) => alternative.slice(0, 500)) : [];
+		const outcome = typeof entry.outcome === "string" ? entry.outcome.trim().slice(0, 4e3) : "";
+		return [{
+			id: entry.id.slice(0, 120),
+			statement: entry.statement.trim().slice(0, 1e3),
+			why: typeof entry.why === "string" ? entry.why.slice(0, 2e3) : "",
+			date: typeof entry.date === "string" ? entry.date.slice(0, 40) : "",
+			alternatives,
+			status,
+			...typeof entry.projectId === "string" ? { projectId: entry.projectId.slice(0, 120) } : {},
+			...typeof entry.supersedes === "string" ? { supersedes: entry.supersedes.slice(0, 120) } : {},
+			...isDateOnly(entry.reviewAt) ? { reviewAt: entry.reviewAt } : {},
+			...outcome ? { outcome } : {},
+			...typeof entry.reviewedAt === "string" && !Number.isNaN(Date.parse(entry.reviewedAt)) ? { reviewedAt: entry.reviewedAt.slice(0, 40) } : {}
+		}];
+	});
+}
+function decisionReviewIsDue(decision, now = /* @__PURE__ */ new Date()) {
+	if (!decision.reviewAt) return false;
+	const today = now.toISOString().slice(0, 10);
+	const reviewedDay = decision.reviewedAt?.slice(0, 10);
+	return decision.reviewAt <= today && (!reviewedDay || reviewedDay < decision.reviewAt);
 }
 //#endregion
 //#region src/lib/companion/insights.ts
@@ -93,6 +149,17 @@ function deriveInsights(world) {
 			} else insight.body = `${c.title}. Want a draft, or should we just mark the next step?`;
 			out.push(insight);
 		}
+	}
+	for (const decision of world.decisions) {
+		if (!decisionReviewIsDue(decision)) continue;
+		out.push({
+			id: uid("ins"),
+			title: "Decision review due",
+			body: `Review “${decision.statement}” and record what happened.`,
+			severity: "attention",
+			created,
+			href: "/memory"
+		});
 	}
 	const northStar = world.goals.filter((g) => g.status === "active").sort((a, b) => a.priority - b.priority)[0];
 	const northStarProjects = northStar ? world.projects.filter((p) => northStar.relatedProjectIds.includes(p.id)) : [];
@@ -404,6 +471,283 @@ async function sendPushToUser(userId, payload) {
 		skipped: false
 	};
 }
+function isRecord(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function safeArticleUrl(value) {
+	if (typeof value !== "string" || value.length > 2048) return false;
+	try {
+		const url = new URL(value);
+		return url.protocol === "https:" || url.protocol === "http:";
+	} catch {
+		return false;
+	}
+}
+function validateResearchFeedUrl(value) {
+	if (value.length > 2048) throw new Error("The feed URL is too long.");
+	const url = new URL(value.trim());
+	const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+	const isLocalHost = hostname === "localhost" || hostname.endsWith(".localhost") || hostname.endsWith(".local") || hostname.endsWith(".internal") || hostname.endsWith(".test");
+	const isPrivateIpv4 = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname) && (() => {
+		const octets = hostname.split(".").map(Number);
+		return octets[0] === 0 || octets[0] === 10 || octets[0] === 127 || octets[0] === 169 && octets[1] === 254 || octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31 || octets[0] === 192 && octets[1] === 168 || octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127 || octets[0] >= 224;
+	})();
+	if (url.protocol !== "https:" || url.username || url.password || url.port || isLocalHost || isPrivateIpv4 || hostname === "::1" || hostname.startsWith("fc") || hostname.startsWith("fd") || hostname.startsWith("fe80:")) throw new Error("Use a public HTTPS RSS or Atom feed URL.");
+	return url.toString();
+}
+function normalizeResearchWatches(value) {
+	if (!Array.isArray(value)) return [];
+	return value.filter(isRecord).slice(0, 8).flatMap((watch) => {
+		if (typeof watch.id !== "string" || typeof watch.name !== "string" || typeof watch.enabled !== "boolean" || typeof watch.createdAt !== "string") return [];
+		const topic = typeof watch.topic === "string" ? watch.topic.trim().slice(0, 180) : "";
+		let feedUrl;
+		if (typeof watch.feedUrl === "string" && watch.feedUrl.trim()) try {
+			feedUrl = validateResearchFeedUrl(watch.feedUrl);
+		} catch {
+			feedUrl = void 0;
+		}
+		if (!topic && !feedUrl) return [];
+		const items = Array.isArray(watch.items) ? watch.items.filter(isRecord).filter((item) => typeof item.id === "string" && typeof item.title === "string" && safeArticleUrl(item.url) && typeof item.summary === "string" && typeof item.source === "string" && typeof item.discoveredAt === "string").slice(0, 10).map((item) => ({
+			id: item.id,
+			title: item.title.slice(0, 240),
+			url: item.url,
+			summary: item.summary.slice(0, 500),
+			source: item.source.slice(0, 100),
+			discoveredAt: item.discoveredAt.slice(0, 40),
+			...typeof item.publishedAt === "string" ? { publishedAt: item.publishedAt } : {}
+		})) : [];
+		return [{
+			id: watch.id.slice(0, 100),
+			name: watch.name.trim().slice(0, 80) || topic || "Research watch",
+			...topic ? { topic } : {},
+			...feedUrl ? { feedUrl } : {},
+			enabled: watch.enabled,
+			createdAt: watch.createdAt,
+			...typeof watch.lastRunDate === "string" ? { lastRunDate: watch.lastRunDate } : {},
+			...typeof watch.lastCheckedAt === "string" ? { lastCheckedAt: watch.lastCheckedAt } : {},
+			...typeof watch.lastError === "string" ? { lastError: watch.lastError.slice(0, 240) } : {},
+			seenUrls: Array.isArray(watch.seenUrls) ? watch.seenUrls.filter((url) => safeArticleUrl(url)).slice(0, 100) : [],
+			items
+		}];
+	});
+}
+function googleNewsFeedUrl(topic) {
+	return `https://news.google.com/rss/search?${new URLSearchParams({
+		q: topic,
+		hl: "en-US",
+		gl: "US",
+		ceid: "US:en"
+	}).toString()}`;
+}
+function decodeXmlText(value) {
+	return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, value) => {
+		if (value.startsWith("#x")) {
+			const code = Number.parseInt(value.slice(2), 16);
+			return Number.isFinite(code) && code <= 1114111 ? String.fromCodePoint(code) : entity;
+		}
+		if (value.startsWith("#")) {
+			const code = Number.parseInt(value.slice(1), 10);
+			return Number.isFinite(code) && code <= 1114111 ? String.fromCodePoint(code) : entity;
+		}
+		return {
+			amp: "&",
+			apos: "'",
+			gt: ">",
+			lt: "<",
+			quot: "\""
+		}[value.toLowerCase()] ?? entity;
+	}).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+function textTag(block, tag) {
+	const match = block.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}\\s*>`, "i"));
+	return match?.[1] ? decodeXmlText(match[1]) : "";
+}
+function linkFromBlock(block) {
+	const atomLink = block.match(/<link\b[^>]*\bhref=(["'])(.*?)\1[^>]*\/?>/i)?.[2];
+	const rssLink = textTag(block, "link");
+	const link = atomLink || rssLink;
+	return safeArticleUrl(link) ? link : "";
+}
+function parseResearchFeed(xml, fallbackSource, discoveredAt) {
+	const entries = xml.match(/<(item|entry)\b[^>]*>[\s\S]*?<\/\1\s*>/gi) ?? [];
+	const seen = /* @__PURE__ */ new Set();
+	const items = [];
+	for (const entry of entries) {
+		const title = textTag(entry, "title").slice(0, 240);
+		const url = linkFromBlock(entry);
+		if (!title || !url || seen.has(url)) continue;
+		seen.add(url);
+		const source = textTag(entry, "source") || fallbackSource;
+		const summary = textTag(entry, "description") || textTag(entry, "summary") || textTag(entry, "content:encoded");
+		const published = textTag(entry, "pubDate") || textTag(entry, "published") || textTag(entry, "updated");
+		const publishedAt = published && !Number.isNaN(Date.parse(published)) ? new Date(published).toISOString() : void 0;
+		items.push({
+			id: url,
+			title,
+			url,
+			summary: summary.slice(0, 500),
+			source: source.slice(0, 100),
+			discoveredAt,
+			...publishedAt ? { publishedAt } : {}
+		});
+		if (items.length >= 10) break;
+	}
+	return items;
+}
+function isWeekdayUtc(date) {
+	const day = date.getUTCDay();
+	return day >= 1 && day <= 5;
+}
+//#endregion
+//#region server/ambient/research.ts
+var MAX_FEED_BYTES = 1e6;
+var MAX_REDIRECTS = 3;
+var REQUEST_TIMEOUT_MS = 8e3;
+function isPrivateAddress(address) {
+	const normalized = address.toLowerCase();
+	if (isIP(normalized) === 4) {
+		const [a, b] = normalized.split(".").map(Number);
+		return a === 0 || a === 10 || a === 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 100 && b >= 64 && b <= 127 || a >= 224;
+	}
+	if (isIP(normalized) === 6) return normalized === "::" || normalized === "::1" || normalized.startsWith("fc") || normalized.startsWith("fd") || normalized.startsWith("fe80:") || normalized.startsWith("ff");
+	return true;
+}
+async function assertPublicFeedHost(url) {
+	if (url.hostname === "news.google.com") return;
+	const addresses = await lookup(url.hostname, {
+		all: true,
+		verbatim: true
+	});
+	if (!addresses.length || addresses.some((entry) => isPrivateAddress(entry.address))) throw new Error("The feed host must resolve to a public address.");
+}
+async function readLimitedBody(response) {
+	const declaredLength = Number(response.headers.get("content-length"));
+	if (Number.isFinite(declaredLength) && declaredLength > MAX_FEED_BYTES) throw new Error("The feed is larger than Chief's 1 MB limit.");
+	if (!response.body) return "";
+	const reader = response.body.getReader();
+	const chunks = [];
+	let total = 0;
+	while (true) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		total += value.byteLength;
+		if (total > MAX_FEED_BYTES) {
+			await reader.cancel();
+			throw new Error("The feed is larger than Chief's 1 MB limit.");
+		}
+		chunks.push(value);
+	}
+	const bytes = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return new TextDecoder().decode(bytes);
+}
+async function fetchFeed(rawUrl) {
+	let url = new URL(rawUrl);
+	if (url.hostname !== "news.google.com") validateResearchFeedUrl(rawUrl);
+	for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
+		if (url.hostname !== "news.google.com") await assertPublicFeedHost(url);
+		const response = await fetch(url, {
+			headers: { Accept: "application/atom+xml, application/rss+xml, application/xml, text/xml" },
+			redirect: "manual",
+			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+		});
+		if ([
+			301,
+			302,
+			303,
+			307,
+			308
+		].includes(response.status)) {
+			const location = response.headers.get("location");
+			if (!location || redirects === MAX_REDIRECTS) throw new Error("The feed redirected too many times.");
+			url = new URL(location, url);
+			if (url.hostname !== "news.google.com") validateResearchFeedUrl(url.toString());
+			continue;
+		}
+		if (!response.ok) throw new Error(`The feed returned HTTP ${response.status}.`);
+		const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+		if (contentType && !/(xml|rss|atom|text\/plain)/i.test(contentType)) throw new Error("The source did not return an RSS or Atom feed.");
+		return {
+			xml: await readLimitedBody(response),
+			source: url.hostname.replace(/^www\./, "")
+		};
+	}
+	throw new Error("The feed redirected too many times.");
+}
+async function itemsFromSource(url, discoveredAt) {
+	const feed = await fetchFeed(url);
+	return parseResearchFeed(feed.xml, feed.source, discoveredAt);
+}
+function googleNewsUrl(topic) {
+	return googleNewsFeedUrl(topic);
+}
+async function runScheduledResearch(watches, now = /* @__PURE__ */ new Date(), loadSource = itemsFromSource) {
+	if (!isWeekdayUtc(now)) return {
+		watches,
+		newItems: [],
+		changed: false
+	};
+	const today = now.toISOString().slice(0, 10);
+	const stamp = now.toISOString();
+	let changed = false;
+	const newItems = [];
+	const nextWatches = [...watches];
+	for (let index = 0; index < nextWatches.length; index += 1) {
+		const watch = nextWatches[index];
+		if (!watch.enabled || watch.lastRunDate === today) continue;
+		const sources = [...watch.topic ? [googleNewsUrl(watch.topic)] : [], ...watch.feedUrl ? [watch.feedUrl] : []];
+		const sourceResults = [];
+		const errors = [];
+		for (const source of sources) try {
+			sourceResults.push(await loadSource(source, stamp));
+		} catch (error) {
+			errors.push(error instanceof Error ? error.message : "The source could not be checked.");
+		}
+		const previous = watch.items ?? [];
+		if (sourceResults.length === 0) {
+			nextWatches[index] = {
+				...watch,
+				lastCheckedAt: stamp,
+				lastError: errors.join(" ").slice(0, 240) || "No research source is configured."
+			};
+			changed = true;
+			continue;
+		}
+		const previousUrls = new Set(watch.seenUrls ?? previous.map((item) => item.url));
+		const allFetched = [...new Map(sourceResults.flat().map((item) => [item.url, item])).values()].sort((left, right) => {
+			const leftTime = Date.parse(left.publishedAt ?? left.discoveredAt);
+			return Date.parse(right.publishedAt ?? right.discoveredAt) - leftTime;
+		});
+		const fetched = allFetched.filter((item) => !previousUrls.has(item.url));
+		const wasPreviouslyChecked = Boolean(watch.lastRunDate);
+		const distinct = /* @__PURE__ */ new Map();
+		for (const item of [...allFetched, ...previous]) if (!distinct.has(item.url)) distinct.set(item.url, item);
+		const items = [...distinct.values()].slice(0, 10);
+		const seenUrls = [.../* @__PURE__ */ new Set([...fetched.map((item) => item.url), ...watch.seenUrls ?? previous.map((item) => item.url)])].slice(0, 100);
+		nextWatches[index] = {
+			...watch,
+			items,
+			seenUrls,
+			lastRunDate: today,
+			lastCheckedAt: stamp,
+			lastError: errors.length ? errors.join(" ").slice(0, 240) : void 0
+		};
+		changed = true;
+		if (wasPreviouslyChecked && fetched.length > 0) newItems.push({
+			watchName: watch.name,
+			items: fetched.slice(0, 10)
+		});
+	}
+	return {
+		watches: nextWatches,
+		newItems,
+		changed
+	};
+}
 //#endregion
 //#region server/routes/cron/diagnostics.get.ts
 var diagnostics_get_exports = /* @__PURE__ */ __exportAll({ default: () => diagnostics_get_default });
@@ -424,23 +768,39 @@ var diagnostics_get_default = defineHandler(async (event) => {
 	let draftsAdded = 0;
 	let briefsBuilt = 0;
 	let pushSent = 0;
+	let researchWatchesRun = 0;
+	let researchItemsAdded = 0;
 	for (const { user_id: userId, world } of rows) {
 		if (!world || typeof world !== "object" || !Array.isArray(world.goals)) continue;
 		processed += 1;
+		const storedResearchWatches = normalizeResearchWatches(world.researchWatches);
+		const research = await runScheduledResearch(storedResearchWatches);
+		const researchInsights = research.newItems.map(({ watchName, items }) => ({
+			id: uid("ins"),
+			title: `New research: ${watchName}`,
+			body: `${items.length} new item${items.length === 1 ? "" : "s"} found. Open Settings → Scheduled research to review.`,
+			severity: "info",
+			created: (/* @__PURE__ */ new Date()).toISOString(),
+			href: "/settings"
+		}));
+		researchWatchesRun += research.watches.filter((watch, index) => watch.lastCheckedAt !== storedResearchWatches[index]?.lastCheckedAt).length;
+		researchItemsAdded += research.newItems.reduce((total, entry) => total + entry.items.length, 0);
 		const derived = deriveInsights(world);
 		const existingInsightKeys = new Set((world.insights ?? []).map(dedupeKey));
-		const freshInsights = derived.insights.filter((i) => !existingInsightKeys.has(dedupeKey(i)));
+		const freshInsights = [...researchInsights.filter((i) => !existingInsightKeys.has(dedupeKey(i))), ...derived.insights.filter((i) => !existingInsightKeys.has(dedupeKey(i)))];
 		const existingDraftTitles = new Set((world.drafts ?? []).map((draft) => draft.title));
 		const freshDrafts = derived.drafts.filter((draft) => !existingDraftTitles.has(draft.title));
 		const worldForBrief = {
 			...world,
+			researchWatches: research.watches,
 			insights: [...freshInsights, ...world.insights ?? []]
 		};
 		const buildBrief = dailyBriefIsStale(world);
 		const dailyBrief = buildBrief ? buildDailyBrief(worldForBrief) : world.dailyBrief;
-		if (freshInsights.length === 0 && freshDrafts.length === 0 && !buildBrief) continue;
+		if (freshInsights.length === 0 && freshDrafts.length === 0 && !buildBrief && !research.changed) continue;
 		const nextWorld = {
 			...world,
+			researchWatches: research.watches,
 			insights: [...freshInsights, ...world.insights ?? []].slice(0, 40),
 			drafts: [...freshDrafts, ...world.drafts ?? []].slice(0, 12),
 			dailyBrief
@@ -453,18 +813,15 @@ var diagnostics_get_default = defineHandler(async (event) => {
 		insightsAdded += freshInsights.length;
 		draftsAdded += freshDrafts.length;
 		if (buildBrief) briefsBuilt += 1;
-		const push = buildBrief && dailyBrief ? await sendPushToUser(userId, {
-			title: "Chief's morning brief",
-			body: dailyBrief.headline,
-			url: "/"
-		}) : freshInsights.length + freshDrafts.length > 0 ? await sendPushToUser(userId, {
-			title: "Chief noticed something",
-			body: (() => {
-				const headline = freshInsights[0]?.title ?? freshDrafts[0]?.title ?? "New activity";
-				const extraCount = freshInsights.length + freshDrafts.length - 1;
-				return extraCount > 0 ? `${headline} (+${extraCount} more)` : headline;
-			})(),
-			url: "/"
+		const researchItemCount = research.newItems.reduce((total, entry) => total + entry.items.length, 0);
+		const pushParts = [];
+		if (buildBrief && dailyBrief) pushParts.push(dailyBrief.headline);
+		else if (freshInsights.length > 0 || freshDrafts.length > 0) pushParts.push(freshInsights[0]?.title ?? freshDrafts[0]?.title ?? "New activity");
+		if (researchItemCount > 0) pushParts.push(`${researchItemCount} new research item${researchItemCount === 1 ? "" : "s"}`);
+		const push = pushParts.length > 0 ? await sendPushToUser(userId, {
+			title: researchItemCount > 0 && !buildBrief ? "Chief has research updates" : buildBrief ? "Chief's morning brief" : "Chief noticed something",
+			body: pushParts.join(" · ").slice(0, 240),
+			url: researchItemCount > 0 ? "/settings" : "/"
 		}) : { sent: 0 };
 		pushSent += push.sent;
 	}
@@ -474,8 +831,10 @@ var diagnostics_get_default = defineHandler(async (event) => {
 		insightsAdded,
 		draftsAdded,
 		briefsBuilt,
+		researchWatchesRun,
+		researchItemsAdded,
 		pushSent
 	});
 });
 //#endregion
-export { LIFECYCLE_ORDER as a, uid as c, diagnostics_get_default as default, permissionAtLeast as i, deriveInsights as n, PERMISSION_ORDER as o, suggestedPrompts as r, cn as s, diagnostics_get_exports as t };
+export { deriveInsights as a, normalizeDecisions as c, MISSION_SPECIALIST_ROLES as d, diagnostics_get_default as default, PERMISSION_ORDER as f, uid as h, buildDailyBrief as i, permissionAtLeast as l, cn as m, normalizeResearchWatches as n, suggestedPrompts as o, RESPONSE_STYLES as p, validateResearchFeedUrl as r, decisionReviewIsDue as s, diagnostics_get_exports as t, LIFECYCLE_ORDER as u };
