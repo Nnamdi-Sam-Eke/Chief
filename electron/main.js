@@ -33,6 +33,7 @@ let orbWindow = null;
 let mainWindow = null;
 /** @type {Tray | null} */
 let tray = null;
+let orbReady = false;
 let backgroundPresenceEnabled = true;
 let windowAwarenessEnabled = false;
 let screenCaptureEnabled = false;
@@ -123,7 +124,7 @@ async function waitForAppServer() {
 function setOrbVisible(visible) {
   if (!orbWindow || orbWindow.isDestroyed()) return;
   if (visible) {
-    orbWindow.show();
+    if (orbReady) orbWindow.show();
   } else {
     orbWindow.hide();
   }
@@ -201,11 +202,13 @@ function loadBackgroundPresence() {
 
 function createOrbWindow() {
   const { workAreaSize } = screen.getPrimaryDisplay();
+  orbReady = false;
   orbWindow = new BrowserWindow({
     width: ORB_SIZE,
     height: ORB_SIZE,
     x: workAreaSize.width - ORB_SIZE - 24,
     y: workAreaSize.height - ORB_SIZE - 24,
+    show: false,
     frame: false,
     transparent: true,
     backgroundColor: "#00000000",
@@ -225,9 +228,25 @@ function createOrbWindow() {
   // Forward mouse movement so the renderer can enable interaction only over
   // the orb's circular pixels; transparent corners stay click-through.
   orbWindow.setIgnoreMouseEvents(true, { forward: true });
+  orbWindow.once("ready-to-show", () => {
+    orbReady = true;
+    if (backgroundPresenceEnabled && !mainWindow?.isVisible()) {
+      orbWindow?.show();
+    }
+  });
+  orbWindow.webContents.on(
+    "did-fail-load",
+    (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      if (!isMainFrame || errorCode === -3) return;
+      const message = `Could not load the desktop orb from ${validatedURL}: ${errorDescription} (${errorCode}).`;
+      console.error(`[chief-shell] ${message}`);
+      dialog.showErrorBox("Chief orb could not load", message);
+    },
+  );
   orbWindow.loadURL(`${APP_URL}/orb`);
   orbWindow.on("closed", () => {
     orbWindow = null;
+    orbReady = false;
   });
   if (!backgroundPresenceEnabled) orbWindow.hide();
 }

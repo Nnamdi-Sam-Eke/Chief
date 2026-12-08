@@ -87,10 +87,9 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
 
   const sync = useCompanionSync(authPending ? null : (user?.id ?? null));
 
-  // The standalone Electron orb must render immediately; waiting for browser
-  // storage hydration would show the opaque app loading screen in its window.
+  // The orb has no account data of its own, so it must render without the
+  // main app's auth or storage gates.
   if (pathname === "/orb") {
-    if (authEnabled && (authPending || !user)) return null;
     return <>{children}</>;
   }
 

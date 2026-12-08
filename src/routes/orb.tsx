@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PresenceOrb } from "@/components/presence/orb";
 import { WakeWordListener } from "@/components/companion/wake-word-listener";
@@ -38,7 +38,7 @@ function OrbPage() {
   // window (see electron/main.js) — only the orb itself should be visible,
   // not a page background. Also relevant if someone just opens /orb in a
   // normal browser tab to test it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const { style } = document.documentElement;
     const bodyStyle = document.body.style;
     const prevHtml = style.background;
