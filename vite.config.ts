@@ -228,7 +228,7 @@ export default defineConfig(({ command, isPreview }) => ({
     noExternal: [/^@radix-ui\//, "tslib"],
   },
   plugins: [
-    pgliteBootstrapPlugin(),
+    ...(command !== "build" && !process.env.VERCEL ? [pgliteBootstrapPlugin()] : []),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),
     // Nitro is build/preview-only; keep OAuth routes live during dev too.
