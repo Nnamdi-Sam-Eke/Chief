@@ -200,6 +200,10 @@ function loadBackgroundPresence() {
     : true;
 }
 
+// New comment section:
+// This function creates the orb window and sets up its initial properties.
+// 
+
 function createOrbWindow() {
   const { workAreaSize } = screen.getPrimaryDisplay();
   orbReady = false;

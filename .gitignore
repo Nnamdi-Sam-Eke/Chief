@@ -43,3 +43,5 @@ pnpm-debug.log*
 .nuxt/
 .vercel/Chief_zip.zip 
 .vercel/output/.vercel/ 
+
+Chief.zip
