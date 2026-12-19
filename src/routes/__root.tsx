@@ -1,16 +1,108 @@
+import { Component, type ReactNode, useEffect, useState } from "react";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { AppShell } from "@/components/shell/app-shell";
 import { Toaster } from "sonner";
-import { readStoredThemePreference, applyThemePreference } from "@/lib/theme";
+import {
+  readStoredThemePreference,
+  applyThemePreference,
+  type ThemePreference,
+} from "@/lib/theme";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "CHIEF";
 
-const initialTheme = readStoredThemePreference();
-if (typeof document !== "undefined") {
-  applyThemePreference(initialTheme);
+type ErrorBoundaryState = { hasError: boolean };
+
+class RootErrorBoundary extends Component<
+  { children: ReactNode },
+  ErrorBoundaryState
+> {
+  state: ErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error("[root] render error:", error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-bg p-6 text-fg">
+          <div className="max-w-sm space-y-3 text-center">
+            <p className="text-sm font-medium">Unable to load view</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded border px-3 py-1.5 text-xs"
+            >
+              Reload
+            </button>
+          </div>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function getSafeTheme(): ThemePreference {
+  try {
+    return readStoredThemePreference() ?? "dark";
+  } catch {
+    return "dark";
+  }
+}
+
+function RootDocument() {
+  const [theme, setTheme] = useState<ThemePreference>("dark");
+
+  useEffect(() => {
+    const resolved = getSafeTheme();
+    setTheme(resolved);
+    try {
+      applyThemePreference(resolved);
+    } catch (err) {
+      console.error("[root] failed to apply theme:", err);
+    }
+  }, []);
+
+  return (
+    <html lang="en" className="antialiased" suppressHydrationWarning>
+      <head>
+        <HeadContent />
+      </head>
+      <body className="bg-bg text-fg">
+        <RootErrorBoundary>
+          <PreviewHostBridge />
+          <AuthProvider>
+            <AppShell>
+              <Outlet />
+            </AppShell>
+            <Toaster
+              theme={theme}
+              position="bottom-right"
+              toastOptions={{
+                style: {
+                  background: theme === "light" ? "#ffffff" : "#121214",
+                  color: theme === "light" ? "#17171a" : "#f4f4f5",
+                  border:
+                    theme === "light"
+                      ? "1px solid rgba(23,23,26,0.1)"
+                      : "1px solid rgba(244,244,245,0.12)",
+                },
+              }}
+            />
+          </AuthProvider>
+        </RootErrorBoundary>
+        <Scripts />
+      </body>
+    </html>
+  );
 }
 
 export const Route = createRootRoute({
@@ -39,31 +131,5 @@ export const Route = createRootRoute({
       },
     ],
   }),
-  component: () => (
-    <html lang="en" className="antialiased" suppressHydrationWarning>
-      <head>
-        <HeadContent />
-      </head>
-      <body className="bg-bg text-fg">
-        <PreviewHostBridge />
-        <AuthProvider>
-          <AppShell>
-            <Outlet />
-          </AppShell>
-          <Toaster
-            theme={initialTheme}
-            position="bottom-right"
-            toastOptions={{
-              style: {
-                background: initialTheme === "light" ? "#ffffff" : "#121214",
-                color: initialTheme === "light" ? "#17171a" : "#f4f4f5",
-                border: initialTheme === "light" ? "1px solid rgba(23,23,26,0.1)" : "1px solid rgba(244,244,245,0.12)",
-              },
-            }}
-          />
-        </AuthProvider>
-        <Scripts />
-      </body>
-    </html>
-  ),
+  component: RootDocument,
 });

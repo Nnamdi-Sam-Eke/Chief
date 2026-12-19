@@ -21,6 +21,8 @@ function OrbPage() {
   const suppressClickRef = useRef(false);
   const orbRef = useRef<HTMLButtonElement>(null);
 
+  <div style={{ color: "red", fontSize: 24 }}>ORB TEST</div>
+
   const setPassthroughForPosition = (clientX: number, clientY: number) => {
     if (!window.chief || dragRef.current) return;
     const orb = orbRef.current;
@@ -50,6 +52,7 @@ function OrbPage() {
       bodyStyle.background = prevBody;
     };
   }, []);
+  
 
   return (
     <div
@@ -120,5 +123,7 @@ function OrbPage() {
         <PresenceOrb state={presence} className="size-16" />
       </button>
     </div>
+  
   );
+
 }
