@@ -88,7 +88,8 @@ void main() {
   col += u_accent * (ring1 * 0.75 + ring2 * 0.5);
 
   float alpha = clamp(sphere + halo * 0.9 + ring1 + ring2, 0.0, 1.0);
-  // Pre-multiplied aesthetic for crisp transparent Electron / dark canvas compositing
+  // True premultiplied alpha so transparent Electron windows never render halos or white squares
+  col = clamp(col, vec3(0.0), vec3(alpha));
   outColor = vec4(col, alpha);
 }`;
 
@@ -208,16 +209,22 @@ export function NeuralOrb({
     canvas.width = width;
     canvas.height = height;
 
-    const gl = canvas.getContext("webgl2", {
-      alpha: true,
-      premultipliedAlpha: false,
-      antialias: true,
-    });
+    let gl: WebGL2RenderingContext | null = null;
+    try {
+      gl = canvas.getContext("webgl2", {
+        alpha: true,
+        premultipliedAlpha: true,
+        antialias: true,
+        preserveDrawingBuffer: false,
+      });
+    } catch {
+      gl = null;
+    }
 
-    if (!gl) {
+    const startFallback = () => {
       const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      let raf = 0;
+      if (!ctx) return () => {};
+      let fallbackRaf = 0;
       const start = performance.now();
       const renderFallback = (now: number) => {
         const current = stateRef.current;
@@ -230,10 +237,14 @@ export function NeuralOrb({
             ? sampleAudioLevel(current)
             : autonomousLevel;
         drawFallbackCanvas(ctx, width, height, t, level, current);
-        if (!reduced) raf = requestAnimationFrame(renderFallback);
+        if (!reduced) fallbackRaf = requestAnimationFrame(renderFallback);
       };
-      raf = requestAnimationFrame(renderFallback);
-      return () => cancelAnimationFrame(raf);
+      fallbackRaf = requestAnimationFrame(renderFallback);
+      return () => cancelAnimationFrame(fallbackRaf);
+    };
+
+    if (!gl) {
+      return startFallback();
     }
 
     const vert = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
@@ -263,11 +274,19 @@ export function NeuralOrb({
     gl.useProgram(program);
     gl.viewport(0, 0, width, height);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     let raf = 0;
     let smoothedLevel = 0.08;
+    let stopFallback: (() => void) | null = null;
     const start = performance.now();
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      cancelAnimationFrame(raf);
+      stopFallback = startFallback();
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
 
     const frame = (now: number) => {
       const current = stateRef.current;
@@ -301,6 +320,8 @@ export function NeuralOrb({
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      stopFallback?.();
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       gl.deleteBuffer(buf);
       gl.deleteProgram(program);
       gl.deleteShader(vert);

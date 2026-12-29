@@ -90,6 +90,15 @@
     min-height: 100dvh;
   }
 
+  html.orb-document,
+  html.orb-document body,
+  body.orb-document {
+    background: transparent !important;
+    background-color: transparent !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;

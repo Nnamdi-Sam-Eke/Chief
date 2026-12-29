@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chief Orb</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent !important;
+        background-color: transparent !important;
+        user-select: none;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      button {
+        position: relative;
+        width: 124px;
+        height: 124px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        cursor: grab;
+        touch-action: none;
+        outline: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      button:active {
+        cursor: grabbing;
+      }
+      canvas {
+        position: relative;
+        width: 96px;
+        height: 96px;
+      }
+      svg.rings {
+        position: absolute;
+        inset: 0;
+        width: 124px;
+        height: 124px;
+        color: rgba(125, 211, 252, 0.48);
+        pointer-events: none;
+      }
+      .spin-slow {
+        transform-origin: 100px 100px;
+        animation: spin 28s linear infinite;
+      }
+      .spin-mid {
+        transform-origin: 100px 100px;
+        animation: spin-rev 16s linear infinite;
+      }
+      .spin-inner {
+        transform-origin: 100px 100px;
+        animation: spin 22s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes spin-rev {
+        to {
+          transform: rotate(-360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <button
+      id="orbBtn"
+      type="button"
+      aria-label="Open Chief (drag to move, right-click for menu)"
+      title="Drag to move · Click to open Chief (Ctrl+Shift+C) · Right-click for menu"
+    >
+      <svg class="rings" viewBox="0 0 200 200" aria-hidden="true">
+        <circle
+          cx="100"
+          cy="100"
+          r="92"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="0.8"
+          stroke-dasharray="3 7"
+          class="spin-slow"
+        />
+        <circle
+          cx="100"
+          cy="100"
+          r="83"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+          stroke-dasharray="48 24 14 28"
+          opacity="0.75"
+          class="spin-mid"
+        />
+        <circle
+          cx="100"
+          cy="100"
+          r="74"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="0.7"
+          stroke-dasharray="2 10"
+          opacity="0.55"
+          class="spin-inner"
+        />
+      </svg>
+      <canvas id="orbCanvas"></canvas>
+    </button>
+
+    <script>
+      (function () {
+        const btn = document.getElementById("orbBtn");
+        const canvas = document.getElementById("orbCanvas");
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const size = Math.round(96 * dpr);
+        canvas.width = size;
+        canvas.height = size;
+
+        function startCanvas2D() {
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          const start = performance.now();
+          function draw(now) {
+            const t = (now - start) * 0.001;
+            const pulse = 1 + Math.sin(t * 1.15) * 0.06;
+            ctx.clearRect(0, 0, size, size);
+            const cx = size / 2;
+            const cy = size / 2;
+            const r = size * 0.34 * pulse;
+            const g = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.4);
+            g.addColorStop(0, "rgba(180, 235, 255, 0.92)");
+            g.addColorStop(0.45, "rgba(42, 132, 238, 0.68)");
+            g.addColorStop(0.75, "rgba(18, 46, 102, 0.25)");
+            g.addColorStop(1, "rgba(10, 24, 60, 0)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(t * 0.8);
+            ctx.strokeStyle = "rgba(130, 210, 255, 0.72)";
+            ctx.lineWidth = Math.max(1.2, size * 0.012);
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 1.12, 0, Math.PI * 0.82);
+            ctx.stroke();
+            ctx.rotate(-t * 1.45);
+            ctx.strokeStyle = "rgba(56, 152, 245, 0.5)";
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 1.24, Math.PI * 0.3, Math.PI * 1.12);
+            ctx.stroke();
+            ctx.restore();
+            requestAnimationFrame(draw);
+          }
+          requestAnimationFrame(draw);
+        }
+
+        const vertSrc = `#version 300 es
+in vec2 a_pos;
+out vec2 v_uv;
+void main() {
+  v_uv = a_pos * 0.5 + 0.5;
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+}`;
+
+        const fragSrc = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 outColor;
+uniform float u_time;
+uniform float u_level;
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < 5; i++) {
+    v += a * noise(p);
+    p = rot * p * 2.05;
+    a *= 0.5;
+  }
+  return v;
+}
+void main() {
+  vec2 uv = (v_uv - 0.5) * 2.25;
+  float r = length(uv);
+  float angle = atan(uv.y, uv.x);
+  float t = u_time * 0.78;
+  float wobble = fbm(vec2(cos(angle) * 1.4 + t * 0.45, sin(angle) * 1.4 - t * 0.35));
+  float pulse = 0.72 + u_level * 0.14 + (wobble - 0.5) * (0.09 + u_level * 0.16);
+  float halo = exp(-max(0.0, r - pulse * 0.78) * 3.8) * (0.38 + u_level * 0.32);
+  vec2 q = uv * (1.8 - u_level * 0.25);
+  float f1 = fbm(q + vec2(t * 0.35, -t * 0.28));
+  float f2 = fbm(q * 1.6 - vec2(t * 0.22, t * 0.42) + f1 * 1.8);
+  float web = pow(abs(sin(f2 * 10.0 + angle * 2.0 - t * 1.3)), 6.0);
+  float ring1 = smoothstep(0.025, 0.0, abs(r - (pulse + 0.08))) * smoothstep(0.1, 0.9, sin(angle * 3.0 + t * 1.8));
+  float ring2 = smoothstep(0.018, 0.0, abs(r - (pulse + 0.17))) * smoothstep(0.35, 1.0, sin(angle * 2.0 - t * 1.1));
+  float sphere = smoothstep(pulse + 0.02, pulse - 0.03, r);
+  float fresnel = pow(clamp(r / max(pulse, 0.001), 0.0, 1.0), 2.4);
+  float coreGlow = exp(-r * r * 2.2) * (0.7 + u_level * 0.4);
+  vec3 cA = vec3(0.07, 0.18, 0.38);
+  vec3 cB = vec3(0.16, 0.48, 0.88);
+  vec3 acc = vec3(0.46, 0.78, 1.0);
+  vec3 inner = mix(cA, cB, f2) + acc * web * (0.55 + u_level * 0.65) + acc * fresnel * 0.65 + vec3(0.95, 0.98, 1.0) * coreGlow * 0.35;
+  vec3 col = inner * sphere + mix(cB, acc, 0.5) * halo + acc * (ring1 * 0.75 + ring2 * 0.5);
+  float alpha = clamp(sphere + halo * 0.9 + ring1 + ring2, 0.0, 1.0);
+  col = clamp(col, vec3(0.0), vec3(alpha));
+  outColor = vec4(col, alpha);
+}`;
+
+        let gl = null;
+        try {
+          gl = canvas.getContext("webgl2", {
+            alpha: true,
+            premultipliedAlpha: true,
+            antialias: true,
+          });
+        } catch {
+          gl = null;
+        }
+        if (!gl) {
+          startCanvas2D();
+        } else {
+          const vs = gl.createShader(gl.VERTEX_SHADER);
+          gl.shaderSource(vs, vertSrc);
+          gl.compileShader(vs);
+          const fs = gl.createShader(gl.FRAGMENT_SHADER);
+          gl.shaderSource(fs, fragSrc);
+          gl.compileShader(fs);
+          const prog = gl.createProgram();
+          gl.attachShader(prog, vs);
+          gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+            startCanvas2D();
+          } else {
+            const buf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+            const loc = gl.getAttribLocation(prog, "a_pos");
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+            const uTime = gl.getUniformLocation(prog, "u_time");
+            const uLevel = gl.getUniformLocation(prog, "u_level");
+            gl.useProgram(prog);
+            gl.viewport(0, 0, size, size);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            let stopped = false;
+            canvas.addEventListener("webglcontextlost", function (e) {
+              e.preventDefault();
+              stopped = true;
+              startCanvas2D();
+            });
+            const start = performance.now();
+            function frame(now) {
+              if (stopped) return;
+              const t = (now - start) * 0.001;
+              const level = 0.16 + Math.sin(t * 1.05) * 0.09 + Math.cos(t * 2.15 + 0.6) * 0.05;
+              gl.clearColor(0, 0, 0, 0);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+              gl.uniform1f(uTime, t);
+              gl.uniform1f(uLevel, level);
+              gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+              requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+          }
+        }
+
+        let drag = null;
+        let suppressClick = false;
+        function updatePassthrough(clientX, clientY) {
+          if (!window.chief || drag) return;
+          const r = btn.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const over = (clientX - cx) ** 2 + (clientY - cy) ** 2 <= (r.width / 2) ** 2;
+          window.chief.setMousePassthrough(!over);
+        }
+        window.addEventListener("mousemove", (e) => updatePassthrough(e.clientX, e.clientY));
+        btn.addEventListener("click", () => {
+          if (suppressClick) {
+            suppressClick = false;
+            return;
+          }
+          window.chief?.openMain();
+        });
+        btn.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          window.chief?.setMousePassthrough(false);
+          window.chief?.showOrbMenu();
+        });
+        btn.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0 || !window.chief) return;
+          suppressClick = false;
+          const b = window.chief.getBounds();
+          drag = { sx: e.screenX, sy: e.screenY, x: b.x, y: b.y, moved: false };
+          window.chief.setMousePassthrough(false);
+          btn.setPointerCapture(e.pointerId);
+        });
+        btn.addEventListener("pointermove", (e) => {
+          if (!drag || !window.chief) return;
+          const dx = e.screenX - drag.sx;
+          const dy = e.screenY - drag.sy;
+          if (Math.hypot(dx, dy) > 4) drag.moved = true;
+          window.chief.moveTo(drag.x + dx, drag.y + dy);
+        });
+        btn.addEventListener("pointerup", (e) => {
+          if (!drag) return;
+          suppressClick = drag.moved;
+          if (btn.hasPointerCapture(e.pointerId)) btn.releasePointerCapture(e.pointerId);
+          drag = null;
+          updatePassthrough(e.clientX, e.clientY);
+        });
+        btn.addEventListener("pointercancel", () => {
+          window.chief?.setMousePassthrough(true);
+          drag = null;
+          suppressClick = false;
+        });
+      })();
+    </script>
+  </body>
+</html>

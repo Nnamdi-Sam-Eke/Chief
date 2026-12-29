@@ -41,15 +41,19 @@ function OrbPage() {
   // window (see electron/main.js) — only the orb itself should be visible,
   // not a page background. Also works cleanly when opened in a normal browser tab.
   useLayoutEffect(() => {
-    const { style } = document.documentElement;
-    const bodyStyle = document.body.style;
-    const prevHtml = style.background;
-    const prevBody = bodyStyle.background;
-    style.background = "transparent";
-    bodyStyle.background = "transparent";
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtml = html.style.background;
+    const prevBody = body.style.background;
+    html.classList.add("orb-document");
+    body.classList.add("orb-document");
+    html.style.background = "transparent";
+    body.style.background = "transparent";
     return () => {
-      style.background = prevHtml;
-      bodyStyle.background = prevBody;
+      html.classList.remove("orb-document");
+      body.classList.remove("orb-document");
+      html.style.background = prevHtml;
+      body.style.background = prevBody;
     };
   }, []);
 

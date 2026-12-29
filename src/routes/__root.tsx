@@ -1,5 +1,11 @@
 import { Component, type ReactNode, useEffect, useState } from "react";
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  HeadContent,
+  Outlet,
+  Scripts,
+  useRouterState,
+} from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { AppShell } from "@/components/shell/app-shell";
@@ -60,6 +66,9 @@ function getSafeTheme(): ThemePreference {
 
 function RootDocument() {
   const [theme, setTheme] = useState<ThemePreference>("dark");
+  const isOrbRoute = useRouterState({
+    select: (state) => state.location.pathname === "/orb",
+  });
 
   useEffect(() => {
     const resolved = getSafeTheme();
@@ -72,31 +81,41 @@ function RootDocument() {
   }, []);
 
   return (
-    <html lang="en" className="antialiased" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={isOrbRoute ? "antialiased orb-document" : "antialiased"}
+      style={isOrbRoute ? { background: "transparent", backgroundColor: "transparent" } : undefined}
+      suppressHydrationWarning
+    >
       <head>
         <HeadContent />
       </head>
-      <body className="bg-bg text-fg">
+      <body
+        className={isOrbRoute ? "orb-document bg-transparent text-fg" : "bg-bg text-fg"}
+        style={isOrbRoute ? { background: "transparent", backgroundColor: "transparent" } : undefined}
+      >
         <RootErrorBoundary>
           <PreviewHostBridge />
           <AuthProvider>
             <AppShell>
               <Outlet />
             </AppShell>
-            <Toaster
-              theme={theme}
-              position="bottom-right"
-              toastOptions={{
-                style: {
-                  background: theme === "light" ? "#ffffff" : "#121214",
-                  color: theme === "light" ? "#17171a" : "#f4f4f5",
-                  border:
-                    theme === "light"
-                      ? "1px solid rgba(23,23,26,0.1)"
-                      : "1px solid rgba(244,244,245,0.12)",
-                },
-              }}
-            />
+            {!isOrbRoute && (
+              <Toaster
+                theme={theme}
+                position="bottom-right"
+                toastOptions={{
+                  style: {
+                    background: theme === "light" ? "#ffffff" : "#121214",
+                    color: theme === "light" ? "#17171a" : "#f4f4f5",
+                    border:
+                      theme === "light"
+                        ? "1px solid rgba(23,23,26,0.1)"
+                        : "1px solid rgba(244,244,245,0.12)",
+                  },
+                }}
+              />
+            )}
           </AuthProvider>
         </RootErrorBoundary>
         <Scripts />

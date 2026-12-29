@@ -29,12 +29,16 @@ const fs = require("node:fs");
 const http = require("node:http");
 const https = require("node:https");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
 const execFileAsync = promisify(execFile);
 
 const APP_URL = process.env.CHIEF_APP_URL || "https://chief-rho.vercel.app";
 const APP_ORIGIN = new URL(APP_URL).origin;
 const APP_ROOT = path.resolve(__dirname, "..");
+const LOCAL_ORB_PATH = path.join(__dirname, "orb.html");
+const LOCAL_ORB_URL = pathToFileURL(LOCAL_ORB_PATH).href;
+const USE_LOCAL_ORB = process.env.CHIEF_LOCAL_ORB === "1";
 // Large enough for the 96px WebGL2 orb plus its outer rotating HUD rings without clipping.
 const ORB_SIZE = 148;
 const GLOBAL_SHORTCUT = "CommandOrControl+Shift+C";
@@ -84,11 +88,9 @@ function scheduleOrbPositionSave(pos) {
 function isTrustedAppSender(event) {
   try {
     const frame = event.senderFrame;
-    return Boolean(
-      frame &&
-        frame === event.sender.mainFrame &&
-        new URL(frame.url).origin === APP_ORIGIN,
-    );
+    if (!frame || frame !== event.sender.mainFrame) return false;
+    if (frame.url === LOCAL_ORB_URL && isOrbSender(event)) return true;
+    return new URL(frame.url).origin === APP_ORIGIN;
   } catch {
     return false;
   }
@@ -302,6 +304,7 @@ function getInitialOrbPosition(settings) {
 function createOrbWindow(initialSettings) {
   const pos = getInitialOrbPosition(initialSettings);
   orbReady = false;
+  let loadedLocalFallback = false;
   orbWindow = new BrowserWindow({
     width: ORB_SIZE,
     height: ORB_SIZE,
@@ -310,6 +313,7 @@ function createOrbWindow(initialSettings) {
     show: false,
     frame: false,
     transparent: true,
+    thickFrame: false,
     backgroundColor: "#00000000",
     alwaysOnTop: true,
     resizable: false,
@@ -321,12 +325,32 @@ function createOrbWindow(initialSettings) {
       // setPermissionRequestHandler below, never by relaxing isolation.
       contextIsolation: true,
       nodeIntegration: false,
+      backgroundThrottling: false,
     },
   });
   orbWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   // Forward mouse movement so the renderer enables interaction only over the
   // orb and its HUD rings; transparent corners remain click-through.
   orbWindow.setIgnoreMouseEvents(true, { forward: true });
+
+  const injectTransparency = () => {
+    if (!orbWindow || orbWindow.isDestroyed()) return;
+    void orbWindow.webContents
+      .insertCSS(
+        "html, body, #root, #app { background: transparent !important; background-color: transparent !important; min-height: 0 !important; overflow: hidden !important; }",
+      )
+      .catch(() => {});
+  };
+  orbWindow.webContents.on("dom-ready", injectTransparency);
+  orbWindow.webContents.on("did-finish-load", injectTransparency);
+
+  const loadLocalFallbackOrb = (reason) => {
+    if (loadedLocalFallback || !orbWindow || orbWindow.isDestroyed()) return;
+    loadedLocalFallback = true;
+    console.warn(`[chief-shell] Using local orb fallback (${reason}).`);
+    void orbWindow.loadFile(LOCAL_ORB_PATH);
+  };
+
   orbWindow.once("ready-to-show", () => {
     orbReady = true;
     if (!isQuitting && backgroundPresenceEnabled && (!mainWindow || !mainWindow.isVisible())) {
@@ -337,12 +361,23 @@ function createOrbWindow(initialSettings) {
     "did-fail-load",
     (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
       if (!isMainFrame || errorCode === -3) return;
-      const message = `Could not load the desktop orb from ${validatedURL}: ${errorDescription} (${errorCode}).`;
-      console.error(`[chief-shell] ${message}`);
-      dialog.showErrorBox("Chief orb could not load", message);
+      console.error(
+        `[chief-shell] Could not load orb from ${validatedURL}: ${errorDescription} (${errorCode}).`,
+      );
+      loadLocalFallbackOrb(`load error ${errorCode}`);
     },
   );
-  orbWindow.loadURL(`${APP_URL}/orb`);
+  orbWindow.webContents.on("render-process-gone", (_event, details) => {
+    console.error(`[chief-shell] Orb renderer exited: ${details.reason}`);
+    loadLocalFallbackOrb(details.reason);
+  });
+
+  if (USE_LOCAL_ORB) {
+    loadedLocalFallback = true;
+    void orbWindow.loadFile(LOCAL_ORB_PATH);
+  } else {
+    void orbWindow.loadURL(`${APP_URL}/orb`);
+  }
   orbWindow.on("closed", () => {
     orbWindow = null;
     orbReady = false;
