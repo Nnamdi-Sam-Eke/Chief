@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 // desktop privacy settings/context.
 contextBridge.exposeInMainWorld("chief", {
   openMain: () => ipcRenderer.send("open-main"),
+  openDemo: () => ipcRenderer.send("open-demo"),
   closeToOrb: () => ipcRenderer.send("close-to-orb"),
   quitApp: () => ipcRenderer.send("quit-app"),
   showOrbMenu: () => ipcRenderer.send("orb-show-menu"),

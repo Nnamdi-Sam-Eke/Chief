@@ -61,6 +61,10 @@ export function getBearerToken(): string | null {
   }
 }
 
+export function clearBearerToken(): void {
+  setBearerToken(null);
+}
+
 function setBearerToken(token: string | null): void {
   if (typeof window === "undefined") return;
   try {

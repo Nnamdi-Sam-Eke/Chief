@@ -46,9 +46,17 @@ export function getNativeSpeechRecognitionConstructor(): NativeSpeechRecognition
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+function isUnsafeLocalSpeechRuntime(): boolean {
+  if (typeof window === "undefined") return false;
+  if ("chief" in window && Boolean((window as { chief?: unknown }).chief)) return true;
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent ?? "" : "";
+  return /HeadlessChrome|Electron/i.test(ua);
+}
+
 export function supportsLocalSpeech(
   Ctor: NativeSpeechRecognitionConstructor | null,
 ): Ctor is LocalSpeechRecognitionConstructor {
+  if (isUnsafeLocalSpeechRuntime()) return false;
   return Boolean(
     Ctor?.available && Ctor.install && Ctor.prototype && "processLocally" in Ctor.prototype,
   );

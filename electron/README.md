@@ -33,6 +33,9 @@ is unavailable. A packaged app should use a deployed `CHIEF_APP_URL`.
   quick menu.
 - **Ctrl+Shift+C (Cmd+Shift+C on macOS)**: opens/focuses Chief on the desktop,
   or closes back to the orb if Chief is already focused.
+- **Open Guest Demo**: opens `/demo` directly in the desktop window from the
+  tray menu, the orb right-click menu, Settings, or the sign-in screen, using
+  the dedicated guest demo account without touching real accounts.
 - **Close to Orb**: destroys the main window to free memory while keeping the
   floating orb and tray icon active. Available from the sidebar, Settings, tray
   menu, and orb right-click menu.

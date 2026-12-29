@@ -5,6 +5,7 @@ declare global {
   interface Window {
     chief?: {
       openMain: () => void;
+      openDemo: () => void;
       closeToOrb: () => void;
       quitApp: () => void;
       showOrbMenu: () => void;

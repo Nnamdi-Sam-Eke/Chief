@@ -376,7 +376,7 @@ function createOrbWindow(initialSettings) {
     loadedLocalFallback = true;
     void orbWindow.loadFile(LOCAL_ORB_PATH);
   } else {
-    void orbWindow.loadURL(`${APP_URL}/orb`);
+    void orbWindow.loadURL(buildAppUrl("/orb"));
   }
   orbWindow.on("closed", () => {
     orbWindow = null;
@@ -385,10 +385,19 @@ function createOrbWindow(initialSettings) {
   if (!backgroundPresenceEnabled) orbWindow.hide();
 }
 
-function showMainWindow() {
+function buildAppUrl(targetPath = "/") {
+  const safePath = targetPath === "/demo" || targetPath === "/orb" ? targetPath : "/";
+  return new URL(safePath, APP_ORIGIN).toString();
+}
+
+function openMainAtPath(targetPath = "/", options = { navigateIfOpen: false }) {
   if (isQuitting) return;
+  const targetUrl = buildAppUrl(targetPath);
   setOrbVisible(false);
   if (mainWindow && !mainWindow.isDestroyed()) {
+    if (options.navigateIfOpen && mainWindow.webContents.getURL() !== targetUrl) {
+      void mainWindow.loadURL(targetUrl);
+    }
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
@@ -403,7 +412,7 @@ function showMainWindow() {
       nodeIntegration: false,
     },
   });
-  mainWindow.loadURL(APP_URL);
+  void mainWindow.loadURL(targetUrl);
   mainWindow.on("hide", () => {
     if (!isQuitting) setOrbVisible(backgroundPresenceEnabled);
   });
@@ -411,6 +420,14 @@ function showMainWindow() {
     mainWindow = null;
     if (!isQuitting) setOrbVisible(backgroundPresenceEnabled);
   });
+}
+
+function showMainWindow() {
+  openMainAtPath("/", { navigateIfOpen: false });
+}
+
+function openDemo() {
+  openMainAtPath("/demo", { navigateIfOpen: true });
 }
 
 /**
@@ -527,6 +544,7 @@ async function getForegroundAppName() {
 function buildShellMenu() {
   const menu = Menu.buildFromTemplate([
     { label: "Open Chief (Ctrl+Shift+C)", click: showMainWindow },
+    { label: "Open Guest Demo", click: openDemo },
     {
       label: "Close to Orb",
       enabled: Boolean(mainWindow && !mainWindow.isDestroyed()),
@@ -659,6 +677,10 @@ app.whenReady().then(async () => {
   ipcMain.on("open-main", (event) => {
     if (!isTrustedAppSender(event)) return;
     showMainWindow();
+  });
+  ipcMain.on("open-demo", (event) => {
+    if (!isTrustedAppSender(event)) return;
+    openDemo();
   });
   ipcMain.on("close-to-orb", (event) => {
     if (!isTrustedAppSender(event)) return;

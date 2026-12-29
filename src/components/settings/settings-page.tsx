@@ -527,6 +527,14 @@ export function SettingsPage() {
                 type="button"
                 size="sm"
                 variant="outline"
+                onClick={() => window.chief?.openDemo()}
+              >
+                Open Guest Demo
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
                 onClick={() => window.chief?.closeToOrb()}
               >
                 Close to orb

@@ -1,25 +1,63 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { PresenceOrb } from "@/components/presence/orb";
 import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth/client";
+import { authClient, authEnabled, clearBearerToken } from "@/lib/auth/client";
 import { resetDemoWorld } from "@/lib/auth/demo";
 import { DEMO_EMAIL, DEMO_NAME, DEMO_PASSWORD } from "@/lib/auth/demo-config";
+import { sampleWorld } from "@/lib/companion/seed";
+import { useCompanion } from "@/lib/companion/store";
 
 export const Route = createFileRoute("/demo")({ component: DemoPage });
 
+const PRE_DEMO_SIGNOUT_TIMEOUT_MS = 2000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(null), ms);
+    void promise
+      .then((value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      })
+      .catch(() => {
+        window.clearTimeout(timer);
+        resolve(null);
+      });
+  });
+}
+
+function isMissingAccountError(error: { code?: string; status?: number; message?: string }): boolean {
+  const code = (error.code ?? "").toUpperCase();
+  const message = (error.message ?? "").toLowerCase();
+  return (
+    error.status === 401 ||
+    error.status === 404 ||
+    code.includes("INVALID_EMAIL_OR_PASSWORD") ||
+    code.includes("USER_NOT_FOUND") ||
+    code.includes("INVALID_CREDENTIALS") ||
+    message.includes("invalid email or password") ||
+    message.includes("user not found")
+  );
+}
+
+function isAlreadyExistsError(error: { code?: string; status?: number; message?: string }): boolean {
+  const code = (error.code ?? "").toUpperCase();
+  const message = (error.message ?? "").toLowerCase();
+  return (
+    error.status === 422 ||
+    code.includes("USER_ALREADY_EXISTS") ||
+    code.includes("ALREADY_EXISTS") ||
+    message.includes("already exists")
+  );
+}
+
 /**
- * This used to be a fully static, hand-built mockup of the app (fake nav,
- * local-only useState for "projects"/"memories", no chat, no voice). That
- * meant it couldn't actually be used to test whether the real product
- * worked. This replaces it with a real signed-in session: "Continue to
- * demo" signs the browser in as one dedicated demo account (creating it the
- * first time), resets that account's world to a fresh populated seed, and
- * sends you into the ACTUAL app — Command, Talk (chat + voice both really
- * work), World, Work, Memory, Settings, all of it, exactly like signing in
- * for real. See demo-config.ts for the trade-off that comes with a
- * client-visible shared password.
+ * Real signed-in Guest Demo flow shared by both web and Electron desktop shell:
+ * signs in as one dedicated demo account (creating it on first visit), resets
+ * only that demo account's world to a fresh populated seed, and enters the
+ * actual app (Command, Talk, World, Work, Missions, Pilot, Memory, Settings).
  */
 function DemoPage() {
   const [status, setStatus] = useState<"idle" | "starting" | "error">("idle");
@@ -29,24 +67,71 @@ function DemoPage() {
     setStatus("starting");
     setError(null);
     try {
+      // When auth is disabled (local offline dev), seed the sample world locally
+      // without attempting a Better Auth sign-in against an inactive auth server.
+      if (!authEnabled) {
+        const state = useCompanion.getState();
+        const fresh = sampleWorld(DEMO_NAME);
+        state.importWorld({
+          ...fresh,
+          ambientModeEnabled: state.ambientModeEnabled,
+          launchOnStartup: state.launchOnStartup,
+          screenContextEnabled: state.screenContextEnabled,
+          localFileAccessEnabled: state.localFileAccessEnabled,
+          activeWindowAwarenessEnabled: state.activeWindowAwarenessEnabled,
+          alwaysListening: state.alwaysListening,
+          ambientNudgesEnabled: state.ambientNudgesEnabled,
+          tabIdlePromptsEnabled: state.tabIdlePromptsEnabled,
+        });
+        window.location.replace("/");
+        return;
+      }
+
+      // Drop any active session/bearer token first so opening Guest Demo from
+      // the Electron tray or orb menu while signed in switches identity cleanly.
+      clearBearerToken();
+      await withTimeout(authClient.signOut(), PRE_DEMO_SIGNOUT_TIMEOUT_MS);
+      clearBearerToken();
+
       const signInResult = await authClient.signIn.email({
         email: DEMO_EMAIL,
         password: DEMO_PASSWORD,
       });
+
       if (signInResult.error) {
-        // First-ever demo visit: the account doesn't exist yet. Sign-up signs
-        // the browser in immediately on success, same as sign-in would.
+        if (!isMissingAccountError(signInResult.error)) {
+          setError(signInResult.error.message || "Couldn't sign in to the guest demo.");
+          setStatus("error");
+          return;
+        }
+
+        // First-ever demo visit: create the dedicated demo account and sign in.
         const signUpResult = await authClient.signUp.email({
           name: DEMO_NAME,
           email: DEMO_EMAIL,
           password: DEMO_PASSWORD,
         });
         if (signUpResult.error) {
-          setError(signUpResult.error.message || "Couldn't start the demo.");
-          setStatus("error");
-          return;
+          if (isAlreadyExistsError(signUpResult.error)) {
+            const retrySignIn = await authClient.signIn.email({
+              email: DEMO_EMAIL,
+              password: DEMO_PASSWORD,
+            });
+            if (retrySignIn.error) {
+              setError(retrySignIn.error.message || "Couldn't sign in to the guest demo.");
+              setStatus("error");
+              return;
+            }
+          } else {
+            setError(signUpResult.error.message || "Couldn't start the demo.");
+            setStatus("error");
+            return;
+          }
         }
       }
+
+      // Allow session cookie/bearer state to settle before resetting the demo row.
+      await withTimeout(authClient.getSession(), PRE_DEMO_SIGNOUT_TIMEOUT_MS);
 
       const reset = await resetDemoWorld();
       if (!reset.ok) {
@@ -55,8 +140,7 @@ function DemoPage() {
         return;
       }
 
-      // Hard navigation, not router.navigate(): the session cookie just
-      // changed and SSR/the auth client need a fresh load to pick it up.
+      // Hard navigation ensures SSR and auth hooks boot cleanly with the demo session.
       window.location.replace("/");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Couldn't start the demo.");
@@ -81,7 +165,7 @@ function DemoPage() {
           <h1 className="mt-2 font-display text-3xl">Try the whole thing</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             This isn't a mockup — it's the actual app, including chat, voice, and your World,
-            running on a dedicated demo account. It starts fresh and populated every time.
+            running on a dedicated demo account. Works the same on web and the desktop shell.
           </p>
         </div>
 
@@ -94,10 +178,22 @@ function DemoPage() {
           </p>
         )}
 
-        <Button className="mt-6 w-full" disabled={status === "starting"} onClick={() => void startDemo()}>
+        <Button
+          className="mt-6 w-full"
+          disabled={status === "starting"}
+          onClick={() => void startDemo()}
+        >
           {status === "starting" ? "Setting up your demo…" : "Continue to demo"}
           {status !== "starting" && <ArrowRight />}
         </Button>
+
+        <Link
+          to={authEnabled ? "/login" : "/"}
+          className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[var(--radius-md)] text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+        >
+          <ArrowLeft className="size-3.5" />
+          {authEnabled ? "Back to sign in" : "Back to Chief"}
+        </Link>
 
         <div className="mt-5 flex items-start gap-2 text-xs text-subtle">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />

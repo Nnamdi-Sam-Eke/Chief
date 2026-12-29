@@ -862,7 +862,7 @@ function getSerovalPlugins(routerPlugins) {
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-cmjWVsJk.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-DEgni59Q.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -884,55 +884,55 @@ async function getStartManifest(matchedRoutes) {
 var manifest = {
 	"048e8789dd53c633a2d8c0baf481d3ed1855191d5394840a8b77d79bef11aec8": {
 		functionName: "getGoogleCalendarStatus_createServerFn_handler",
-		importer: () => import("./google-oauth-DlUy2xSj.mjs")
+		importer: () => import("./google-oauth-Dio0cwJ3.mjs")
 	},
 	"49d3036fcb948c5e93687304643f910b3a5eb34fa06cdcb9eb8d5d249911533f": {
 		functionName: "savePushSubscription_createServerFn_handler",
-		importer: () => import("./persist-C_UQfyPj.mjs")
+		importer: () => import("./persist-Bde6ZBgg.mjs")
 	},
 	"4eb1ca8b90f097fc055dcd621ca7f05bdc16de17733040507f797e5ecfc7ca94": {
 		functionName: "loadCompanionWorld_createServerFn_handler",
-		importer: () => import("./persist--cWIQxGb.mjs")
+		importer: () => import("./persist-Drs4qltZ.mjs")
 	},
 	"52c48c30ae49de29b691f3dcb4d708832da08d012e1877da98414147c675382b": {
 		functionName: "resetDemoWorld_createServerFn_handler",
-		importer: () => import("./demo-7X7XqmW6.mjs")
+		importer: () => import("./demo-BQ-HRM6G.mjs")
 	},
 	"8950127d6453d5e06d2d507617e2085df510323a4d43fb7a79098fad89e6dfae": {
 		functionName: "getModelRouterStatus_createServerFn_handler",
-		importer: () => import("./model-router-BPRYFWeW.mjs")
+		importer: () => import("./model-router-BmmHAj-2.mjs")
 	},
 	"9461a7c979375bc280e2fd022b0272059778f461c4f9eb45a0da5b64eb0bee32": {
 		functionName: "removePushSubscription_createServerFn_handler",
-		importer: () => import("./persist-C_UQfyPj.mjs")
+		importer: () => import("./persist-Bde6ZBgg.mjs")
 	},
 	"9f9c4ce9750afc002129b5cb26d6fa72d7aa8d66bb11db6b7f58446cfd98a6d1": {
 		functionName: "createMissionPlan_createServerFn_handler",
-		importer: () => import("./missions-_2Hjxema.mjs")
+		importer: () => import("./missions-CLeUWEur.mjs")
 	},
 	"a1ba7e427effd06fc8eb13de35ae135ea6285ce6bd9615872abc604f1a594daa": {
 		functionName: "sendDraftedEmail_createServerFn_handler",
-		importer: () => import("./send-email-DPA8feFA.mjs")
+		importer: () => import("./send-email-DuDcpoyE.mjs")
 	},
 	"a9ea6aa6844e8ad41c163c119ff6b3f7868f3fb568dd63af378eaebdd00561ae": {
 		functionName: "transcribeAudio_createServerFn_handler",
-		importer: () => import("./transcribe-CCy7zMCw.mjs")
+		importer: () => import("./transcribe-CnuC_3Tk.mjs")
 	},
 	"bccc8b95ca69566102a4fb34215fba74e0cbdafbeff4df7cbb9bfd0e36918e89": {
 		functionName: "runMissionStep_createServerFn_handler",
-		importer: () => import("./missions-_2Hjxema.mjs")
+		importer: () => import("./missions-CLeUWEur.mjs")
 	},
 	"c5365fe2066c8c57fc2b2c685950eb2cf86f80c435f904bcad5c1713bf71c141": {
 		functionName: "saveCompanionWorld_createServerFn_handler",
-		importer: () => import("./persist--cWIQxGb.mjs")
+		importer: () => import("./persist-Drs4qltZ.mjs")
 	},
 	"e4dddaf3210233eb4534aaac66e92d5f684b5b2d3c5f93a981f9cac331df0d83": {
 		functionName: "getCalendarBriefing_createServerFn_handler",
-		importer: () => import("./google-oauth-DlUy2xSj.mjs")
+		importer: () => import("./google-oauth-Dio0cwJ3.mjs")
 	},
 	"f2de903732c2e7f5054b721d469f472d88d4e14def0b9ed4a0c57babb1212f9f": {
 		functionName: "disconnectGoogleCalendar_createServerFn_handler",
-		importer: () => import("./google-oauth-DlUy2xSj.mjs")
+		importer: () => import("./google-oauth-Dio0cwJ3.mjs")
 	}
 };
 async function getServerFnById(id, access) {
@@ -2102,7 +2102,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-DqZQbNTc.mjs").then((n) => n.t),
+		import("./router-Bm2ghBHO.mjs").then((n) => n.t),
 		import("./start-COmmreO7.mjs"),
 		import("./empty-plugin-adapters-CeyhLWeJ.mjs")
 	]);
