@@ -18,6 +18,7 @@ var require_jwa = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var MSG_INVALID_VERIFIER_KEY = "key must be a string or a buffer";
 	var MSG_INVALID_SIGNER_KEY = "key must be a string, a buffer or an object";
 	var supportsKeyObjects = typeof crypto.createPublicKey === "function";
+	var supportsOneShotSign = typeof crypto.sign === "function";
 	if (supportsKeyObjects) {
 		MSG_INVALID_VERIFIER_KEY += " or a KeyObject";
 		MSG_INVALID_SECRET += "or a KeyObject";
@@ -106,16 +107,23 @@ var require_jwa = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			return verifier.verify(publicKey, signature, "base64");
 		};
 	}
+	function isKeyOptions(key) {
+		return typeof key === "object" && key !== null && "key" in key;
+	}
 	function createPSSKeySigner(bits) {
 		return function sign(thing, privateKey) {
 			checkIsPrivateKey(privateKey);
 			thing = normalizeInput(thing);
-			var signer = crypto.createSign("RSA-SHA" + bits);
-			return fromBase64((signer.update(thing), signer.sign({
-				key: privateKey,
-				padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
-				saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST
-			}, "base64")));
+			var options = isKeyOptions(privateKey) ? Object.assign({}, privateKey) : { key: privateKey };
+			options.padding = crypto.constants.RSA_PKCS1_PSS_PADDING;
+			options.saltLength = crypto.constants.RSA_PSS_SALTLEN_DIGEST;
+			var sig;
+			if (supportsOneShotSign) sig = crypto.sign("sha" + bits, Buffer.from(thing), options).toString("base64");
+			else {
+				var signer = crypto.createSign("RSA-SHA" + bits);
+				sig = (signer.update(thing), signer.sign(options, "base64"));
+			}
+			return fromBase64(sig);
 		};
 	}
 	function createPSSKeyVerifier(bits) {

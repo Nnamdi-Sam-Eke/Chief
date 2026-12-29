@@ -1,0 +1,8 @@
+{
+  "name": "Chief",
+  "description": "Chief is a persistent AI operating partner — memory, reasoning, and permissioned action.",
+  "requestFramePermissions": [
+    "microphone",
+    "display-capture"
+  ]
+}

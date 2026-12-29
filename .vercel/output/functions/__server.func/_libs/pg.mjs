@@ -1,4 +1,4 @@
-import { a as __toCommonJS, n as __esmMin, o as __toESM, r as __exportAll, t as __commonJSMin } from "../_runtime.mjs";
+import { a as __requireESM, n as __esmMin, o as __toESM, r as __exportAll, t as __commonJSMin } from "../_runtime.mjs";
 import { createRequire as __createRequire } from "node:module";
 function __require() {
 	const require = __createRequire(import.meta.url);
@@ -2820,17 +2820,8 @@ var require_split2 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 }));
 // node_modules/pgpass/lib/helper.js
 var require_helper = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var path = (/* @__PURE__ */ __require())("path");
-	var Stream = (/* @__PURE__ */ __require())("stream").Stream;
-	var split = require_split2();
-	var util = (/* @__PURE__ */ __require())("util");
-	var defaultPort = 5432;
-	var isWin = process.platform === "win32";
-	var warnStream = process.stderr;
-	var S_IRWXG = 56;
-	var S_IRWXO = 7;
-	var S_IFMT = 61440;
-	var S_IFREG = 32768;
+	var path = (/* @__PURE__ */ __require())("path"), Stream = (/* @__PURE__ */ __require())("stream").Stream, split = require_split2(), util = (/* @__PURE__ */ __require())("util"), defaultPort = 5432, isWin = process.platform === "win32", warnStream = process.stderr;
+	var S_IRWXG = 56, S_IRWXO = 7, S_IFMT = 61440, S_IFREG = 32768;
 	function isRegFile(mode) {
 		return (mode & S_IFMT) == S_IFREG;
 	}
@@ -2967,8 +2958,7 @@ var require_helper = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 // node_modules/pgpass/lib/index.js
 var require_lib$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	(/* @__PURE__ */ __require())("path");
-	var fs = (/* @__PURE__ */ __require())("fs");
-	var helper = require_helper();
+	var fs = (/* @__PURE__ */ __require())("fs"), helper = require_helper();
 	module.exports = function(connInfo, cb) {
 		var file = helper.getFileName();
 		fs.stat(file, function(err, stat) {
@@ -4012,7 +4002,7 @@ var require_client = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var nodeUtils = (/* @__PURE__ */ __require())("util");
 	var Native;
 	try {
-		Native = (init___vite_optional_peer_dep_pg_native_pg(), __toCommonJS(__vite_optional_peer_dep_pg_native_pg_exports));
+		Native = (init___vite_optional_peer_dep_pg_native_pg(), __requireESM(__vite_optional_peer_dep_pg_native_pg_exports));
 	} catch (e) {
 		throw e;
 	}

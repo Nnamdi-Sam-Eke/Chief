@@ -68,6 +68,22 @@ export function blankWorld(name: string): CompanionWorld {
     tabIdlePromptsEnabled: false,
     researchWatches: [],
     createdAt: created,
+    modelRouting: {
+      provider: "auto",
+      allowLocalFallback: true,
+    },
+    pilotActions: [],
+    pilotSettings: {
+      enabled: true,
+      confirmThreshold: "low",
+    },
+    speakerLock: {
+      enabled: false,
+      threshold: 0.8,
+      enrolledSamples: 0,
+      vector: [],
+    },
+    fullDuplexEnabled: false,
   };
 }
 

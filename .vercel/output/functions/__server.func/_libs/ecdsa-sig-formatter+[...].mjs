@@ -65,14 +65,7 @@ var require_param_bytes_for_alg = /* @__PURE__ */ __commonJSMin(((exports, modul
 // node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js
 var require_ecdsa_sig_formatter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var Buffer = require_safe_buffer().Buffer;
-	var getParamBytesForAlg = require_param_bytes_for_alg();
-	var MAX_OCTET = 128;
-	var CLASS_UNIVERSAL = 0;
-	var PRIMITIVE_BIT = 32;
-	var TAG_SEQ = 16;
-	var TAG_INT = 2;
-	var ENCODED_TAG_SEQ = TAG_SEQ | PRIMITIVE_BIT | CLASS_UNIVERSAL << 6;
-	var ENCODED_TAG_INT = TAG_INT | CLASS_UNIVERSAL << 6;
+	var getParamBytesForAlg = require_param_bytes_for_alg(), MAX_OCTET = 128, ENCODED_TAG_SEQ = 48, ENCODED_TAG_INT = 2;
 	function base64Url(base64) {
 		return base64.replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 	}
@@ -89,7 +82,7 @@ var require_ecdsa_sig_formatter = /* @__PURE__ */ __commonJSMin(((exports, modul
 		var offset = 0;
 		if (signature[offset++] !== ENCODED_TAG_SEQ) throw new Error("Could not find expected \"seq\"");
 		var seqLength = signature[offset++];
-		if (seqLength === (MAX_OCTET | 1)) seqLength = signature[offset++];
+		if (seqLength === 129) seqLength = signature[offset++];
 		if (inputLength - offset < seqLength) throw new Error("\"seq\" specified length of \"" + seqLength + "\", only \"" + (inputLength - offset) + "\" remaining");
 		if (signature[offset++] !== ENCODED_TAG_INT) throw new Error("Could not find expected \"int\" for \"r\"");
 		var rLength = signature[offset++];
@@ -137,7 +130,7 @@ var require_ecdsa_sig_formatter = /* @__PURE__ */ __commonJSMin(((exports, modul
 		dst[offset++] = ENCODED_TAG_SEQ;
 		if (shortLength) dst[offset++] = rsBytes;
 		else {
-			dst[offset++] = MAX_OCTET | 1;
+			dst[offset++] = 129;
 			dst[offset++] = rsBytes & 255;
 		}
 		dst[offset++] = ENCODED_TAG_INT;

@@ -213,6 +213,10 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
 				}
 				return socket;
 			}
+			if (opts.secureEndpoint && !isErrorStatus(connect.statusCode)) {
+				socket.destroy();
+				throw new Error(`Unexpected proxy CONNECT response status: ${connect.statusCode}`);
+			}
 			socket.destroy();
 			const fakeSocket = new net.Socket({ writable: false });
 			fakeSocket.readable = true;
@@ -227,6 +231,9 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
 	};
 	HttpsProxyAgent.protocols = ["http", "https"];
 	exports.HttpsProxyAgent = HttpsProxyAgent;
+	function isErrorStatus(statusCode) {
+		return statusCode >= 400 && statusCode <= 599;
+	}
 	function resume(socket) {
 		socket.resume();
 	}

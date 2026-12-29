@@ -1,8 +1,7 @@
 globalThis.__nitro_main__ = import.meta.url;
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { a as toEventHandler, i as defineLazyEventHandler, n as HTTPError, t as H3Core } from "./_libs/h3+rou3+srvx.mjs";
-import { t as NodeResponse } from "./_libs/srvx.mjs";
+import { a as toEventHandler, i as defineLazyEventHandler, n as HTTPError, s as NodeResponse, t as H3Core } from "./_libs/h3+rou3+srvx.mjs";
 // node_modules/nitro/dist/runtime/internal/route-rules.mjs
 var headers = ((m) => function headersRouteRule(event) {
 	for (const [key, value] of Object.entries(m.options || {})) event.res.headers.set(key, value);
@@ -454,26 +453,26 @@ var findRouteRules = /* @__PURE__ */ (() => {
 		return r;
 	};
 })();
-var _lazy_fowBFU = defineLazyEventHandler(() => import("./_routes/cron/diagnostics.mjs"));
-var _lazy_mNFY2m = defineLazyEventHandler(() => import("./_routes/oauth/google/callback.mjs"));
-var _lazy_RHLuz9 = defineLazyEventHandler(() => import("./_routes/oauth/google/start.mjs"));
-var _lazy_tzc3b3 = defineLazyEventHandler(() => import("./_chunks/ssr-renderer.mjs"));
+var _lazy_4DYRi1 = defineLazyEventHandler(() => import("./_routes/cron/diagnostics.mjs"));
+var _lazy_MFbFCy = defineLazyEventHandler(() => import("./_routes/oauth/google/callback.mjs"));
+var _lazy_Rtkd7v = defineLazyEventHandler(() => import("./_routes/oauth/google/start.mjs"));
+var _lazy_0jRgqU = defineLazyEventHandler(() => import("./_chunks/ssr-renderer.mjs"));
 var findRoute = /* @__PURE__ */ (() => {
 	const $0 = {
 		route: "/cron/diagnostics",
 		method: "get",
-		handler: _lazy_fowBFU
+		handler: _lazy_4DYRi1
 	}, $1 = {
 		route: "/oauth/google/callback",
 		method: "get",
-		handler: _lazy_mNFY2m
+		handler: _lazy_MFbFCy
 	}, $2 = {
 		route: "/oauth/google/start",
 		method: "get",
-		handler: _lazy_RHLuz9
+		handler: _lazy_Rtkd7v
 	}, $3 = {
 		route: "/**",
-		handler: _lazy_tzc3b3
+		handler: _lazy_0jRgqU
 	};
 	return (m, p) => {
 		if (p.charCodeAt(p.length - 1) === 47) p = p.slice(0, -1) || "/";

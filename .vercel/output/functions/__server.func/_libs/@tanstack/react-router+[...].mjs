@@ -1,6 +1,7 @@
 import { o as __toESM, t as __commonJSMin } from "../../_runtime.mjs";
 import { i as parseHref, r as normalizeProtocolRelative } from "../tanstack__history.mjs";
 import { PassThrough, Readable } from "node:stream";
+import { Buffer as Buffer$1 } from "node:buffer";
 import { createRequire as __createRequire } from "node:module";
 function __require() {
 	const require = __createRequire(import.meta.url);
@@ -18,20 +19,7 @@ function __require() {
 * LICENSE file in the root directory of this source tree.
 */
 var require_react_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
-	var REACT_PORTAL_TYPE = Symbol.for("react.portal");
-	var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
-	var REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode");
-	var REACT_PROFILER_TYPE = Symbol.for("react.profiler");
-	var REACT_CONSUMER_TYPE = Symbol.for("react.consumer");
-	var REACT_CONTEXT_TYPE = Symbol.for("react.context");
-	var REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
-	var REACT_SUSPENSE_TYPE = Symbol.for("react.suspense");
-	var REACT_MEMO_TYPE = Symbol.for("react.memo");
-	var REACT_LAZY_TYPE = Symbol.for("react.lazy");
-	var REACT_ACTIVITY_TYPE = Symbol.for("react.activity");
-	var REACT_VIEW_TRANSITION_TYPE = Symbol.for("react.view_transition");
-	var MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
+	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy"), REACT_ACTIVITY_TYPE = Symbol.for("react.activity"), REACT_VIEW_TRANSITION_TYPE = Symbol.for("react.view_transition"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
 	function getIteratorFn(maybeIterable) {
 		if (null === maybeIterable || "object" !== typeof maybeIterable) return null;
 		maybeIterable = MAYBE_ITERATOR_SYMBOL && maybeIterable[MAYBE_ITERATOR_SYMBOL] || maybeIterable["@@iterator"];
@@ -44,9 +32,7 @@ var require_react_production = /* @__PURE__ */ __commonJSMin(((exports) => {
 		enqueueForceUpdate: function() {},
 		enqueueReplaceState: function() {},
 		enqueueSetState: function() {}
-	};
-	var assign = Object.assign;
-	var emptyObject = {};
+	}, assign = Object.assign, emptyObject = {};
 	function Component(props, context, updater) {
 		this.props = props;
 		this.context = context;
@@ -80,8 +66,7 @@ var require_react_production = /* @__PURE__ */ __commonJSMin(((exports) => {
 		A: null,
 		T: null,
 		S: null
-	};
-	var hasOwnProperty = Object.prototype.hasOwnProperty;
+	}, hasOwnProperty = Object.prototype.hasOwnProperty;
 	function ReactElement(type, key, props) {
 		var refProp = props.ref;
 		return {
@@ -443,6 +428,10 @@ function parseRedirect(obj) {
 // node_modules/@tanstack/router-core/dist/esm/root.js
 /** Stable identifier used for the root route in a route tree. */
 var rootRouteId = "__root__";
+// node_modules/@tanstack/router-core/dist/esm/ssr/ssr-match-id.js
+function dehydrateSsrMatchId(id) {
+	return id.replaceAll("/", "#");
+}
 // node_modules/@tanstack/router-core/dist/esm/utils.js
 /**
 * Return the last element of an array.
@@ -504,7 +493,9 @@ function deepEqual(a, b, partial, explicitUndefined) {
 		if (explicitUndefined) aCount = Object.keys(a).length;
 		else for (const k in a) if (a[k] !== void 0) aCount++;
 		for (const k in b) if (explicitUndefined || b[k] !== void 0) {
-			if (aCount-- === 0 || !deepEqual(a[k], b[k], partial, explicitUndefined)) return false;
+			if (aCount-- === 0) return false;
+			const av = a[k];
+			if (!deepEqual(av, b[k], partial, explicitUndefined) || av === void 0 && explicitUndefined && !(k in a)) return false;
 		}
 		return aCount === 0;
 	}
@@ -515,8 +506,7 @@ function deepEqual(a, b, partial, explicitUndefined) {
 * across major browsers for lazy route component handling.
 */
 function isModuleNotFoundError(error) {
-	if (typeof error?.message !== "string") return false;
-	return error.message.startsWith("Failed to fetch dynamically imported module") || error.message.startsWith("error loading dynamically imported module") || error.message.startsWith("Importing a module script failed");
+	return typeof error?.message === "string" && /^(?:(?:Failed to fetch|error loading) dynamically imported module|Importing a module script failed)/.test(error.message);
 }
 function isPromise(value) {
 	return Boolean(value && typeof value === "object" && typeof value.then === "function");
@@ -655,13 +645,1358 @@ function decodePath(path) {
 */
 function encodePathLikeUrl(path) {
 	if (!/[\s\u0080-\uFFFF]/.test(path)) return path;
-	return path.replace(/\s|[^\u0000-\u007F]/gu, encodeURIComponent);
+	return path.replace(/[\s\u0080-\uFFFF]+/g, encodeURIComponent);
 }
-function arraysEqual(a, b) {
-	if (a === b) return true;
-	if (a.length !== b.length) return false;
-	for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-	return true;
+// node_modules/@tanstack/router-core/dist/esm/load-client.js
+function preloadComponent(route, type) {
+	return route.options[type]?.preload?.();
+}
+function loadComponents(route, onPendingReady) {
+	const component = preloadComponent(route, "component");
+	let pending = preloadComponent(route, "pendingComponent");
+	if (onPendingReady) {
+		if (pending) pending = pending.then(onPendingReady);
+		else onPendingReady();
+	}
+	if (component && pending) return Promise.all([component, pending]).then(() => {});
+	return component ?? pending;
+}
+function loadRouteChunk(route, componentType, onPendingReady) {
+	const afterLazy = () => componentType === false ? void 0 : componentType ? preloadComponent(route, componentType) : loadComponents(route, onPendingReady);
+	const current = route._lazy;
+	if (current) return current === true ? afterLazy() : current.then(afterLazy);
+	if (!route.lazyFn) return afterLazy();
+	const promise = route.lazyFn().then((lazyRoute) => {
+		{
+			const { id: _id, ...options } = lazyRoute.options;
+			Object.assign(route.options, options);
+			route._lazy = true;
+		}
+	}, (error) => {
+		route._lazy = void 0;
+		throw error;
+	});
+	route._lazy = promise;
+	return promise.then(afterLazy);
+}
+/** Return the structural lane through the first terminal render boundary. */
+function _getRenderedMatches(matches) {
+	const end = matches.findIndex((match) => match.status !== "success" || match._notFound) + 1;
+	return end && end < matches.length ? matches.slice(0, end) : matches;
+}
+/** Return the lane whose document assets belong to the current presentation. */
+function _getAssetMatches(matches) {
+	let end = matches.length;
+	for (let index = 0; index < end; index++) {
+		const match = matches[index];
+		if (match._assetEnd !== void 0) {
+			end = Math.min(end, Math.max(index + 1, match._assetEnd));
+			continue;
+		}
+		if (match.status !== "success" || match._notFound) {
+			end = index + 1;
+			break;
+		}
+	}
+	return end < matches.length ? matches.slice(0, end) : matches;
+}
+var SUCCESS$1 = 0;
+var ERROR$1 = 1;
+var NOT_FOUND$1 = 2;
+var REDIRECTED$1 = 3;
+var CANCELED_OUTCOME = [4];
+function isControl(result) {
+	return typeof result[0] === "number";
+}
+function waitFor$1(value, signal) {
+	if (signal.aborted) return Promise.race([Promise.reject(signal), value]);
+	return new Promise((resolve, reject) => {
+		const abort = () => reject(signal);
+		signal.addEventListener("abort", abort, { once: true });
+		Promise.resolve(value).then(resolve, reject).then(() => signal.removeEventListener("abort", abort));
+	});
+}
+function getRoute$1(router, match) {
+	return router.routesById[match.routeId];
+}
+function normalize$1(value, rejected, routeId) {
+	if (isRedirect(value)) return [REDIRECTED$1, value];
+	if (isNotFound(value)) {
+		value.routeId ||= routeId;
+		return [NOT_FOUND$1, value];
+	}
+	if (!rejected) return [SUCCESS$1, value];
+	if (isPromise(value)) value = new Error("A Promise was thrown", { cause: value });
+	return [ERROR$1, value];
+}
+function normalizeError$1(route, cause) {
+	let outcome = normalize$1(cause, true, route.id);
+	if (outcome[0] !== ERROR$1) return outcome;
+	try {
+		route.options.onError?.(outcome[1]);
+	} catch (onErrorCause) {
+		outcome = normalize$1(onErrorCause, true, route.id);
+	}
+	return outcome;
+}
+function normalizeLaneError(router, lane, route, cause, options) {
+	if (options[0].signal.aborted) return CANCELED_OUTCOME;
+	return materializeRedirect$1(router, lane, route, normalizeError$1(route, cause), options);
+}
+async function contextualize$1(router, lane, options, end, planSuccessfulLane, retainedEnd) {
+	const [location, matches] = lane;
+	const controller = options[0];
+	const signal = controller.signal;
+	const preload = !!options[3];
+	for (let index = options[6] ?? 0; index < end; index++) {
+		const match = matches[index];
+		const route = getRoute$1(router, match);
+		match.abortController = controller;
+		const parentContext = matches[index - 1]?.context ?? router.options.context ?? {};
+		const common = {
+			params: match.params,
+			location,
+			navigate: (opts) => router.navigate({
+				...opts,
+				_fromLocation: location
+			}),
+			buildLocation: router.buildLocation,
+			cause: preload ? "preload" : match.cause,
+			abortController: controller,
+			preload,
+			matches,
+			routeId: route.id
+		};
+		try {
+			const routeContext = match._ctx ||= route.options.context ? route.options.context({
+				...common,
+				deps: match.loaderDeps,
+				context: parentContext
+			}) || {} : void 0;
+			match.context = {
+				...parentContext,
+				...routeContext
+			};
+		} catch (cause) {
+			releaseFlight(router, match);
+			return [index, normalizeLaneError(router, lane, route, cause, options)];
+		}
+		if (signal.aborted) return [index, CANCELED_OUTCOME];
+		const validationError = match.paramsError ?? match.searchError;
+		if (validationError !== void 0) {
+			releaseFlight(router, match);
+			return [index, normalizeLaneError(router, lane, route, validationError, options)];
+		}
+		const beforeLoad = route.options.beforeLoad;
+		if (!beforeLoad) continue;
+		const previousStatus = match.status;
+		if (index >= retainedEnd) {
+			match.status = "pending";
+			options[7]?.();
+		}
+		try {
+			let value = beforeLoad({
+				...common,
+				search: match.search,
+				context: match.context,
+				...router.options.additionalContext
+			});
+			if (isPromise(value)) {
+				setFetching(router, match, "beforeLoad", controller);
+				value = waitFor$1(value, signal);
+			}
+			const result = await value;
+			if (signal.aborted) return [index, CANCELED_OUTCOME];
+			const outcome = materializeRedirect$1(router, lane, route, normalize$1(result, false, route.id), options);
+			if (outcome[0] !== SUCCESS$1) {
+				releaseFlight(router, match);
+				return [index, outcome];
+			}
+			match.context = {
+				...match.context,
+				...result
+			};
+		} catch (cause) {
+			releaseFlight(router, match);
+			return [index, normalizeLaneError(router, lane, route, cause, options)];
+		} finally {
+			match.status = previousStatus;
+			if (match.isFetching) setFetching(router, match, false, controller);
+		}
+	}
+	planSuccessfulLane();
+}
+function releaseOwnedFlight(router, match, flight, next) {
+	if (!flight || --flight[2]) return;
+	if (router._flights?.get(match.id) === flight) {
+		const current = router._tx;
+		if (current && (next === current[3] || current[7]) && !current[0].signal.aborted && current[3].some((candidate) => candidate !== match && candidate.id === match.id)) return;
+		router._flights.delete(match.id);
+	}
+	return flight[1];
+}
+function releaseFlight(router, match) {
+	const flight = match._flight;
+	match._flight = void 0;
+	releaseOwnedFlight(router, match, flight)?.abort();
+}
+/**
+* Not passing in a `next` ownership recipient
+* is equivalent to discarding the match resources
+*/
+function transferMatchResources(router, previous, next, retained) {
+	const abort = [];
+	for (const match of previous) {
+		const flight = match._flight;
+		if (flight && retained?.get(match.id) !== match && !next?.includes(match)) {
+			match._flight = void 0;
+			const controller = releaseOwnedFlight(router, match, flight, next);
+			if (controller) abort.push(controller);
+		}
+	}
+	for (const controller of abort) controller.abort();
+}
+function acquireMatchResources(matches) {
+	for (const match of matches) {
+		const flight = match._flight;
+		if (flight) flight[2]++;
+	}
+}
+function setFetching(router, match, value, owner) {
+	if (owner) {
+		match.isFetching = value;
+		const tx = router._tx;
+		if (tx?.[0] !== owner) return;
+		const foreground = tx[3][match.index];
+		if (foreground && foreground !== match) foreground.isFetching = value;
+	}
+	const store = router.stores.byRoute.get(match.routeId);
+	const presented = store?.get();
+	if (presented?.id === match.id && presented.isFetching !== value) store.set({
+		...presented,
+		isFetching: value
+	});
+}
+function getLoaderContext$1(router, lane, match, route, controller, parentMatchPromise, preload) {
+	const location = lane[0];
+	return {
+		params: match.params,
+		location,
+		navigate: (opts) => router.navigate({
+			...opts,
+			_fromLocation: location
+		}),
+		cause: preload ? "preload" : match.cause,
+		abortController: controller,
+		preload,
+		deps: match.loaderDeps,
+		parentMatchPromise,
+		context: match.context,
+		route,
+		...router.options.additionalContext
+	};
+}
+async function loadResource(router, lane, match, route, loader, parentMatchPromise, options) {
+	const owner = options[0];
+	const signal = owner.signal;
+	if (signal.aborted) return CANCELED_OUTCOME;
+	if (!loader) return [SUCCESS$1, void 0];
+	let flight = match._flight;
+	setFetching(router, match, "loader", owner);
+	try {
+		if (!flight) {
+			const controller = new AbortController();
+			flight = [
+				Promise.resolve().then(() => loader(getLoaderContext$1(router, lane, match, route, controller, parentMatchPromise, !!options[3]))).then((value) => normalize$1(value, false, route.id), (cause) => normalize$1(cause, true, route.id)).then((result) => {
+					if (result[0] !== SUCCESS$1 && router._flights?.get(match.id) === flight) {
+						router._flights.delete(match.id);
+						if (!flight[2]) controller.abort();
+					}
+					return result[0] === ERROR$1 && flight[2] ? normalizeError$1(route, result[1]) : result;
+				}),
+				controller,
+				1
+			];
+			(router._flights ??= /* @__PURE__ */ new Map()).set(match.id, flight);
+		}
+		match._flight = flight;
+		match.abortController = flight[1];
+		return materializeRedirect$1(router, lane, route, await waitFor$1(flight[0], signal), options);
+	} catch (cause) {
+		if (cause !== signal || !signal.aborted) throw cause;
+		releaseFlight(router, match);
+		return CANCELED_OUTCOME;
+	} finally {
+		setFetching(router, match, false, owner);
+	}
+}
+function settleInto(match, result, preload) {
+	if (result[0] === REDIRECTED$1) return;
+	match.status = "success";
+	match.error = void 0;
+	if (result[0] === SUCCESS$1) {
+		match.loaderData = result[1];
+		match.invalid = false;
+		match.updatedAt = Date.now();
+		match.preload = preload;
+	} else match.invalid = true;
+}
+function cacheLoaderMatch(router, match, planned) {
+	const current = router._cache.get(match.id);
+	if (current !== planned || router._committed.some((candidate) => candidate.id === match.id && candidate._flight === match._flight)) return;
+	const cached = {
+		...match,
+		_notFound: void 0,
+		context: {}
+	};
+	if (cached._flight) cached._flight[2]++;
+	router._cache.set(match.id, cached);
+	if (current) releaseFlight(router, current);
+}
+function getParentSnapshot(match, outcome) {
+	if (outcome[0] === ERROR$1 || outcome[0] === NOT_FOUND$1) return {
+		...match,
+		status: outcome[0] === ERROR$1 ? "error" : "notFound",
+		error: outcome[1],
+		_flight: void 0
+	};
+	return match;
+}
+function createLoaderTask$1(router, lane, index, tasks, semanticParent, options, retainedEnd) {
+	const match = lane[1][index];
+	const route = getRoute$1(router, match);
+	const preload = !!options[3];
+	const plannedCacheMatch = router._cache.get(match.id);
+	let configured;
+	let reload = false;
+	let reloadFailure;
+	try {
+		if (match.status === "success") {
+			configured = route.options.shouldReload;
+			if (typeof configured === "function") configured = configured(getLoaderContext$1(router, lane, match, route, options[0], semanticParent, preload));
+			if (options[0].signal.aborted) reloadFailure = CANCELED_OUTCOME;
+		}
+		if (!reloadFailure) {
+			if (match.status !== "success") reload = true;
+			else {
+				const staleAge = preload || match.preload ? route.options.preloadStaleTime ?? router.options.defaultPreloadStaleTime ?? 3e4 : route.options.staleTime ?? router.options.defaultStaleTime ?? 0;
+				reload = !!(match.invalid || configured || configured === void 0 && Date.now() - match.updatedAt >= staleAge && (options[5] || match.cause === "enter" || options[2].some((candidate) => candidate.routeId === match.routeId && candidate.id !== match.id)));
+			}
+		}
+	} catch (cause) {
+		match.invalid = true;
+		releaseFlight(router, match);
+		reloadFailure = normalizeLaneError(router, lane, route, cause, options);
+	}
+	const routeLoader = route.options.loader;
+	const isLoaderFn = typeof routeLoader === "function";
+	const loader = isLoaderFn ? routeLoader : routeLoader?.handler;
+	const preloadable = !preload || route.options.preload !== false;
+	let donor = preloadable && routeLoader && true ? router._flights?.get(match.id) : void 0;
+	if (donor === match._flight || reloadFailure) donor = void 0;
+	else if (donor && !reload && !preload && configured === void 0) reload = true;
+	else if (!reload) donor = void 0;
+	const background = !!(routeLoader && reload && match.status === "success" && !preload && !options[4] && ((isLoaderFn ? void 0 : routeLoader.staleReloadMode) ?? router.options.defaultStaleReloadMode) !== "blocking");
+	const loaded = reload && preloadable;
+	const blocking = loaded && !background && (match.status !== "success" || !!routeLoader);
+	const onReady = index >= retainedEnd ? options[7] : void 0;
+	const onLazyReady = route.lazyFn && route._lazy !== true ? onReady : void 0;
+	if (loaded && !routeLoader) {
+		match.invalid = false;
+		match.updatedAt = Date.now();
+	}
+	if (donor) donor[2]++;
+	if (blocking) {
+		const acceptedFlight = match._flight;
+		match._flight = donor;
+		releaseOwnedFlight(router, match, acceptedFlight)?.abort();
+		if (index >= retainedEnd) match.status = "pending";
+		onReady?.();
+	}
+	const outcome = !reloadFailure && blocking ? loadResource(router, lane, match, route, loader, semanticParent, options).then((result) => {
+		settleInto(match, result, preload);
+		if (result[0] === SUCCESS$1) {
+			if (routeLoader && !options[0].signal.aborted) cacheLoaderMatch(router, match, plannedCacheMatch);
+			if (index >= retainedEnd) match.status = "pending";
+		}
+		return result;
+	}) : Promise.resolve(reloadFailure ?? [SUCCESS$1, match.loaderData]);
+	const chunkFailure = (async () => {
+		try {
+			const chunk = loadRouteChunk(route, void 0, onLazyReady);
+			if (chunk) await waitFor$1(chunk, options[0].signal);
+		} catch (cause) {
+			if (!lane[1].some((candidate, candidateIndex) => candidateIndex <= index && (candidate.status === "error" || candidate.status === "notFound" || candidate._notFound))) return [index, normalizeLaneError(router, lane, route, cause, options)];
+		}
+		const result = await outcome;
+		if (blocking && result[0] === SUCCESS$1 && match.status === "pending" && !options[0].signal.aborted) {
+			match.status = "success";
+			onReady?.();
+		}
+	})();
+	tasks.push([
+		index,
+		outcome,
+		chunkFailure
+	]);
+	if (!background) return outcome.then((result) => getParentSnapshot(match, result));
+	const candidate = {
+		...match,
+		status: "pending",
+		preload: false,
+		_flight: donor
+	};
+	match.invalid = false;
+	const backgroundOutcome = loadResource(router, lane, candidate, route, loader, semanticParent, options).then((result) => {
+		settleInto(candidate, result, false);
+		return result;
+	});
+	(lane[2] ??= []).push([
+		index,
+		backgroundOutcome,
+		chunkFailure,
+		candidate
+	]);
+	return backgroundOutcome.then((result) => getParentSnapshot(candidate, result));
+}
+async function getNotFoundBoundary$1(router, matches, indexed, signal, fallback = 0) {
+	const cause = indexed?.[1][1];
+	let index = cause?.routeId ? matches.findIndex((match) => match.routeId === cause.routeId) : indexed?.[0] ?? matches.length - 1;
+	if (index < 0) index = 0;
+	for (let i = index; i >= 0; i--) {
+		const route = getRoute$1(router, matches[i]);
+		try {
+			const loading = loadRouteChunk(route, false);
+			if (loading) await waitFor$1(loading, signal);
+		} catch (cause) {
+			if (cause === signal && signal.aborted) throw cause;
+		}
+		if (route.options.notFoundComponent) return i;
+	}
+	return cause?.routeId ? index : fallback;
+}
+function discardBackground(router, lane) {
+	if (lane[2]) {
+		transferMatchResources(router, lane[2].map((task) => task[3]));
+		lane[2] = void 0;
+	}
+}
+async function settleTasks(tasks, serialFailure, redirectTasks, gate) {
+	let loaderFailure;
+	try {
+		await Promise.all(tasks.map((task) => task[1].then(async (outcome) => {
+			const taskIndex = task[0];
+			if (gate && taskIndex >= await gate) return;
+			if (outcome[0] >= REDIRECTED$1) throw [taskIndex, outcome];
+			if (!loaderFailure && outcome[0] !== SUCCESS$1) {
+				loaderFailure = [taskIndex, outcome];
+				await Promise.all((redirectTasks ?? []).map((nextTask) => {
+					if (nextTask[0] <= taskIndex) return;
+					return nextTask[1].then((nextOutcome) => {
+						if (nextOutcome[0] === REDIRECTED$1) throw [nextTask[0], nextOutcome];
+					});
+				}));
+			}
+		})));
+	} catch (cause) {
+		return cause;
+	}
+	return serialFailure ?? loaderFailure;
+}
+function materializeRedirect$1(router, lane, route, outcome, options, failed) {
+	while (outcome[0] === REDIRECTED$1) {
+		const redirect = outcome[1];
+		const redirectOptions = redirect.options;
+		try {
+			if (redirectOptions.href || redirect.headers.has("Location")) {
+				router.resolveRedirect(redirect);
+				if (redirectOptions.reloadDocument) return outcome;
+			}
+			if (redirectOptions.reloadDocument ? options[3] : options[1] >= 20) return outcome;
+			const location = router.buildLocation({
+				...redirectOptions,
+				_fromLocation: lane[0],
+				_includeValidateSearch: true
+			});
+			const publicLocation = location.maskedLocation ?? location;
+			if (publicLocation.external) {
+				const resolved = redirect.clone();
+				resolved.options = { ...redirectOptions };
+				resolved.headers.set("Location", publicLocation.publicHref);
+				router.resolveRedirect(resolved);
+				return options[3] ? [REDIRECTED$1, resolved] : [
+					REDIRECTED$1,
+					resolved,
+					publicLocation
+				];
+			}
+			return [
+				REDIRECTED$1,
+				redirect,
+				location
+			];
+		} catch (cause) {
+			outcome = failed ? [ERROR$1, cause] : normalizeError$1(route, cause);
+			failed = true;
+		}
+	}
+	return outcome;
+}
+async function reduceLane(router, lane, tasks, controller, settlement, onReady) {
+	const matches = lane[1];
+	let failure = await settlement;
+	let redirectLimitExceeded = false;
+	const plannedBoundary = matches.findIndex((match) => match._notFound);
+	const boundaryOf = (found) => found[1][0] === NOT_FOUND$1 ? getNotFoundBoundary$1(router, matches, found, controller.signal) : found[0];
+	let readinessEnd = plannedBoundary < 0 ? matches.length : plannedBoundary;
+	if ((failure?.[1][0] ?? 0) >= REDIRECTED$1) readinessEnd = 0;
+	else if (failure) {
+		readinessEnd = failure[2] ??= await boundaryOf(failure);
+		for (const task of tasks) {
+			if (task[0] >= readinessEnd) break;
+			const outcome = await task[1];
+			if (outcome[0] !== SUCCESS$1 && outcome[0] < REDIRECTED$1 && !("loaderData" in matches[task[0]])) {
+				failure = [task[0], outcome];
+				readinessEnd = failure[2] = await boundaryOf(failure);
+				break;
+			}
+		}
+	}
+	for (const task of tasks) {
+		if (task[0] >= readinessEnd) break;
+		const chunkFailure = await task[2];
+		if (!chunkFailure) continue;
+		failure = chunkFailure;
+		break;
+	}
+	if ((failure?.[1][0] ?? 0) >= REDIRECTED$1) {
+		const outcome = failure[1];
+		if (outcome[0] !== REDIRECTED$1 || outcome[1].options.reloadDocument || outcome[2]) {
+			discardBackground(router, lane);
+			return outcome;
+		}
+		redirectLimitExceeded = true;
+		failure = [0, [ERROR$1, /* @__PURE__ */ new Error("Too many redirects")]];
+	}
+	const boundary = failure ? failure[2] ?? await boundaryOf(failure) : plannedBoundary;
+	if (boundary >= 0) {
+		const outcome = failure?.[1];
+		const kind = outcome?.[0];
+		const match = matches[boundary];
+		const cause = outcome?.[1];
+		const install = () => {
+			if (outcome) {
+				match._notFound = void 0;
+				if (kind === ERROR$1) match.status = "error";
+				else {
+					cause.routeId = match.routeId;
+					if (match.routeId === router.routeTree.id) {
+						match.status = "success";
+						match._notFound = true;
+					} else match.status = "notFound";
+				}
+				match.error = cause;
+				match.isFetching = false;
+			}
+		};
+		install();
+		if (!outcome) onReady?.();
+		const route = getRoute$1(router, match);
+		try {
+			await waitFor$1(outcome ? Promise.resolve().then(() => loadRouteChunk(route, kind === ERROR$1 ? "errorComponent" : "notFoundComponent")) : Promise.all([loadRouteChunk(route), loadRouteChunk(route, "notFoundComponent")]), controller.signal);
+		} catch (cause) {
+			if (cause === controller.signal && controller.signal.aborted) {
+				discardBackground(router, lane);
+				return CANCELED_OUTCOME;
+			}
+		}
+		if (!outcome) match.status = "success";
+		else if (redirectLimitExceeded) {
+			controller.abort();
+			await Promise.all([
+				...tasks.map((task) => task[1]),
+				...tasks.map((task) => task[2]),
+				...(lane[2] ?? []).map((task) => task[1])
+			]);
+			discardBackground(router, lane);
+			transferMatchResources(router, matches);
+			install();
+		}
+	}
+	return lane;
+}
+async function projectLane(router, lane, signal, start = 0, end = lane[1].length) {
+	const matches = lane[1];
+	for (let index = start; index < end; index++) {
+		const match = matches[index];
+		const routeOptions = getRoute$1(router, match).options;
+		if (routeOptions.head || routeOptions.scripts) try {
+			const context = {
+				ssr: router.options.ssr,
+				matches,
+				match,
+				params: match.params,
+				loaderData: match.loaderData
+			};
+			const [head, scripts] = await waitFor$1(Promise.all([routeOptions.head?.(context), routeOptions.scripts?.(context)]), signal);
+			match.meta = head?.meta;
+			match.links = head?.links;
+			match.headScripts = head?.scripts;
+			match.styles = head?.styles;
+			match.scripts = scripts;
+		} catch (cause) {
+			if (cause === signal && signal.aborted) break;
+			console.error(cause);
+		}
+		if (match.status !== "success" || match._notFound) break;
+	}
+	return lane;
+}
+async function executeClientLane(router, location, matches, options, tx) {
+	const matched = [location, matches];
+	const signal = options[0].signal;
+	let reduced;
+	try {
+		const presented = router.stores.published.get();
+		let plannedBoundary = matches.findIndex((match) => match._notFound);
+		if (router.options.notFoundMode !== "root" && plannedBoundary >= 0) {
+			const boundary = await getNotFoundBoundary$1(router, matches, void 0, signal, plannedBoundary);
+			matches[plannedBoundary]._notFound = void 0;
+			matches[boundary]._notFound = true;
+			plannedBoundary = boundary;
+		}
+		let end = plannedBoundary < 0 ? matches.length : plannedBoundary + 1;
+		let retainedEnd = 0;
+		while (retainedEnd < end && retainedEnd !== plannedBoundary) {
+			const match = matches[retainedEnd];
+			const committed = options[2][retainedEnd];
+			const visible = presented[retainedEnd];
+			if (committed?.id !== match.id || committed.status !== "success" || match.preload || visible?.id !== match.id || visible.status !== "success") break;
+			retainedEnd++;
+			if (committed._notFound || visible._notFound) break;
+		}
+		const tasks = [];
+		const start = options[6] ?? 0;
+		let semanticParent = start ? Promise.resolve(matches[start - 1]) : void 0;
+		const plan = () => {
+			if (tx) tx[7] = false;
+			for (let index = start; index < end; index++) {
+				if (signal.aborted) break;
+				semanticParent = createLoaderTask$1(router, matched, index, tasks, semanticParent, options, retainedEnd);
+			}
+		};
+		if (tx) tx[7] = true;
+		const failure = await contextualize$1(router, matched, options, end, plan, retainedEnd);
+		if (failure) {
+			options[4] = true;
+			end = failure[0];
+			if (failure[1][0] === NOT_FOUND$1) {
+				const boundary = await getNotFoundBoundary$1(router, matches, failure, signal);
+				failure[2] = boundary;
+				end = Math.min(end, boundary + 1);
+			} else if (failure[1][0] >= REDIRECTED$1) end = 0;
+			plan();
+		}
+		if (!signal.aborted && !options[3]) {
+			const abort = [];
+			for (const [id, flight] of router._flights ?? []) if (!flight[2]) {
+				router._flights.delete(id);
+				abort.push(flight[1]);
+			}
+			for (const controller of abort) controller.abort();
+		}
+		const reduction = reduceLane(router, matched, tasks, options[0], settleTasks(tasks, failure, matched[2]), options[7]);
+		if (matched[2]?.length) matched[3] = settleTasks(matched[2], void 0, void 0, reduction.then((foreground) => isControl(foreground) ? 0 : _getRenderedMatches(matches).length, () => 0));
+		reduced = await reduction;
+	} catch (cause) {
+		discardBackground(router, matched);
+		if (cause === signal && signal.aborted) return CANCELED_OUTCOME;
+		throw cause;
+	}
+	if (isControl(reduced)) return reduced;
+	return projectLane(router, reduced, signal, options[6] === matches.length ? options[6] : 0);
+}
+async function preloadClientRoute(router, opts) {
+	let location = router.buildLocation(opts);
+	for (let redirects = 0;; redirects++) {
+		const base = router._committed;
+		const controller = new AbortController();
+		let matches;
+		let active;
+		let result;
+		try {
+			try {
+				matches = router.matchRoutes(location, { _controller: controller });
+				acquireMatchResources(matches);
+				active = (router._preloads ??= /* @__PURE__ */ new Map()).set(controller, matches);
+				result = await executeClientLane(router, location, matches, [
+					controller,
+					redirects,
+					base,
+					true
+				]);
+			} finally {
+				if (active) {
+					active = active.delete(controller);
+					transferMatchResources(router, matches);
+				}
+				controller.abort();
+			}
+			if (!isControl(result)) return result[1];
+			if (!active || result.length < 3) return;
+			location = result[2];
+		} catch (cause) {
+			if (!isNotFound(cause)) console.error(cause);
+			return;
+		}
+	}
+}
+// node_modules/@tanstack/router-core/dist/esm/await-signal.js
+function observeLate(callback, value) {
+	if (!callback) return;
+	try {
+		const result = callback(value);
+		if (result !== void 0) Promise.resolve(result).catch(() => {});
+	} catch {}
+}
+/**
+* Await `value` unless `signal` aborts first. A result that settles after the
+* abort is passed to `onLate` / `onLateError` instead.
+*
+* One abort listener per wait: SSR requests nest at most a few waits on one
+* signal, so pooling them was measurably slower than this.
+*/
+function waitForReason(value, signal, onLate, onLateError) {
+	const promise = Promise.resolve(value);
+	if (signal.aborted) {
+		promise.then((result) => observeLate(onLate, result), (error) => observeLate(onLateError, error));
+		return Promise.reject(signal.reason);
+	}
+	return new Promise((resolve, reject) => {
+		const abort = () => reject(signal.reason);
+		signal.addEventListener("abort", abort, { once: true });
+		promise.then((result) => {
+			signal.removeEventListener("abort", abort);
+			if (signal.aborted) observeLate(onLate, result);
+			else resolve(result);
+		}, (error) => {
+			signal.removeEventListener("abort", abort);
+			if (signal.aborted) observeLate(onLateError, error);
+			else reject(error);
+		});
+	});
+}
+// node_modules/@tanstack/router-core/dist/esm/load-server.js
+var SUCCESS = 0;
+var ERROR = 1;
+var NOT_FOUND = 2;
+var REDIRECTED = 3;
+var SKIPPED = 4;
+var MATCH_SETTLED_ABORT_REASON = Object.freeze({
+	name: "AbortError",
+	message: "TanStack Router aborted this server match because it settled."
+});
+var REDIRECT_ABORT_REASON = Object.freeze({
+	name: "AbortError",
+	message: "TanStack Router aborted this server match because of a redirect."
+});
+function getRoute(router, match) {
+	return router.routesById[match.routeId];
+}
+function normalize(value, rejected) {
+	if (isRedirect(value)) return [REDIRECTED, value];
+	if (isNotFound(value)) return [NOT_FOUND, value];
+	if (rejected && typeof value?.then === "function") value = new Error("A Promise was thrown", { cause: value });
+	return rejected ? [ERROR, value] : [SUCCESS, value];
+}
+function normalizeError(router, lane, route, cause, signal, notify = true) {
+	signal?.throwIfAborted();
+	let outcome = normalize(cause, true);
+	if (outcome[0] !== ERROR) return materializeRedirect(router, lane, route, outcome, signal, notify);
+	try {
+		route.options.onError?.(outcome[1]);
+	} catch (onErrorCause) {
+		outcome = normalize(onErrorCause, true);
+	}
+	signal?.throwIfAborted();
+	return materializeRedirect(router, lane, route, outcome, signal, notify);
+}
+function materializeRedirect(router, lane, route, outcome, signal, notify = true) {
+	if (outcome[0] !== REDIRECTED) return outcome;
+	signal?.throwIfAborted();
+	try {
+		outcome[1].options._fromLocation = lane.location;
+		router.resolveRedirect(outcome[1]);
+		signal?.throwIfAborted();
+		return outcome;
+	} catch (cause) {
+		signal?.throwIfAborted();
+		return notify ? normalizeError(router, lane, route, cause, signal, false) : [ERROR, cause];
+	}
+}
+function maybe(value, cause) {
+	if (cause !== void 0) return {
+		status: "error",
+		error: cause
+	};
+	return {
+		status: "success",
+		value
+	};
+}
+function navigateFrom(router, location) {
+	return (options) => router.navigate({
+		...options,
+		_fromLocation: location
+	});
+}
+function waitFor(value, signal) {
+	return signal ? waitForReason(value, signal) : value;
+}
+function getSsrMatch(match) {
+	return {
+		index: match.index,
+		pathname: match.pathname,
+		fullPath: match.fullPath,
+		staticData: match.staticData,
+		id: match.id,
+		routeId: match.routeId,
+		search: maybe(match.search, match.searchError),
+		params: maybe(match.params, match.paramsError),
+		ssr: match.ssr
+	};
+}
+function inheritSsr(value, parentSsr) {
+	return value === true && parentSsr === "data-only" ? "data-only" : value;
+}
+function resolveSsr(router, lane, index, route) {
+	const parentSsr = lane.matches[index - 1]?.ssr;
+	if (router.isShell()) return route.id === rootRouteId;
+	if (parentSsr === false) return false;
+	const match = lane.matches[index];
+	const inheritedDefault = inheritSsr(router.options.defaultSsr ?? true, parentSsr);
+	match.ssr = inheritedDefault;
+	const option = route.options.ssr;
+	if (option === void 0) return inheritedDefault;
+	if (typeof option !== "function") return inheritSsr(option, parentSsr);
+	const context = {
+		search: maybe(match.search, match.searchError),
+		params: maybe(match.params, match.paramsError),
+		location: lane.location,
+		matches: lane.matches.map(getSsrMatch)
+	};
+	try {
+		return Promise.resolve(option(context)).then((value) => value == null ? inheritedDefault : inheritSsr(value, parentSsr));
+	} catch (cause) {
+		return Promise.reject(cause);
+	}
+}
+function stampNotFound(match, outcome) {
+	if (outcome[0] === NOT_FOUND && !outcome[1].routeId) outcome[1].routeId = match.routeId;
+	return outcome;
+}
+async function contextualize(router, lane, signal) {
+	const globalBoundary = lane.matches.findIndex((match) => match._notFound);
+	let end = globalBoundary < 0 ? lane.matches.length : globalBoundary + 1;
+	let failure;
+	let parentContext = { ...router.options.context };
+	for (let index = 0; index < end; index++) {
+		const match = lane.matches[index];
+		const route = getRoute(router, match);
+		try {
+			const ssr = resolveSsr(router, lane, index, route);
+			match.ssr = ssr instanceof Promise ? await ssr : ssr;
+		} catch (cause) {
+			signal?.throwIfAborted();
+			failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
+			end = index;
+		}
+		signal?.throwIfAborted();
+		if (failure?.[1][0] === REDIRECTED) break;
+		let context = parentContext;
+		try {
+			if (route.options.context) {
+				const routeContextOptions = {
+					deps: match.loaderDeps,
+					params: match.params,
+					context: parentContext,
+					location: lane.location,
+					navigate: navigateFrom(router, lane.location),
+					buildLocation: router.buildLocation,
+					cause: match.cause,
+					abortController: match.abortController,
+					preload: false,
+					matches: lane.matches,
+					routeId: route.id
+				};
+				const routeContext = route.options.context(routeContextOptions);
+				context = {
+					...parentContext,
+					...routeContext
+				};
+			} else if (index > 0) context = { ...parentContext };
+			match.context = context;
+		} catch (cause) {
+			signal?.throwIfAborted();
+			if (!failure) failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
+			end = index;
+			break;
+		}
+		signal?.throwIfAborted();
+		if (failure) break;
+		const validationError = match.paramsError ?? match.searchError;
+		if (validationError !== void 0) {
+			failure = [index, stampNotFound(match, normalizeError(router, lane, route, validationError, signal))];
+			end = index;
+			break;
+		}
+		signal?.throwIfAborted();
+		if (match.ssr === false || !route.options.beforeLoad) {
+			parentContext = context;
+			continue;
+		}
+		const abortController = match.abortController;
+		const options = {
+			search: match.search,
+			abortController,
+			params: match.params,
+			preload: false,
+			context,
+			location: lane.location,
+			navigate: navigateFrom(router, lane.location),
+			buildLocation: router.buildLocation,
+			cause: match.cause,
+			matches: lane.matches,
+			routeId: route.id,
+			...router.options.additionalContext
+		};
+		try {
+			const beforeLoadContext = await route.options.beforeLoad(options);
+			signal?.throwIfAborted();
+			const outcome = stampNotFound(match, materializeRedirect(router, lane, route, normalize(beforeLoadContext, false), signal));
+			if (outcome[0] !== SUCCESS) {
+				failure = [index, outcome];
+				end = index;
+				break;
+			}
+			match.__beforeLoadContext = beforeLoadContext;
+			match.context = {
+				...context,
+				...beforeLoadContext
+			};
+			parentContext = match.context;
+		} catch (cause) {
+			signal?.throwIfAborted();
+			failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
+			end = index;
+			break;
+		}
+	}
+	return {
+		location: lane.location,
+		matches: lane.matches,
+		end,
+		failure
+	};
+}
+function getLoaderContext(router, lane, match, route, parentMatchPromise) {
+	return {
+		params: match.params,
+		deps: match.loaderDeps,
+		preload: false,
+		parentMatchPromise,
+		abortController: match.abortController,
+		context: match.context,
+		location: lane.location,
+		navigate: navigateFrom(router, lane.location),
+		cause: match.cause,
+		route,
+		...router.options.additionalContext
+	};
+}
+function createLoaderTask(router, lane, index, tasks, signal) {
+	const match = lane.matches[index];
+	const route = getRoute(router, match);
+	let outcome;
+	if (match.ssr === false) outcome = Promise.resolve([SKIPPED]);
+	else {
+		const routeLoader = route.options.loader;
+		const loader = typeof routeLoader === "function" ? routeLoader : routeLoader?.handler;
+		if (!loader) outcome = Promise.resolve([SUCCESS, void 0]);
+		else {
+			const parent = tasks[index - 1];
+			const parentMatchPromise = parent && createParentMatchPromise(parent);
+			outcome = Promise.resolve().then(() => loader(getLoaderContext(router, lane, match, route, parentMatchPromise))).then((result) => normalize(result, false), (cause) => normalize(cause, true)).then((result) => {
+				if (signal?.aborted || match.abortController.signal.reason === REDIRECT_ABORT_REASON) return [SKIPPED];
+				if (result[0] === ERROR) result = normalizeError(router, lane, route, result[1], signal);
+				else result = materializeRedirect(router, lane, route, result, signal);
+				return stampNotFound(match, result);
+			});
+		}
+	}
+	return {
+		index,
+		outcome,
+		match
+	};
+}
+function createParentMatchPromise({ match, outcome }) {
+	return outcome.then((result) => {
+		const snapshot = { ...match };
+		if (result[0] === SUCCESS) {
+			snapshot.loaderData = result[1];
+			snapshot.status = "success";
+			snapshot.error = void 0;
+			snapshot.invalid = false;
+			snapshot.isFetching = false;
+		} else if (result[0] === ERROR) {
+			snapshot.status = "error";
+			snapshot.error = result[1];
+		} else if (result[0] === NOT_FOUND) {
+			snapshot.status = "notFound";
+			snapshot.error = result[1];
+		}
+		return snapshot;
+	});
+}
+async function getNotFoundBoundary(router, matches, indexed, signal, fallback = 0) {
+	const cause = indexed?.[1][1];
+	let index = cause?.routeId ? matches.findIndex((match) => match.routeId === cause.routeId) : indexed?.[0] ?? matches.length - 1;
+	if (index < 0) index = 0;
+	for (let candidate = index; candidate >= 0; candidate--) {
+		const route = getRoute(router, matches[candidate]);
+		try {
+			const loading = loadRouteChunk(route, false);
+			if (loading) await loading;
+		} catch {
+			signal?.throwIfAborted();
+		}
+		signal?.throwIfAborted();
+		if (route.options.notFoundComponent) return candidate;
+	}
+	return cause?.routeId ? index : fallback;
+}
+function abortMatches(matches, start = 0, reason = MATCH_SETTLED_ABORT_REASON) {
+	for (let index = start; index < matches.length; index++) matches[index].abortController.abort(reason);
+}
+async function applyFailure(router, lane, indexed, signal) {
+	if (!indexed) {
+		const boundary = lane.matches.findIndex((match) => match._notFound);
+		if (boundary >= 0) {
+			abortMatches(lane.matches, boundary + 1);
+			return {
+				status: 404,
+				boundary,
+				kind: NOT_FOUND
+			};
+		}
+		return { status: 200 };
+	}
+	const [index, outcome] = indexed;
+	if (outcome[0] === ERROR) {
+		const match = lane.matches[index];
+		match._notFound = void 0;
+		match.status = "error";
+		match.error = outcome[1];
+		match.isFetching = false;
+		abortMatches(lane.matches, index + 1);
+		return {
+			status: 500,
+			boundary: index,
+			kind: ERROR
+		};
+	}
+	const boundary = indexed[2] ?? await getNotFoundBoundary(router, lane.matches, indexed, signal);
+	const match = lane.matches[boundary];
+	const cause = outcome[1];
+	cause.routeId = match.routeId;
+	match._notFound = void 0;
+	if (match.routeId === router.routeTree.id) {
+		match.status = "success";
+		match._notFound = true;
+		match.error = cause;
+	} else {
+		match.status = "notFound";
+		match.error = cause;
+	}
+	match.isFetching = false;
+	abortMatches(lane.matches, boundary + 1);
+	return {
+		status: 404,
+		boundary,
+		kind: NOT_FOUND
+	};
+}
+async function loadNormalChunks(router, lane, end, signal) {
+	const chunks = [];
+	for (let index = 0; index < lane.matches.length; index++) {
+		const match = lane.matches[index];
+		if (index >= end || match.ssr !== true || match.status !== "success") continue;
+		const route = getRoute(router, match);
+		try {
+			const loading = loadRouteChunk(route);
+			if (loading) {
+				const chunk = loading.then(() => {
+					signal?.throwIfAborted();
+				}, (cause) => {
+					signal?.throwIfAborted();
+					return [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
+				});
+				chunk.catch(() => {});
+				chunks.push(chunk);
+			}
+		} catch (cause) {
+			signal?.throwIfAborted();
+			chunks.push([index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))]);
+		}
+	}
+	for (const chunk of chunks) {
+		const indexed = Array.isArray(chunk) ? chunk : await chunk;
+		if (indexed) return indexed;
+	}
+}
+function isProjectionBoundary(match) {
+	return match.ssr === false || match.status !== "success" || match._notFound;
+}
+async function executeServerLane(router, matched, opts) {
+	const signal = opts?._signal;
+	const serverSsr = router.serverSsr;
+	const plannedGlobalBoundary = matched.matches.findIndex((match) => match._notFound);
+	if (router.options.notFoundMode !== "root" && plannedGlobalBoundary >= 0) {
+		const boundary = await getNotFoundBoundary(router, matched.matches, void 0, signal, plannedGlobalBoundary);
+		if (boundary !== plannedGlobalBoundary) {
+			matched.matches[plannedGlobalBoundary]._notFound = void 0;
+			matched.matches[boundary]._notFound = true;
+		}
+	}
+	const lane = await contextualize(router, matched, signal);
+	signal?.throwIfAborted();
+	let loaderEnd = lane.end;
+	if (lane.failure?.[1][0] === REDIRECTED) loaderEnd = 0;
+	else if (lane.failure?.[1][0] === NOT_FOUND) {
+		lane.failure[2] = await getNotFoundBoundary(router, lane.matches, lane.failure, signal);
+		loaderEnd = Math.min(loaderEnd, lane.failure[2] + 1);
+	}
+	const tasks = [];
+	for (let index = 0; index < loaderEnd; index++) {
+		const task = createLoaderTask(router, lane, index, tasks, signal);
+		tasks.push(task);
+	}
+	let loaderFailure;
+	let control = lane.failure?.[1][0] === REDIRECTED ? lane.failure : void 0;
+	try {
+		await Promise.all(tasks.map((task) => task.outcome.then((loadedOutcome) => {
+			const match = lane.matches[task.index];
+			const outcome = loadedOutcome;
+			if (outcome[0] === SUCCESS) {
+				match.loaderData = outcome[1];
+				match.status = "success";
+				match.error = void 0;
+				match.invalid = false;
+				match.isFetching = false;
+				match.updatedAt = Date.now();
+			} else if (outcome[0] === REDIRECTED) {
+				control = [task.index, outcome];
+				throw control;
+			} else {
+				if (match.ssr !== false) {
+					match.status = "success";
+					match.error = void 0;
+					match.invalid = true;
+					match.isFetching = false;
+				}
+				if (!loaderFailure && outcome[0] !== SKIPPED) loaderFailure = [task.index, outcome];
+			}
+		})));
+	} catch (cause) {
+		if (!Array.isArray(cause)) throw cause;
+		control = cause;
+	}
+	signal?.throwIfAborted();
+	if (control?.[1][0] === REDIRECTED) {
+		abortMatches(lane.matches, 0, REDIRECT_ABORT_REASON);
+		return {
+			type: "redirect",
+			redirect: control[1][1]
+		};
+	}
+	let failure = lane.failure ?? loaderFailure;
+	const plannedBoundary = lane.matches.findIndex((match) => match._notFound);
+	let readinessEnd;
+	if (failure) {
+		const outcomeEnd = failure[2] ??= failure[1][0] === NOT_FOUND ? await getNotFoundBoundary(router, lane.matches, failure, signal) : failure[0];
+		for (const task of tasks) {
+			if (task.index >= outcomeEnd) break;
+			const outcome = await task.outcome;
+			if ((outcome[0] === ERROR || outcome[0] === NOT_FOUND) && !lane.matches[task.index].preload) {
+				failure = [task.index, outcome];
+				failure[2] = outcome[0] === NOT_FOUND ? await getNotFoundBoundary(router, lane.matches, failure, signal) : task.index;
+				break;
+			}
+		}
+		readinessEnd = failure[2];
+	} else readinessEnd = plannedBoundary < 0 ? lane.matches.length : plannedBoundary;
+	const requiredFailure = await loadNormalChunks(router, lane, readinessEnd, signal);
+	signal?.throwIfAborted();
+	if (requiredFailure) {
+		if (requiredFailure[1][0] === REDIRECTED) {
+			abortMatches(lane.matches, 0, REDIRECT_ABORT_REASON);
+			return {
+				type: "redirect",
+				redirect: requiredFailure[1][1]
+			};
+		}
+		failure = requiredFailure;
+	}
+	const terminal = await applyFailure(router, lane, failure, signal);
+	if (terminal.boundary !== void 0) {
+		const match = lane.matches[terminal.boundary];
+		if (match.ssr === true) {
+			const route = getRoute(router, match);
+			try {
+				if (terminal.kind === ERROR) await loadRouteChunk(route, "errorComponent");
+				else if (match._notFound) await Promise.all([loadRouteChunk(route), loadRouteChunk(route, "notFoundComponent")]);
+				else await loadRouteChunk(route, "notFoundComponent");
+			} catch {}
+			signal?.throwIfAborted();
+		}
+	}
+	signal?.throwIfAborted();
+	const pending = opts?._document?._resolveStreaming?.(lane.matches);
+	if (pending) {
+		await pending;
+		signal?.throwIfAborted();
+		if (router.serverSsr !== serverSsr) throw MATCH_SETTLED_ABORT_REASON;
+	}
+	for (const match of lane.matches) {
+		const routeOptions = getRoute(router, match).options;
+		if (routeOptions.head || routeOptions.scripts || routeOptions.headers) {
+			signal?.throwIfAborted();
+			const context = {
+				ssr: router.options.ssr,
+				matches: lane.matches,
+				match,
+				params: match.params,
+				loaderData: match.loaderData
+			};
+			try {
+				let head = routeOptions.head?.(context);
+				let scripts = signal?.aborted ? void 0 : routeOptions.scripts?.(context);
+				let headers = signal?.aborted ? void 0 : routeOptions.headers?.(context);
+				if (isPromise(head) || isPromise(scripts) || isPromise(headers)) [head, scripts, headers] = await Promise.all(headers !== void 0 ? [
+					head,
+					scripts,
+					headers
+				] : scripts !== void 0 ? [head, scripts] : [head]);
+				signal?.throwIfAborted();
+				match.meta = head?.meta;
+				match.links = head?.links;
+				match.headScripts = head?.scripts;
+				match.styles = head?.styles;
+				match.scripts = scripts;
+				match.headers = headers;
+			} catch (cause) {
+				signal?.throwIfAborted();
+				console.error(cause);
+			}
+		}
+		if (isProjectionBoundary(match)) break;
+	}
+	signal?.throwIfAborted();
+	return {
+		type: "render",
+		status: terminal.status,
+		matches: lane.matches
+	};
+}
+async function loadServerRoute(router, opts) {
+	if (!opts?._skipLocationUpdate) router.updateLatestLocation();
+	const next = router.latestLocation;
+	const signal = opts?._signal;
+	let matched;
+	const abortLane = () => {
+		if (matched) {
+			abortMatches(matched.matches, 0, signal?.reason ?? MATCH_SETTLED_ABORT_REASON);
+			matched = void 0;
+		}
+	};
+	let result;
+	try {
+		const canonical = router.buildLocation({
+			to: next.pathname,
+			search: true,
+			params: true,
+			hash: true,
+			state: true,
+			_includeValidateSearch: true
+		});
+		if (next.publicHref !== canonical.publicHref) throw redirect({ href: canonical.publicHref || "/" });
+		if (router.subscribers.size) {
+			const changeInfo = getLocationChangeInfo(next);
+			router.emit({
+				type: "onBeforeNavigate",
+				...changeInfo
+			});
+			router.emit({
+				type: "onBeforeLoad",
+				...changeInfo
+			});
+		}
+		signal?.throwIfAborted();
+		const hadPreloads = router._cache.size;
+		const matches = router.matchRoutes(next);
+		if (opts?._document && router.serverSsr !== opts._document) throw MATCH_SETTLED_ABORT_REASON;
+		if (hadPreloads) {
+			for (const match of matches) if (match.preload) {
+				match.context = {};
+				match.abortController = new AbortController();
+			}
+		}
+		matched = {
+			location: next,
+			matches
+		};
+		if (signal?.aborted) {
+			abortLane();
+			signal.throwIfAborted();
+		}
+		signal?.addEventListener("abort", abortLane, { once: true });
+		router.serverSsr?.onCleanup((settled) => {
+			if (!settled) abortLane();
+		});
+		if (!matched) throw MATCH_SETTLED_ABORT_REASON;
+		result = await waitFor(executeServerLane(router, matched, opts), signal);
+		signal?.throwIfAborted();
+		if (result.type === "redirect") matched = void 0;
+	} catch (cause) {
+		signal?.throwIfAborted();
+		if (!isRedirect(cause)) throw cause;
+		cause.options._fromLocation = next;
+		result = {
+			type: "redirect",
+			redirect: router.resolveRedirect(cause)
+		};
+	} finally {
+		signal?.removeEventListener("abort", abortLane);
+	}
+	router._serverResult = result;
+	router.batch(() => {
+		router.stores.location.set(next);
+		router.stores.status.set("idle");
+		if (result.type === "render") {
+			router._committed = result.matches;
+			router.stores.setMatches(result.matches);
+			router.stores.resolvedLocation.set(next);
+		}
+	});
+	if (result.type === "render") {
+		const { matches } = result;
+		const end = lifecycleEnd(matches) || matches.length;
+		for (let index = 0; index < end; index++) {
+			const match = matches[index];
+			getRoute(router, match).options.onEnter?.(match);
+		}
+	}
 }
 // node_modules/@tanstack/router-core/dist/esm/invariant.js
 function invariant() {
@@ -854,7 +2189,7 @@ function getParamNames(data) {
 /** Parse one segment for matching and retain the same record for interpolation. */
 function parseSegment(path, start, end) {
 	const part = path.slice(start, end);
-	if (part.charCodeAt(0) === 36) return part.length === 1 ? [
+	if (part[0] === "$") return part.length === 1 ? [
 		2,
 		"_splat",
 		"",
@@ -868,9 +2203,9 @@ function parseSegment(path, start, end) {
 	const open = part.indexOf("{");
 	if (open >= 0) {
 		const close = part.indexOf("}", open);
-		const optional = part.charCodeAt(open + 1) === 45;
+		const optional = part[open + 1] === "-";
 		const nameStart = open + (optional ? 3 : 2);
-		if (close >= 0 && part.charCodeAt(nameStart - 1) === 36 && (!optional || nameStart < close)) {
+		if (close >= 0 && part[nameStart - 1] === "$" && (!optional || nameStart < close)) {
 			const key = part.slice(nameStart, close);
 			return [
 				optional ? 3 : key ? 1 : 2,
@@ -890,20 +2225,14 @@ function parseSegments(defaultCaseSensitive, route, start, node, dynamicListsToS
 	const literalEnd = path.endsWith("/") ? length - 1 : length;
 	const caseSensitive = options?.caseSensitive ?? defaultCaseSensitive;
 	const parseParams = options?.params?.parse ?? options?.parseParams;
-	let interpolation;
+	const interpolation = !node || path.includes("$") ? parentInterpolation?.slice() ?? [] : void 0;
 	let literalStart = parentInterpolation ? start - 1 : 0;
-	if (!node || path.includes("$")) {
-		interpolation = parentInterpolation?.slice() ?? [];
-		const tail = last(interpolation);
-		if (tail && typeof tail !== "string" && tail[0] === 2) {
-			interpolation[interpolation.length - 1] = [
-				tail[0],
-				tail[1],
-				tail[2],
-				tail[3] === void 0 ? void 0 : tail[3] + path.substring(start - (path[start - 2] === "/" ? 2 : 1), literalEnd)
-			];
-			literalStart = length;
-		}
+	const tail = parentInterpolation && last(parentInterpolation);
+	if (interpolation && tail && typeof tail !== "string" && tail[0] === 2) {
+		const own = [...tail];
+		if (own[3] !== void 0) own[3] += path.substring(start - (path[start - 2] === "/" ? 2 : 1), literalEnd);
+		interpolation[interpolation.length - 1] = own;
+		literalStart = length;
 	}
 	while (cursor < length) {
 		const start = cursor;
@@ -911,70 +2240,61 @@ function parseSegments(defaultCaseSensitive, route, start, node, dynamicListsToS
 		let end = next === -1 ? length : next;
 		const segment = parseSegment(path, start, end);
 		cursor = end + 1;
-		let nextNode;
 		if (typeof segment === "string") {
-			if (!node) continue;
-			let name = segment;
-			let staticChildren;
-			if (caseSensitive) staticChildren = node.static ??= /* @__PURE__ */ new Map();
-			else {
-				name = segment.toLowerCase();
-				staticChildren = node.staticInsensitive ??= /* @__PURE__ */ new Map();
+			if (node) {
+				const children = caseSensitive ? node.static ??= /* @__PURE__ */ new Map() : node.staticInsensitive ??= /* @__PURE__ */ new Map();
+				const key = caseSensitive ? segment : segment.toLowerCase();
+				let child = children.get(key);
+				if (!child) {
+					child = createSegmentNode(node);
+					children.set(key, child);
+				}
+				node = child;
 			}
-			const existingNode = staticChildren.get(name);
-			if (existingNode) nextNode = existingNode;
-			else {
-				const next = createSegmentNode(node);
-				nextNode = next;
-				staticChildren.set(name, next);
-			}
-		} else {
-			const kind = segment[0];
-			let prefix = segment[2];
-			let suffix = segment[3] ?? "";
-			if (kind === 2) {
-				end = length;
-				cursor = end + 1;
-			}
-			if (interpolation && literalStart < end) {
-				if (literalStart < start - 1) interpolation.push(path.slice(literalStart, start - 1));
-				segment[2] = "/" + prefix;
-				if (kind === 2 && segment[3] !== void 0 && literalEnd < length) segment[3] = suffix.slice(0, -1);
-				interpolation.push(segment);
-				literalStart = end;
-			}
-			if (!node) continue;
-			const actuallyCaseSensitive = caseSensitive && !!(prefix || suffix);
-			if (!caseSensitive) {
-				prefix = prefix.toLowerCase();
-				suffix = suffix.toLowerCase();
-			}
+			continue;
+		}
+		const [kind, , prefix, suffix = ""] = segment;
+		if (kind === 2) {
+			end = length;
+			cursor = end + 1;
+		}
+		if (interpolation && literalStart < end) {
+			if (literalStart < start - 1) interpolation.push(path.slice(literalStart, start - 1));
+			segment[2] = "/" + prefix;
+			if (kind === 2 && segment[3] !== void 0 && literalEnd < length) segment[3] = suffix.slice(0, -1);
+			interpolation.push(segment);
+			literalStart = end;
+		}
+		if (node) {
+			const sensitive = caseSensitive && !!(prefix || suffix);
+			const before = sensitive ? prefix : prefix.toLowerCase();
+			const after = sensitive ? suffix : suffix.toLowerCase();
 			const siblings = kind === 1 ? node.dynamic ??= [] : kind === 3 ? node.optional ??= [] : node.wildcard ??= [];
-			const existingNode = kind !== 2 && !parseParams && siblings.find((s) => !s.parse && s.caseSensitive === actuallyCaseSensitive && s.prefix === prefix && s.suffix === suffix);
-			if (existingNode) nextNode = existingNode;
-			else {
-				const next = createSegmentNode(node, kind, actuallyCaseSensitive, prefix, suffix);
-				nextNode = next;
-				siblings.push(next);
+			let child;
+			if (!parseParams && kind !== 2) {
+				for (const sibling of siblings) if (!sibling.parse && sibling.caseSensitive === sensitive && sibling.prefix === before && sibling.suffix === after) {
+					child = sibling;
+					break;
+				}
+			}
+			if (!child) {
+				child = createSegmentNode(node, kind, sensitive, before, after);
+				siblings.push(child);
 				if (siblings.length === 2) dynamicListsToSort?.push(siblings);
 			}
+			node = child;
 		}
-		node = nextNode;
 	}
 	if (interpolation && literalStart < literalEnd) interpolation.push(path.slice(literalStart, literalEnd));
 	const segmentData = interpolation?.slice();
 	if (!node) return segmentData;
-	if (parseParams && route.children && !route.isRoot && route.id && route.id.charCodeAt(route.id.lastIndexOf("/") + 1) === 95) {
+	if (parseParams && route.children && !route.isRoot && route.id && route.id[route.id.lastIndexOf("/") + 1] === "_") {
 		const pathlessNode = createSegmentNode(node, SEGMENT_TYPE_PATHLESS);
 		(node.pathless ??= []).push(pathlessNode);
 		node = pathlessNode;
 	}
 	const isLeaf = (route.path || !route.children) && !route.isRoot;
-	if (isLeaf && literalEnd < length) {
-		const indexNode = createSegmentNode(node, SEGMENT_TYPE_INDEX);
-		node.index = indexNode;
-		node = indexNode;
-	}
+	if (isLeaf && literalEnd < length) node = node.index = createSegmentNode(node, SEGMENT_TYPE_INDEX);
 	node.parse = parseParams ?? null;
 	node.priority = options?.params?.priority ?? 0;
 	if (!node.route) {
@@ -988,24 +2308,11 @@ function parseSegments(defaultCaseSensitive, route, start, node, dynamicListsToS
 	];
 }
 function sortDynamic(a, b) {
-	if (a.parse && !b.parse) return -1;
-	if (!a.parse && b.parse) return 1;
-	if (a.parse && b.parse && (a.priority || b.priority)) return b.priority - a.priority;
-	if (a.prefix && b.prefix && a.prefix !== b.prefix) {
-		if (a.prefix.startsWith(b.prefix)) return -1;
-		if (b.prefix.startsWith(a.prefix)) return 1;
-	}
-	if (a.suffix && b.suffix && a.suffix !== b.suffix) {
-		if (a.suffix.endsWith(b.suffix)) return -1;
-		if (b.suffix.endsWith(a.suffix)) return 1;
-	}
-	if (a.prefix && !b.prefix) return -1;
-	if (!a.prefix && b.prefix) return 1;
-	if (a.suffix && !b.suffix) return -1;
-	if (!a.suffix && b.suffix) return 1;
-	if (a.caseSensitive && !b.caseSensitive) return -1;
-	if (!a.caseSensitive && b.caseSensitive) return 1;
-	return 0;
+	if (!!a.parse !== !!b.parse) return a.parse ? -1 : 1;
+	if (a.parse && (a.priority || b.priority)) return b.priority - a.priority;
+	const { prefix: aPrefix, suffix: aSuffix } = a;
+	const { prefix: bPrefix, suffix: bSuffix } = b;
+	return aPrefix && bPrefix && Number(bPrefix.startsWith(aPrefix)) - Number(aPrefix.startsWith(bPrefix)) || aSuffix && bSuffix && Number(bSuffix.endsWith(aSuffix)) - Number(aSuffix.endsWith(bSuffix)) || Number(!!bPrefix) - Number(!!aPrefix) || Number(!!bSuffix) - Number(!!aSuffix) || Number(b.caseSensitive) - Number(a.caseSensitive);
 }
 function createSegmentNode(parent, kind = 0, caseSensitive, prefix, suffix) {
 	return {
@@ -1028,16 +2335,21 @@ function createSegmentNode(parent, kind = 0, caseSensitive, prefix, suffix) {
 		suffix
 	};
 }
-function processRouteMasks(routeList, processedTree) {
-	const segmentTree = createSegmentNode();
-	const dynamicListsToSort = [];
+function compileTree(routes, caseSensitive, register) {
+	const root = createSegmentNode();
+	const lists = [];
 	function visit(route, start, parentNode, parentInterpolation) {
-		const [node, cursor, segments] = parseSegments(false, route, start, parentNode, dynamicListsToSort, parentInterpolation);
+		register?.(route);
+		const [node, cursor, segments] = parseSegments(caseSensitive, route, start, parentNode, lists, parentInterpolation);
+		if (register) route._interpolation = segments;
 		if (route.children) for (const child of route.children) visit(child, cursor, node, segments);
 	}
-	for (const route of routeList) visit(route, 1, segmentTree);
-	for (const nodes of dynamicListsToSort) nodes.sort(sortDynamic);
-	processedTree.masksTree = segmentTree;
+	for (const route of routes) visit(route, 1, root);
+	for (const nodes of lists) nodes.sort(sortDynamic);
+	return root;
+}
+function processRouteMasks(routeList, processedTree) {
+	processedTree.masksTree = compileTree(routeList, false);
 	processedTree.flatCache = createSieveCache(1e3);
 }
 /**
@@ -1045,10 +2357,11 @@ function processRouteMasks(routeList, processedTree) {
 */
 function findFlatMatch(path, processedTree) {
 	path ||= "/";
-	const cached = processedTree.flatCache.get(path);
+	const cache = processedTree.flatCache;
+	const cached = cache.get(path);
 	if (cached !== void 0) return cached;
 	const result = findMatch(path, processedTree.masksTree);
-	processedTree.flatCache.set(path, result);
+	cache.set(path, result);
 	return result;
 }
 /**
@@ -1058,17 +2371,18 @@ function findSingleMatch(from, caseSensitive, fuzzy, path, processedTree) {
 	from ||= "/";
 	path ||= "/";
 	const key = caseSensitive ? `case\0${from}` : from;
-	let tree = processedTree.singleCache.get(key);
+	const cache = processedTree.singleCache;
+	let tree = cache.get(key);
 	if (!tree) {
-		tree = createSegmentNode();
-		parseSegments(caseSensitive, { from }, 1, tree);
-		processedTree.singleCache.set(key, tree);
+		tree = compileTree([{ from }], caseSensitive);
+		cache.set(key, tree);
 	}
 	return findMatch(path, tree, fuzzy);
 }
 function findRouteMatch(path, processedTree, fuzzy = false) {
 	const key = fuzzy ? path : `nofuzz\0${path}`;
-	const cached = processedTree.matchCache.get(key);
+	const cache = processedTree.matchCache;
+	const cached = cache.get(key);
 	if (cached !== void 0) return cached;
 	path ||= "/";
 	let result;
@@ -1078,8 +2392,7 @@ function findRouteMatch(path, processedTree, fuzzy = false) {
 		if (err instanceof URIError) result = null;
 		else throw err;
 	}
-	if (result) result.branch = buildRouteBranch(result.route);
-	processedTree.matchCache.set(key, result);
+	cache.set(key, result);
 	return result;
 }
 /**
@@ -1087,29 +2400,22 @@ function findRouteMatch(path, processedTree, fuzzy = false) {
 * Also builds lookup maps for routes by ID and by trimmed full path.
 */
 function processRouteTree(routeTree, caseSensitive = false) {
-	const segmentTree = createSegmentNode();
-	const dynamicListsToSort = [];
 	const routesById = {};
 	const routesByPath = {};
 	let index = 0;
-	function visit(route, start, parentNode, parentInterpolation) {
-		route.init(index);
-		if (route.id in routesById) invariant();
-		routesById[route.id] = route;
-		if (index !== 0 && route.path) {
-			const trimmedFullPath = trimPathRight(route.fullPath);
-			if (!routesByPath[trimmedFullPath] || route.fullPath.endsWith("/")) routesByPath[trimmedFullPath] = route;
-		}
-		index++;
-		const [node, cursor, segments] = parseSegments(caseSensitive, route, start, parentNode, dynamicListsToSort, parentInterpolation);
-		route._interpolation = segments;
-		if (route.children) for (const child of route.children) visit(child, cursor, node, segments);
-	}
-	visit(routeTree, 1, segmentTree);
-	for (const nodes of dynamicListsToSort) nodes.sort(sortDynamic);
 	return {
 		processedTree: {
-			segmentTree,
+			segmentTree: compileTree([routeTree], caseSensitive, (route) => {
+				route.init(index);
+				const { id, fullPath } = route;
+				if (id in routesById) invariant();
+				routesById[id] = route;
+				if (index !== 0 && route.path) {
+					const trimmedFullPath = trimPathRight(fullPath);
+					if (!routesByPath[trimmedFullPath] || fullPath.endsWith("/")) routesByPath[trimmedFullPath] = route;
+				}
+				index++;
+			}),
 			singleCache: createSieveCache(1e3),
 			matchCache: createSieveCache(1e3),
 			flatCache: null,
@@ -1119,299 +2425,213 @@ function processRouteTree(routeTree, caseSensitive = false) {
 		routesByPath
 	};
 }
-function findMatch(path, segmentTree, fuzzy = false) {
-	const parts = path.split("/");
-	const leaf = getNodeMatch(path, parts, segmentTree, fuzzy);
-	if (!leaf) return null;
-	const [rawParams] = extractParams(path, parts, leaf);
-	return {
-		route: leaf.node.route,
-		rawParams
-	};
-}
-/**
-* This function is "resumable":
-* - the `leaf` input can contain `extract` and `rawParams` properties from a previous `extractParams` call
-* - the returned `state` can be passed back as `extract` in a future call to continue extracting params from where we left off
-*
-* Inputs are *not* mutated.
-*/
-function extractParams(path, parts, leaf) {
-	const list = buildBranch(leaf.node);
-	const names = leaf.node.data && getParamNames(leaf.node.data);
-	const rawParams = Object.create(null);
-	/** which segment of the path we're currently processing */
-	let partIndex = leaf.extract?.part ?? 0;
-	/** which node of the route tree branch we're currently processing */
-	let nodeIndex = leaf.extract?.node ?? 0;
-	/** index of the 1st character of the segment we're processing in the path string */
-	let pathIndex = leaf.extract?.path ?? 0;
-	/** Next original parameter name, independent of pathless/static nodes. */
-	let paramIndex = leaf.extract?.param ?? 0;
-	for (; nodeIndex < list.length; partIndex++, nodeIndex++, pathIndex++) {
-		const node = list[nodeIndex];
-		if (node.kind === SEGMENT_TYPE_INDEX) break;
-		if (node.kind === SEGMENT_TYPE_PATHLESS) {
-			partIndex--;
-			pathIndex--;
-			continue;
-		}
-		const part = parts[partIndex];
-		const currentPathIndex = pathIndex;
-		if (part) pathIndex += part.length;
-		if (node.kind === 1 || node.kind === 3) {
-			const name = names[paramIndex++];
-			if (node.kind === 3 && leaf.skipped & 1 << nodeIndex) {
-				partIndex--;
-				pathIndex = currentPathIndex - 1;
-				continue;
-			}
-			const value = node.suffix || node.prefix ? part.substring(node.prefix.length, part.length - node.suffix.length) : part;
-			if (value || node.kind === 1) rawParams[name] = decodeURIComponent(value);
-		} else if (node.kind === 2) {
-			const n = node;
-			const value = path.substring(currentPathIndex + n.prefix.length, path.length - n.suffix.length);
-			const splat = decodeURIComponent(value);
-			rawParams["*"] = splat;
-			rawParams._splat = splat;
-			break;
-		}
-	}
-	if (leaf.rawParams) Object.assign(rawParams, leaf.rawParams);
-	return [rawParams, {
-		part: partIndex,
-		node: nodeIndex,
-		path: pathIndex,
-		param: paramIndex
-	}];
-}
 function buildRouteBranch(route) {
 	const list = [route];
 	while (route.parentRoute) {
 		route = route.parentRoute;
 		list.push(route);
 	}
-	list.reverse();
-	return list;
+	return list.reverse();
 }
-function buildBranch(node) {
-	const list = Array(node.depth + 1);
-	do {
-		list[node.depth] = node;
-		node = node.parent;
-	} while (node);
-	return list;
+function discardTies(leaf, stack) {
+	let optional = false;
+	for (let n = leaf; n; n = n.parent) {
+		if (n.pathless || n.wildcard || n !== leaf && n.route && n.index !== leaf || (n.dynamic?.length ?? 0) + (n.optional?.length ?? 0) + (n.static?.size ?? 0) + (n.staticInsensitive?.size ?? 0) + Number(!!n.index) !== Number(n !== leaf)) break;
+		if (n.kind === 3) {
+			optional = true;
+			if (last(stack)?.node === n) stack.pop();
+		} else if (optional || n.kind === 2) break;
+	}
 }
-function getNodeMatch(path, parts, segmentTree, fuzzy) {
-	if (path === "/" && segmentTree.index) return {
-		node: segmentTree.index,
-		skipped: 0
+function findMatch(path, root, fuzzy = false) {
+	if (path === "/" && root.index) return {
+		route: root.index.route,
+		rawParams: createNull()
 	};
-	const trailingSlash = !last(parts);
-	const pathIsIndex = trailingSlash && path !== "/";
-	const partsLength = parts.length - (trailingSlash ? 1 : 0);
-	const stack = [{
-		node: segmentTree,
+	const parts = path.split("/");
+	const trailing = !last(parts);
+	const end = parts.length - Number(trailing);
+	let frame = {
+		node: root,
+		skip: false,
 		index: 1,
 		skipped: 0,
 		statics: 0,
 		dynamics: 0,
-		optionals: 0
-	}];
-	let bestFuzzy = null;
-	let bestMatch = null;
-	while (stack.length) {
-		const frame = stack.pop();
-		const { node, index, skipped, statics, dynamics, optionals } = frame;
-		let { extract, rawParams } = frame;
-		if (node.kind === 2 && node.route && !isFrameMoreSpecific(bestMatch, frame)) continue;
-		if (node.parse) {
-			if (!validateParseParams(path, parts, frame)) continue;
-			rawParams = frame.rawParams;
-			extract = frame.extract;
-		}
-		if (fuzzy && node.route && node.kind !== SEGMENT_TYPE_INDEX && isFrameMoreSpecific(bestFuzzy, frame)) bestFuzzy = frame;
-		const isBeyondPath = index === partsLength;
-		if (isBeyondPath) {
-			if (node.route && (!pathIsIndex || node.kind === SEGMENT_TYPE_INDEX || node.kind === 2) && isFrameMoreSpecific(bestMatch, frame)) bestMatch = frame;
-			if (!node.optional && !node.wildcard && !node.index && !node.pathless) continue;
-		}
-		const part = isBeyondPath ? void 0 : parts[index];
-		let lowerPart;
-		if (isBeyondPath && node.index) {
-			const indexFrame = {
-				node: node.index,
-				index,
-				skipped,
-				statics,
-				dynamics,
-				optionals,
-				extract,
-				rawParams
-			};
-			let indexValid = true;
-			if (node.index.parse) {
-				if (!validateParseParams(path, parts, indexFrame)) indexValid = false;
-			}
-			if (indexValid) {
-				if (!dynamics && !optionals && !skipped && isPerfectStaticMatch(statics, partsLength)) return indexFrame;
-				if (isFrameMoreSpecific(bestMatch, indexFrame)) bestMatch = indexFrame;
-			}
-		}
-		if (node.wildcard) for (let i = node.wildcard.length - 1; i >= 0; i--) {
-			const segment = node.wildcard[i];
-			const { prefix, suffix } = segment;
-			if (prefix) {
-				if (isBeyondPath) continue;
-				if (!(segment.caseSensitive ? part : lowerPart ??= part.toLowerCase()).startsWith(prefix)) continue;
-			}
-			if (suffix) {
-				if (isBeyondPath) continue;
-				const end = parts.slice(index).join("/");
-				const suffixPart = end.slice(-suffix.length);
-				if ((segment.caseSensitive ? suffixPart : suffixPart.toLowerCase()) !== suffix || end.length - suffix.length < prefix.length) continue;
-			}
-			stack.push({
-				node: segment,
-				index: partsLength,
-				skipped,
-				statics,
-				dynamics,
-				optionals,
-				extract,
-				rawParams
-			});
-		}
-		if (node.optional) {
-			const nextSkipped = skipped | 1 << node.depth + 1;
-			for (let i = node.optional.length - 1; i >= 0; i--) {
-				const segment = node.optional[i];
-				stack.push({
-					node: segment,
-					index,
-					skipped: nextSkipped,
-					statics,
-					dynamics,
-					optionals,
-					extract,
-					rawParams
-				});
-			}
-			if (!isBeyondPath) for (let i = node.optional.length - 1; i >= 0; i--) {
-				const segment = node.optional[i];
-				const { prefix, suffix } = segment;
-				if (prefix || suffix) {
-					const casePart = segment.caseSensitive ? part : lowerPart ??= part.toLowerCase();
-					if (prefix && !casePart.startsWith(prefix)) continue;
-					if (suffix && casePart.indexOf(suffix, casePart.length - suffix.length) < prefix.length) continue;
+		optionals: 0,
+		capture: void 0
+	};
+	const stack = [];
+	let next = frame;
+	let best;
+	let exact = false;
+	let branch;
+	let lower;
+	function push(child, omit = false) {
+		if (next) stack.push(next);
+		if (next || frame === best) frame = { ...frame };
+		frame.node = child;
+		frame.skip = omit;
+		next = frame;
+	}
+	function pushAll(children, omit = false) {
+		const { index } = frame;
+		const part = parts[index];
+		for (let i = children.length - 1; i >= 0; i--) {
+			const child = children[i];
+			const { prefix, suffix, caseSensitive } = child;
+			if (!omit && (prefix || suffix)) {
+				if (index === end) continue;
+				const wildcard = child.kind === 2;
+				const text = caseSensitive || wildcard && !prefix ? part : lower ??= part.toLowerCase();
+				if (prefix && !text.startsWith(prefix)) continue;
+				if (suffix) {
+					if (wildcard) {
+						const tail = path.slice(-suffix.length);
+						if ((caseSensitive ? tail : tail.toLowerCase()) !== suffix || path.length - offset(index) < prefix.length + suffix.length) continue;
+					} else if (text.indexOf(suffix, text.length - suffix.length) < prefix.length) continue;
 				}
-				stack.push({
-					node: segment,
-					index: index + 1,
-					skipped,
-					statics,
-					dynamics,
-					optionals: optionals + segmentScore(partsLength, index),
-					extract,
-					rawParams
-				});
+			}
+			push(child, omit);
+		}
+	}
+	let partIndex = 0;
+	let cursor = 0;
+	function offset(index) {
+		while (partIndex < index) cursor += parts[partIndex++].length + 1;
+		while (partIndex > index) cursor -= parts[--partIndex].length + 1;
+		return cursor;
+	}
+	function extract(candidate, validating = false) {
+		const { node, skipped, capture: previous } = candidate;
+		const params = Object.setPrototypeOf({}, null);
+		let depth = previous?.depth ?? 1;
+		let part = previous?.part ?? 1;
+		let param = previous?.param ?? 0;
+		let splat = previous?.splat;
+		if (node.data && depth <= node.depth) {
+			const names = getParamNames(node.data);
+			if (!branch || last(branch) !== node) {
+				branch = new Array(node.depth + 1);
+				for (let n = node; n.parent; n = n.parent) branch[n.depth] = n;
+			}
+			for (; depth <= node.depth; depth++) {
+				const n = branch[depth];
+				const { kind } = n;
+				if (kind === 2) {
+					const start = splat ?? offset(part);
+					splat = start + (parts[part]?.length ?? 0);
+					const value = decodeURIComponent(path.substring(start + n.prefix.length, path.length - n.suffix.length));
+					params["*"] = value;
+					params._splat = value;
+					break;
+				}
+				if (kind === 1 || kind === 3) {
+					const key = names[param++];
+					if (kind === 3 && skipped & 1 << depth) continue;
+					const text = parts[part];
+					const value = n.prefix || n.suffix ? text.substring(n.prefix.length, text.length - n.suffix.length) : text;
+					if (value || kind === 1) params[key] = value.includes("%") ? decodeURIComponent(value) : value;
+				}
+				if (kind !== SEGMENT_TYPE_PATHLESS && kind !== SEGMENT_TYPE_INDEX) part++;
 			}
 		}
-		if (!isBeyondPath && node.dynamic && part) for (let i = node.dynamic.length - 1; i >= 0; i--) {
-			const segment = node.dynamic[i];
-			const { prefix, suffix } = segment;
-			if (prefix || suffix) {
-				const casePart = segment.caseSensitive ? part : lowerPart ??= part.toLowerCase();
-				if (prefix && !casePart.startsWith(prefix)) continue;
-				if (suffix && casePart.indexOf(suffix, casePart.length - suffix.length) < prefix.length) continue;
+		if (previous) Object.assign(params, previous.params);
+		if (validating) candidate.capture = {
+			params,
+			depth,
+			part,
+			param,
+			splat
+		};
+		return params;
+	}
+	function accepts(candidate) {
+		let params;
+		try {
+			params = extract(candidate, true);
+		} catch {
+			return false;
+		}
+		try {
+			return candidate.node.parse(params) !== false;
+		} catch {
+			return true;
+		}
+	}
+	function outranks(candidate, prev) {
+		return (candidate.statics - prev.statics || candidate.dynamics - prev.dynamics || candidate.optionals - prev.optionals || Number(candidate.node.kind === SEGMENT_TYPE_INDEX) - Number(prev.node.kind === SEGMENT_TYPE_INDEX) || candidate.node.depth - prev.node.depth) > 0;
+	}
+	while (next || stack.length) {
+		frame = next ?? stack.pop();
+		next = void 0;
+		const { node } = frame;
+		const { kind } = node;
+		const wildcard = kind === 2;
+		if (frame.skip) frame.skipped |= 1 << node.depth;
+		else if (wildcard) frame.index = end;
+		else if (node.parent && kind !== SEGMENT_TYPE_PATHLESS) {
+			const weight = score(end - ++frame.index);
+			if (kind === 0) frame.statics += weight;
+			else if (kind === 1) frame.dynamics += weight;
+			else frame.optionals += weight;
+		}
+		const { index, statics, dynamics, optionals } = frame;
+		const done = index === end;
+		if (exact && best && (wildcard && node.route ? !outranks(frame, best) : best.statics > statics && best.statics > statics + (score(end - index) - 1))) continue;
+		if (node.parse && !accepts(frame)) continue;
+		let candidate = frame;
+		if (done && node.index) {
+			const child = {
+				...frame,
+				node: node.index
+			};
+			if (!node.index.parse || accepts(child)) {
+				if (!dynamics && !optionals && !frame.skipped && statics === score(end - 1) - 1) {
+					best = child;
+					exact = true;
+					break;
+				}
+				candidate = child;
 			}
-			stack.push({
-				node: segment,
-				index: index + 1,
-				skipped,
-				statics,
-				dynamics: dynamics + segmentScore(partsLength, index),
-				optionals,
-				extract,
-				rawParams
-			});
 		}
-		if (!isBeyondPath && node.staticInsensitive) {
-			const match = node.staticInsensitive.get(lowerPart ??= part.toLowerCase());
-			if (match) stack.push({
-				node: match,
-				index: index + 1,
-				skipped,
-				statics: statics + segmentScore(partsLength, index),
-				dynamics,
-				optionals,
-				extract,
-				rawParams
-			});
+		const full = done && (!trailing || path === "/" || candidate !== frame || wildcard);
+		if (candidate.node.route && (full || fuzzy && !exact)) {
+			if (!best || full && !exact || outranks(candidate, best)) {
+				best = candidate;
+				exact = full;
+			}
+			if (full && optionals && stack.length) discardTies(candidate.node, stack);
 		}
-		if (!isBeyondPath && node.static) {
-			const match = node.static.get(part);
-			if (match) stack.push({
-				node: match,
-				index: index + 1,
-				skipped,
-				statics: statics + segmentScore(partsLength, index),
-				dynamics,
-				optionals,
-				extract,
-				rawParams
-			});
+		lower = void 0;
+		if (node.wildcard) pushAll(node.wildcard);
+		if (node.optional) {
+			pushAll(node.optional, true);
+			if (!done) pushAll(node.optional);
 		}
-		if (node.pathless) for (let i = node.pathless.length - 1; i >= 0; i--) {
-			const segment = node.pathless[i];
-			stack.push({
-				node: segment,
-				index,
-				skipped,
-				statics,
-				dynamics,
-				optionals,
-				extract,
-				rawParams
-			});
+		if (!done) {
+			const part = parts[index];
+			if (part && node.dynamic) pushAll(node.dynamic);
+			const insensitive = node.staticInsensitive?.get(lower ?? part.toLowerCase());
+			if (insensitive) push(insensitive);
+			const sensitive = node.static?.get(part);
+			if (sensitive) push(sensitive);
 		}
+		if (node.pathless) pushAll(node.pathless);
 	}
-	if (bestMatch) return bestMatch;
-	if (fuzzy && bestFuzzy) {
-		let sliceIndex = bestFuzzy.index;
-		for (let i = 0; i < bestFuzzy.index; i++) sliceIndex += parts[i].length;
-		const splat = sliceIndex === path.length ? "/" : path.slice(sliceIndex);
-		bestFuzzy.rawParams ??= Object.create(null);
-		bestFuzzy.rawParams["**"] = decodeURIComponent(splat);
-		return bestFuzzy;
+	if (!best) return null;
+	const rawParams = extract(best);
+	if (!exact) {
+		const start = offset(best.index);
+		rawParams["**"] = decodeURIComponent(start === path.length ? "/" : path.slice(start));
 	}
-	return null;
+	return {
+		route: best.node.route,
+		rawParams
+	};
 }
-function segmentScore(partsLength, index) {
-	return 2 ** (partsLength - index - 1);
-}
-function isPerfectStaticMatch(statics, partsLength) {
-	return statics === 2 ** (partsLength - 1) - 1;
-}
-function validateParseParams(path, parts, frame) {
-	let rawParams;
-	let state;
-	try {
-		[rawParams, state] = extractParams(path, parts, frame);
-	} catch {
-		return null;
-	}
-	frame.rawParams = rawParams;
-	frame.extract = state;
-	if (!frame.node.parse) return true;
-	try {
-		if (frame.node.parse(rawParams) === false) return null;
-	} catch {}
-	return true;
-}
-function isFrameMoreSpecific(prev, next) {
-	if (!prev) return true;
-	return next.statics > prev.statics || next.statics === prev.statics && (next.dynamics > prev.dynamics || next.dynamics === prev.dynamics && (next.optionals > prev.optionals || next.optionals === prev.optionals && ((next.node.kind === SEGMENT_TYPE_INDEX) > (prev.node.kind === SEGMENT_TYPE_INDEX) || next.node.kind === SEGMENT_TYPE_INDEX === (prev.node.kind === SEGMENT_TYPE_INDEX) && next.node.depth > prev.node.depth)));
+function score(bit) {
+	return bit < 31 ? 1 << bit : 2 ** bit;
 }
 // node_modules/@tanstack/router-core/dist/esm/scroll-restoration.js
 function getSafeSessionStorage() {
@@ -1487,13 +2707,14 @@ function toValue(str) {
 * // Expected output: { "token": "foo", "key": "value" }
 */
 function decode(str) {
-	const searchParams = new URLSearchParams(str);
-	const result = Object.create(null);
-	for (const [key, value] of searchParams.entries()) {
+	const result = createNull();
+	if (str === "") return result;
+	for (const [key, value] of new URLSearchParams(str)) {
 		const previousValue = result[key];
-		if (previousValue == null) result[key] = toValue(value);
-		else if (Array.isArray(previousValue)) previousValue.push(toValue(value));
-		else result[key] = [previousValue, toValue(value)];
+		const parsed = toValue(value);
+		if (previousValue == null) result[key] = parsed;
+		else if (Array.isArray(previousValue)) previousValue.push(parsed);
+		else result[key] = [previousValue, parsed];
 	}
 	return result;
 }
@@ -1630,14 +2851,9 @@ function createRouterStores(initialLocation, config) {
 	const location = createMutableStore(initialLocation);
 	const resolvedLocation = createMutableStore(void 0);
 	const ids = createMutableStore([]);
-	const matches = createReadonlyStore(() => ids.get().map((id) => byRoute.get(id).get()));
-	const __store = createReadonlyStore(() => ({
-		status: status.get(),
-		isLoading: status.get() === "pending",
-		matches: matches.get(),
-		location: location.get(),
-		resolvedLocation: resolvedLocation.get()
-	}));
+	const published = createMutableStore([]);
+	let legacyMatches;
+	const matches = createReadonlyStore(() => legacyMatches ?? published.get());
 	function getMatchStore(routeId) {
 		let matchStore = byRoute.get(routeId);
 		if (!matchStore) {
@@ -1646,30 +2862,41 @@ function createRouterStores(initialLocation, config) {
 		}
 		return matchStore;
 	}
-	const store = {
+	function setMatches(nextMatches) {
+		{
+			const nextIds = new Array(nextMatches.length);
+			const last = nextMatches[nextMatches.length - 1];
+			for (const match of nextMatches) {
+				nextIds[match.index] = match.routeId;
+				getMatchStore(match.routeId).set(match);
+				if (match.routeId === last.routeId && match !== last) {
+					legacyMatches = nextMatches.slice();
+					legacyMatches[match.index] = last;
+				}
+			}
+			ids.set(nextIds);
+			published.set(nextMatches);
+			return;
+		}
+	}
+	return {
 		status,
 		location,
 		resolvedLocation,
 		ids,
 		matches,
+		published,
 		byRoute,
-		__store,
+		__store: createReadonlyStore(() => ({
+			status: status.get(),
+			isLoading: status.get() === "pending",
+			matches: matches.get(),
+			location: location.get(),
+			resolvedLocation: resolvedLocation.get()
+		})),
 		getMatchStore,
 		setMatches
 	};
-	function setMatches(nextMatches) {
-		const previousIds = ids.get();
-		const nextIds = nextMatches.map((match) => match.routeId);
-		batch(() => {
-			if (!arraysEqual(previousIds, nextIds)) ids.set(nextIds);
-			for (const id of previousIds) if (!nextIds.includes(id)) byRoute.get(id).set(() => void 0);
-			for (const nextMatch of nextMatches) {
-				const matchStore = getMatchStore(nextMatch.routeId);
-				if (matchStore.get() !== nextMatch) matchStore.set(nextMatch);
-			}
-		});
-	}
-	return store;
 }
 // node_modules/@tanstack/router-core/dist/esm/router.js
 function isExternalUrl(url, origin) {
@@ -1697,18 +2924,12 @@ function getLocationChangeInfo(location, resolvedLocation) {
 function lifecycleEnd(matches) {
 	return matches.findIndex((match) => match.status === "error" || match.status === "notFound" || match._notFound) + 1;
 }
-/** Run route lifecycle callbacks in leave/enter/stay phases. */
-function runRouteLifecycle(router, previous, matches, previousEnd, nextEnd, owner) {
-	if (previousEnd) previous = previous.slice(0, previousEnd);
-	if (nextEnd) matches = matches.slice(0, nextEnd);
-	for (const match of previous) {
-		if (owner && router._tx !== owner) return;
-		if (!matches.some((candidate) => candidate.routeId === match.routeId)) router.routesById[match.routeId].options.onLeave?.(match);
-	}
-	for (const match of matches) {
-		if (owner && router._tx !== owner) return;
-		router.routesById[match.routeId].options[previous.some((candidate) => candidate.routeId === match.routeId) ? "onStay" : "onEnter"]?.(match);
-	}
+function committedView(router, match) {
+	if (!match.isFetching) return match;
+	return router.stores.published.get()[match.index] === match ? router.stores.matches.get()[match.index] : {
+		...match,
+		isFetching: false
+	};
 }
 /**
 * Core, framework-agnostic router engine that powers TanStack Router.
@@ -1735,11 +2956,11 @@ var RouterCore = class {
 		};
 		this.update = (newOptions) => {
 			const prevOptions = this.options;
-			this.options = {
+			this.options = !prevOptions ? newOptions : {
 				...prevOptions,
 				...newOptions
 			};
-			this.isServer = this.options.isServer ?? true ?? typeof document === "undefined";
+			this.isServer = this.options.isServer ?? true;
 			this.protocolAllowlist = new Set(this.options.protocolAllowlist);
 			if (!this.history || this.options.history && this.options.history !== this.history) {
 				if (!this.options.history) {} else this.history = this.options.history;
@@ -1772,7 +2993,12 @@ var RouterCore = class {
 				if (this.latestLocation) {
 					const config = this.getStoreConfig(this);
 					this.batch = config.batch;
-					this.stores = createRouterStores(this.latestLocation, config);
+					this.stores = createRouterStores(this.latestLocation, {
+						router: this,
+						createMutableStore: config.createMutableStore,
+						createReadonlyStore: config.createReadonlyStore,
+						batch: config.batch
+					});
 				}
 			} else if (rewriteChanged) this.stores.location.set(this.latestLocation);
 		};
@@ -1806,32 +3032,29 @@ var RouterCore = class {
 		};
 		this.parseLocation = (locationToParse, previousLocation) => {
 			const parse = ({ pathname, search, hash, href }, state) => {
-				if (!this.rewrite && !/[ \x00-\x1f\x7f\u0080-\uffff]/.test(pathname)) {
-					const parsedSearch = this.options.parseSearch(search);
-					const searchStr = this.options.stringifySearch(parsedSearch);
-					return {
-						href: pathname + searchStr + hash,
-						publicHref: pathname + searchStr + hash,
-						pathname: decodePath(pathname),
-						external: false,
-						searchStr,
-						search: nullReplaceEqualDeep(previousLocation?.search, parsedSearch),
-						hash: decodePath(hash.slice(1)),
-						state: replaceEqualDeep(previousLocation?.state, state)
-					};
-				}
-				const url = executeRewriteInput(this.rewrite, new URL(href, this.origin));
-				const parsedSearch = this.options.parseSearch(url.search);
+				const url = !this.rewrite && !/[ \x00-\x1f\x7f\u0080-\uffff]/.test(pathname) ? void 0 : executeRewriteInput(this.rewrite, new URL(href, this.origin));
+				const parsedSearch = this.options.parseSearch(url ? url.search : search);
 				const searchStr = this.options.stringifySearch(parsedSearch);
-				url.search = searchStr;
+				let nextHref;
+				let nextPublicHref;
+				let nextPathname;
+				if (url) {
+					url.search = searchStr;
+					nextHref = url.href.replace(url.origin, "");
+					nextPublicHref = href;
+					nextPathname = normalizeProtocolRelative(url.pathname);
+				} else {
+					nextHref = nextPublicHref = pathname + searchStr + hash;
+					nextPathname = pathname;
+				}
 				return {
-					href: url.href.replace(url.origin, ""),
-					publicHref: href,
-					pathname: decodePath(normalizeProtocolRelative(url.pathname)),
+					href: nextHref,
+					publicHref: nextPublicHref,
+					pathname: decodePath(nextPathname),
 					external: !!this.rewrite && isExternalUrl(url, this.origin),
 					searchStr,
 					search: nullReplaceEqualDeep(previousLocation?.search, parsedSearch),
-					hash: decodePath(url.hash.slice(1)),
+					hash: decodePath((url ? url.hash : hash).slice(1)),
 					state: replaceEqualDeep(previousLocation?.state, state)
 				};
 			};
@@ -1856,16 +3079,7 @@ var RouterCore = class {
 			}, opts);
 			return this.matchRoutesInternal(pathnameOrNext, locationSearchOrOpts);
 		};
-		this.getMatchedRoutes = (pathname) => {
-			const rawParams = Object.create(null);
-			const match = findRouteMatch(trimPathRight(pathname), this.processedTree, true);
-			if (match) Object.assign(rawParams, match.rawParams);
-			return [
-				match?.branch || [this.routesById["__root__"]],
-				rawParams,
-				match?.route
-			];
-		};
+		this.getMatchedRoutes = (pathname) => matchPathname(this, pathname, true);
 		this.buildLocation = (opts) => {
 			const build = (dest = {}) => {
 				if (dest.href) {
@@ -1891,7 +3105,7 @@ var RouterCore = class {
 				if (destRoute) destRoutes = destRoute._branch ??= buildRouteBranch(destRoute);
 				else if (isTemplate) destRoutes = [];
 				else {
-					const [matchedRoutes, rawParams, foundRoute] = this.getMatchedRoutes(nextTo);
+					const [matchedRoutes, rawParams, foundRoute] = matchPathname(this, nextTo);
 					destRoutes = matchedRoutes;
 					if (this.options.notFoundRoute && (!foundRoute || foundRoute.path !== "/" && rawParams["**"])) destRoutes = [...destRoutes, this.options.notFoundRoute];
 				}
@@ -1903,7 +3117,7 @@ var RouterCore = class {
 						const fromParams = currentMatch()[3];
 						nextParams ??= resolveNextParams(dest.params, fromParams);
 						if (!hasKeys(nextParams)) break;
-						if (nextParams === fromParams) nextParams = Object.assign(createNull(), nextParams);
+						if (nextParams === fromParams) nextParams = copyParams(nextParams);
 						try {
 							Object.assign(nextParams, fn(nextParams));
 						} catch {}
@@ -1915,24 +3129,29 @@ var RouterCore = class {
 				const fromSearch = () => {
 					let search = currentMatch()[2];
 					if (opts._includeValidateSearch && this.options.search?.strict) {
-						const validatedSearch = {};
-						destRoutes.forEach((route) => {
-							if (route.options.validateSearch) try {
-								Object.assign(validatedSearch, validateSearch(route.options.validateSearch, {
+						let validatedSearch = {};
+						for (const route of destRoutes) {
+							const validator = route.options.validateSearch;
+							if (validator) try {
+								validatedSearch = {
 									...validatedSearch,
-									...search
-								}));
+									...validateSearch(validator, {
+										...validatedSearch,
+										...search
+									})
+								};
 							} catch {}
-						});
+						}
 						search = validatedSearch;
 					}
 					return search;
 				};
-				const nextSearch = middlewares.length ? applySearchMiddleware(middlewares, fromSearch(), dest) : dest.search === true ? fromSearch() : typeof dest.search === "function" ? dest.search(fromSearch()) : dest.search || EMPTY_RECORD;
+				const resolveField = (value, key, fallback) => value === true ? key ? current()[key] : fromSearch() : typeof value === "function" ? value(key ? current()[key] : fromSearch()) : value || fallback;
+				const nextSearch = middlewares.length ? applySearchMiddleware(middlewares, fromSearch(), dest) : resolveField(dest.search, void 0, EMPTY_RECORD);
 				const searchStr = this.options.stringifySearch(nextSearch);
-				const hash = dest.hash === true ? current().hash : typeof dest.hash === "function" ? dest.hash(current().hash) : dest.hash || void 0;
+				const hash = resolveField(dest.hash, "hash");
 				const hashStr = hash ? `#${hash}` : "";
-				const nextState = !dest.state ? EMPTY_RECORD : dest.state === true ? current().state : typeof dest.state === "function" ? dest.state(current().state) : dest.state;
+				const nextState = resolveField(dest.state, "state", EMPTY_RECORD);
 				const fullPath = `${nextPathname}${searchStr}${hashStr}`;
 				let href;
 				let publicHref;
@@ -1970,7 +3189,7 @@ var RouterCore = class {
 			else if (this.options.routeMasks) {
 				const match = findFlatMatch(next.pathname, this.processedTree);
 				if (match) {
-					const params = Object.assign(createNull(), match.rawParams);
+					const params = copyParams(match.rawParams);
 					const { from: _from, params: maskParams, ...maskProps } = match.route;
 					const nextParams = resolveNextParams(maskParams, params);
 					next.maskedLocation = build({
@@ -2003,7 +3222,7 @@ var RouterCore = class {
 			const consider = (match) => {
 				if (!filter || filter(match)) invalidIds.add(match.id);
 			};
-			committedMatches.forEach(consider);
+			for (const match of committedMatches) consider(filter ? committedView(this, match) : match);
 			this._cache.forEach(consider);
 			preloads?.forEach((matches) => matches.forEach(consider));
 			this._tx?.[3].forEach(consider);
@@ -2144,7 +3363,7 @@ var RouterCore = class {
 		}
 	}
 	matchRoutesInternal(next, opts) {
-		const [initialMatchedRoutes, rawParams, foundRoute] = this.getMatchedRoutes(next.pathname);
+		const [initialMatchedRoutes, rawParams, foundRoute] = matchPathname(this, next.pathname);
 		let matchedRoutes = initialMatchedRoutes;
 		let isGlobalNotFound = false;
 		if (foundRoute ? foundRoute.path !== "/" && rawParams["**"] : trimPathRight(next.pathname)) {
@@ -2211,15 +3430,20 @@ var RouterCore = class {
 				if (opts?.throwOnError) throw paramsError;
 			}
 			const cause = previousMatch ? "stay" : "enter";
+			const search = previousMatch ? nullReplaceEqualDeep(previousMatch.search, preMatchSearch) : existingMatch ? nullReplaceEqualDeep(existingMatch.search, preMatchSearch) : preMatchSearch;
 			let match;
-			if (existingMatch) match = {
-				...existingMatch,
-				cause,
-				search: previousMatch ? nullReplaceEqualDeep(previousMatch.search, preMatchSearch) : nullReplaceEqualDeep(existingMatch.search, preMatchSearch),
-				_strictSearch: strictMatchSearch,
-				searchError
-			};
-			else {
+			if (existingMatch) {
+				match = {
+					...existingMatch,
+					index,
+					isFetching: false,
+					cause,
+					search,
+					_strictSearch: strictMatchSearch,
+					searchError
+				};
+				if (opts?._controller) match.context = {};
+			} else {
 				const status = routeNeedsLoad(route) ? "pending" : "success";
 				match = {
 					id: matchId,
@@ -2230,7 +3454,7 @@ var RouterCore = class {
 					_strictParams: strictParams,
 					pathname: interpolatedPath,
 					updatedAt: Date.now(),
-					search: previousMatch ? nullReplaceEqualDeep(previousMatch.search, preMatchSearch) : preMatchSearch,
+					search,
 					_strictSearch: strictMatchSearch,
 					searchError,
 					status,
@@ -2255,7 +3479,6 @@ var RouterCore = class {
 		for (let index = 0; index < matches.length; index++) {
 			const match = matches[index];
 			match.params = match.cause === "stay" ? nullReplaceEqualDeep(match.params, strictParams) : strictParams;
-			if (opts?._controller) match.context = {};
 		}
 		return matches;
 	}
@@ -2265,22 +3488,27 @@ var RouterCore = class {
 	* operations like AbortController, loaderDeps, and full match objects.
 	*/
 	matchRoutesLightweight(location) {
-		const lastRouteId = last(this.stores.ids.get());
-		const lastStateMatch = lastRouteId ? this.stores.byRoute.get(lastRouteId).get() : void 0;
+		const lastStateMatch = last(this.stores.published.get());
 		const lastStateMatchId = lastStateMatch?.id;
 		const cached = this.lightweightCache.get(location);
 		if (cached && cached[0] === lastStateMatchId) return cached[1];
-		const [matchedRoutes, rawParams] = this.getMatchedRoutes(location.pathname);
+		const [matchedRoutes, rawParams] = matchPathname(this, location.pathname);
 		const lastRoute = last(matchedRoutes);
-		const accumulatedSearch = { ...location.search };
-		for (const route of matchedRoutes) try {
-			Object.assign(accumulatedSearch, validateSearch(route.options.validateSearch, accumulatedSearch));
-		} catch {}
+		let accumulatedSearch = { ...location.search };
+		for (const route of matchedRoutes) {
+			const validator = route.options.validateSearch;
+			if (validator) try {
+				accumulatedSearch = {
+					...accumulatedSearch,
+					...validateSearch(validator, accumulatedSearch)
+				};
+			} catch {}
+		}
 		const canReuseParams = lastStateMatch && lastStateMatch.routeId === lastRoute.id && lastStateMatch.pathname === location.pathname;
 		let params;
 		if (canReuseParams) params = lastStateMatch.params;
 		else {
-			const strictParams = rawParams;
+			const strictParams = copyParams(rawParams);
 			for (const route of matchedRoutes) try {
 				extractStrictParams(route, strictParams);
 			} catch {}
@@ -2312,15 +3540,24 @@ function validateSearch(validateSearch, input) {
 	if (typeof validateSearch === "function") return validateSearch(input);
 	return {};
 }
+function matchPathname(router, pathname, copy) {
+	const match = findRouteMatch(trimPathRight(pathname), router.processedTree, true);
+	const route = match?.route ?? router.routesById["__root__"];
+	const params = match?.rawParams;
+	return [
+		route._branch ??= buildRouteBranch(route),
+		copy || !params ? copyParams(params) : params,
+		match?.route
+	];
+}
+function copyParams(source) {
+	return Object.assign(createNull(), source);
+}
 function resolveNextParams(spec, base) {
 	if (spec === void 0 || spec === true) return base;
-	const next = Object.create(null);
-	if (spec === false || spec === null) return next;
-	if (typeof spec === "function") {
-		Object.assign(next, base);
-		return Object.assign(next, spec(next));
-	}
-	return Object.assign(next, base, spec);
+	if (spec === false || spec === null) return createNull();
+	const next = copyParams(base);
+	return Object.assign(next, typeof spec === "function" ? spec(next) : spec);
 }
 function needsInheritedParams(spec, interpolation) {
 	if (typeof spec === "function") return true;
@@ -2405,1355 +3642,25 @@ function extractStrictParams(route, accumulatedParams) {
 	const parseParams = route.options.params?.parse ?? route.options.parseParams;
 	if (parseParams) Object.assign(accumulatedParams, parseParams(accumulatedParams));
 }
-// node_modules/@tanstack/router-core/dist/esm/ssr/ssr-match-id.js
-function dehydrateSsrMatchId(id) {
-	return id.replaceAll("/", "#");
-}
-// node_modules/@tanstack/router-core/dist/esm/load-client.js
-function preloadComponent(route, type) {
-	return route.options[type]?.preload?.();
-}
-function loadComponents(route, onPendingReady) {
-	const component = preloadComponent(route, "component");
-	let pending = preloadComponent(route, "pendingComponent");
-	if (onPendingReady) {
-		if (pending) pending = pending.then(onPendingReady);
-		else onPendingReady();
-	}
-	if (component && pending) return Promise.all([component, pending]).then(() => {});
-	return component ?? pending;
-}
-function loadRouteChunk(route, componentType, onPendingReady) {
-	const afterLazy = () => componentType === false ? void 0 : componentType ? preloadComponent(route, componentType) : loadComponents(route, onPendingReady);
-	const current = route._lazy;
-	if (current) return current === true ? afterLazy() : current.then(afterLazy);
-	if (!route.lazyFn) return afterLazy();
-	const promise = route.lazyFn().then((lazyRoute) => {
-		{
-			const { id: _id, ...options } = lazyRoute.options;
-			Object.assign(route.options, options);
-			route._lazy = true;
-		}
-	}, (error) => {
-		route._lazy = void 0;
-		throw error;
-	});
-	route._lazy = promise;
-	return promise.then(afterLazy);
-}
-/** Return the structural lane through the first terminal render boundary. */
-function _getRenderedMatches(matches) {
-	const end = matches.findIndex((match) => match.status !== "success" || match._notFound) + 1;
-	return end && end < matches.length ? matches.slice(0, end) : matches;
-}
-/** Return the lane whose document assets belong to the current presentation. */
-function _getAssetMatches(matches) {
-	let end = matches.length;
-	for (let index = 0; index < end; index++) {
-		const match = matches[index];
-		if (match._assetEnd !== void 0) {
-			end = Math.min(end, Math.max(index + 1, match._assetEnd));
-			continue;
-		}
-		if (match.status !== "success" || match._notFound) {
-			end = index + 1;
-			break;
-		}
-	}
-	return end < matches.length ? matches.slice(0, end) : matches;
-}
-var SUCCESS$1 = 0;
-var ERROR$1 = 1;
-var NOT_FOUND$1 = 2;
-var REDIRECTED$1 = 3;
-var CANCELED_OUTCOME = [4];
-function isControl(result) {
-	return typeof result[0] === "number";
-}
-function waitFor$1(value, signal) {
-	if (signal.aborted) return Promise.race([Promise.reject(signal), value]);
-	return new Promise((resolve, reject) => {
-		const abort = () => reject(signal);
-		signal.addEventListener("abort", abort, { once: true });
-		Promise.resolve(value).then(resolve, reject).then(() => signal.removeEventListener("abort", abort));
-	});
-}
-function getRoute$1(router, match) {
-	return router.routesById[match.routeId];
-}
-function normalize$1(value, rejected, routeId) {
-	if (isRedirect(value)) return [REDIRECTED$1, value];
-	if (isNotFound(value)) {
-		value.routeId ||= routeId;
-		return [NOT_FOUND$1, value];
-	}
-	if (!rejected) return [SUCCESS$1, value];
-	if (typeof value?.then === "function") value = new Error("A Promise was thrown", { cause: value });
-	return [ERROR$1, value];
-}
-function normalizeError$1(route, cause) {
-	let outcome = normalize$1(cause, true, route.id);
-	if (outcome[0] !== ERROR$1) return outcome;
-	try {
-		route.options.onError?.(outcome[1]);
-	} catch (onErrorCause) {
-		outcome = normalize$1(onErrorCause, true, route.id);
-	}
-	return outcome;
-}
-function normalizeLaneError(router, lane, route, cause, options) {
-	if (options[0].signal.aborted) return CANCELED_OUTCOME;
-	return materializeRedirect$1(router, lane, route, normalizeError$1(route, cause), options);
-}
-async function contextualize$1(router, lane, options, end, planSuccessfulLane, retainedEnd) {
-	const [location, matches] = lane;
-	const signal = options[0].signal;
-	const preload = !!options[3];
-	for (let index = options[6] ?? 0; index < end; index++) {
-		const match = matches[index];
-		const route = getRoute$1(router, match);
-		match.abortController = options[0];
-		const parentContext = matches[index - 1]?.context ?? router.options.context ?? {};
-		const common = {
-			params: match.params,
-			location,
-			navigate: (opts) => router.navigate({
-				...opts,
-				_fromLocation: location
-			}),
-			buildLocation: router.buildLocation,
-			cause: preload ? "preload" : match.cause,
-			abortController: options[0],
-			preload,
-			matches,
-			routeId: route.id
-		};
-		try {
-			const routeContext = match._ctx ||= route.options.context ? route.options.context({
-				...common,
-				deps: match.loaderDeps,
-				context: parentContext
-			}) || {} : void 0;
-			match.context = {
-				...parentContext,
-				...routeContext
-			};
-		} catch (cause) {
-			releaseFlight(router, match);
-			return [index, normalizeLaneError(router, lane, route, cause, options)];
-		}
-		if (signal.aborted) return [index, CANCELED_OUTCOME];
-		const validationError = match.paramsError ?? match.searchError;
-		if (validationError !== void 0) {
-			releaseFlight(router, match);
-			return [index, normalizeLaneError(router, lane, route, validationError, options)];
-		}
-		const beforeLoad = route.options.beforeLoad;
-		if (!beforeLoad) continue;
-		const previousStatus = match.status;
-		if (index >= retainedEnd) {
-			match.status = "pending";
-			options[7]?.();
-		}
-		try {
-			setFetching(router, match, "beforeLoad", options[0]);
-			const value = beforeLoad({
-				...common,
-				search: match.search,
-				context: match.context,
-				...router.options.additionalContext
-			});
-			const result = await (typeof value?.then === "function" ? waitFor$1(value, signal) : value);
-			if (signal.aborted) return [index, CANCELED_OUTCOME];
-			const outcome = materializeRedirect$1(router, lane, route, normalize$1(result, false, route.id), options);
-			if (outcome[0] !== SUCCESS$1) {
-				releaseFlight(router, match);
-				return [index, outcome];
-			}
-			match.context = {
-				...match.context,
-				...result
-			};
-		} catch (cause) {
-			releaseFlight(router, match);
-			return [index, normalizeLaneError(router, lane, route, cause, options)];
-		} finally {
-			match.status = previousStatus;
-			setFetching(router, match, false, options[0]);
-		}
-	}
-	planSuccessfulLane();
-}
-function releaseOwnedFlight(router, match, flight) {
-	if (!flight || --flight[2]) return;
-	if (router._flights?.get(match.id) === flight) {
-		const current = router._tx;
-		if (current && !current[0].signal.aborted && !current[3].includes(match) && current[3].some((candidate) => candidate.id === match.id) && current[3].some((candidate) => candidate.isFetching === "beforeLoad")) return;
-		router._flights.delete(match.id);
-	}
-	return flight[1];
-}
-function releaseFlight(router, match) {
-	const flight = match._flight;
-	match._flight = void 0;
-	releaseOwnedFlight(router, match, flight)?.abort();
-}
-/**
-* Not passing in a `next` ownership recipient
-* is equivalent to discarding the match resources
-*/
-function transferMatchResources(router, previous, next, deferSameIdFlight) {
-	const abort = [];
-	for (const match of previous) if (!next?.includes(match)) {
-		const flight = match._flight;
-		match._flight = void 0;
-		if (deferSameIdFlight && flight?.[2] === 1 && router._flights?.get(match.id) === flight && next?.some((candidate) => candidate.id === match.id)) flight[2] = 0;
-		else {
-			const controller = releaseOwnedFlight(router, match, flight);
-			if (controller) abort.push(controller);
-		}
-	}
-	for (const controller of abort) controller.abort();
-}
-function acquireMatchResources(matches) {
-	for (const match of matches) {
-		const flight = match._flight;
-		if (flight) flight[2]++;
-	}
-}
-function setFetching(router, match, value, owner) {
-	match.isFetching = value;
-	if (owner && router._tx?.[0] !== owner) return;
-	const store = router.stores.byRoute.get(match.routeId);
-	const presented = store?.get();
-	if (presented?.id === match.id) store.set({
-		...presented,
-		isFetching: value
-	});
-}
-function getLoaderContext$1(router, lane, match, route, controller, parentMatchPromise, preload) {
-	const location = lane[0];
-	return {
-		params: match.params,
-		location,
-		navigate: (opts) => router.navigate({
-			...opts,
-			_fromLocation: location
-		}),
-		cause: preload ? "preload" : match.cause,
-		abortController: controller,
-		preload,
-		deps: match.loaderDeps,
-		parentMatchPromise,
-		context: match.context,
-		route,
-		...router.options.additionalContext
-	};
-}
-async function loadResource(router, lane, match, route, loader, parentMatchPromise, options) {
-	const owner = options[0];
-	const signal = owner.signal;
-	if (signal.aborted) return CANCELED_OUTCOME;
-	if (!loader) return [SUCCESS$1, void 0];
-	let flight = match._flight;
-	setFetching(router, match, "loader", owner);
-	try {
-		if (!flight) {
-			const controller = new AbortController();
-			flight = [
-				Promise.resolve().then(() => loader(getLoaderContext$1(router, lane, match, route, controller, parentMatchPromise, !!options[3]))).then((value) => normalize$1(value, false, route.id), (cause) => normalize$1(cause, true, route.id)).then((result) => {
-					if (result[0] !== SUCCESS$1 && router._flights?.get(match.id) === flight) {
-						router._flights.delete(match.id);
-						if (!flight[2]) controller.abort();
-					}
-					return result[0] === ERROR$1 && flight[2] ? normalizeError$1(route, result[1]) : result;
-				}),
-				controller,
-				1
-			];
-			(router._flights ??= /* @__PURE__ */ new Map()).set(match.id, flight);
-		}
-		match._flight = flight;
-		match.abortController = flight[1];
-		return materializeRedirect$1(router, lane, route, await waitFor$1(flight[0], signal), options);
-	} catch (cause) {
-		if (cause !== signal || !signal.aborted) throw cause;
-		releaseFlight(router, match);
-		return CANCELED_OUTCOME;
-	} finally {
-		setFetching(router, match, false, owner);
-	}
-}
-function settleInto(match, result, preload) {
-	if (result[0] === REDIRECTED$1) return;
-	match.status = "success";
-	match.error = void 0;
-	if (result[0] === SUCCESS$1) {
-		match.loaderData = result[1];
-		match.invalid = false;
-		match.updatedAt = Date.now();
-		match.preload = preload;
-	} else match.invalid = true;
-}
-function cacheLoaderMatch(router, match, planned) {
-	const current = router._cache.get(match.id);
-	if (current !== planned || router._committed.some((candidate) => candidate.id === match.id && candidate._flight === match._flight)) return;
-	const cached = {
-		...match,
-		_notFound: void 0,
-		context: {}
-	};
-	if (cached._flight) cached._flight[2]++;
-	router._cache.set(match.id, cached);
-	if (current) releaseFlight(router, current);
-}
-function getParentSnapshot(match, outcome) {
-	if (outcome[0] === ERROR$1 || outcome[0] === NOT_FOUND$1) return {
-		...match,
-		status: outcome[0] === ERROR$1 ? "error" : "notFound",
-		error: outcome[1],
-		_flight: void 0
-	};
-	return match;
-}
-function createLoaderTask$1(router, lane, index, tasks, semanticParent, options, retainedEnd) {
-	const match = lane[1][index];
-	const route = getRoute$1(router, match);
-	const preload = !!options[3];
-	const plannedCacheMatch = router._cache.get(match.id);
-	let configured;
-	let reload = false;
-	let reloadFailure;
-	try {
-		if (match.status === "success") {
-			configured = route.options.shouldReload;
-			if (typeof configured === "function") configured = configured(getLoaderContext$1(router, lane, match, route, options[0], semanticParent, preload));
-			if (options[0].signal.aborted) reloadFailure = CANCELED_OUTCOME;
-		}
-		if (!reloadFailure) {
-			if (match.status !== "success") reload = true;
-			else {
-				const staleAge = preload || match.preload ? route.options.preloadStaleTime ?? router.options.defaultPreloadStaleTime ?? 3e4 : route.options.staleTime ?? router.options.defaultStaleTime ?? 0;
-				reload = !!(match.invalid || configured || configured === void 0 && Date.now() - match.updatedAt >= staleAge && (options[5] || match.cause === "enter" || options[2].some((candidate) => candidate.routeId === match.routeId && candidate.id !== match.id)));
-			}
-		}
-	} catch (cause) {
-		match.invalid = true;
-		releaseFlight(router, match);
-		reloadFailure = normalizeLaneError(router, lane, route, cause, options);
-	}
-	const routeLoader = route.options.loader;
-	const isLoaderFn = typeof routeLoader === "function";
-	const loader = isLoaderFn ? routeLoader : routeLoader?.handler;
-	const preloadable = !preload || route.options.preload !== false;
-	let donor = preloadable && routeLoader && true ? router._flights?.get(match.id) : void 0;
-	if (donor === match._flight || reloadFailure) donor = void 0;
-	else if (donor && !reload && !preload && configured === void 0) reload = true;
-	else if (!reload) donor = void 0;
-	const background = !!(routeLoader && reload && match.status === "success" && !preload && !options[4] && ((isLoaderFn ? void 0 : routeLoader.staleReloadMode) ?? router.options.defaultStaleReloadMode) !== "blocking");
-	const loaded = reload && preloadable;
-	const blocking = loaded && !background && (match.status !== "success" || !!routeLoader);
-	const onReady = index >= retainedEnd ? options[7] : void 0;
-	const onLazyReady = route.lazyFn && route._lazy !== true ? onReady : void 0;
-	if (loaded && !routeLoader) {
-		match.invalid = false;
-		match.updatedAt = Date.now();
-	}
-	if (donor) donor[2]++;
-	if (blocking) {
-		const acceptedFlight = match._flight;
-		match._flight = donor;
-		releaseOwnedFlight(router, match, acceptedFlight)?.abort();
-		if (index >= retainedEnd) match.status = "pending";
-		onReady?.();
-	}
-	if (!loaded) match.isFetching = false;
-	const outcome = !reloadFailure && blocking ? loadResource(router, lane, match, route, loader, semanticParent, options).then((result) => {
-		settleInto(match, result, preload);
-		if (result[0] === SUCCESS$1) {
-			if (routeLoader && !options[0].signal.aborted) cacheLoaderMatch(router, match, plannedCacheMatch);
-			if (index >= retainedEnd) match.status = "pending";
-		}
-		return result;
-	}) : Promise.resolve(reloadFailure ?? [SUCCESS$1, match.loaderData]);
-	const chunkFailure = (async () => {
-		try {
-			const chunk = loadRouteChunk(route, void 0, onLazyReady);
-			if (chunk) await waitFor$1(chunk, options[0].signal);
-		} catch (cause) {
-			if (!lane[1].some((candidate, candidateIndex) => candidateIndex <= index && (candidate.status === "error" || candidate.status === "notFound" || candidate._notFound))) return [index, normalizeLaneError(router, lane, route, cause, options)];
-		}
-		const result = await outcome;
-		if (blocking && result[0] === SUCCESS$1 && match.status === "pending" && !options[0].signal.aborted) {
-			match.status = "success";
-			onReady?.();
-		}
-	})();
-	tasks.push([
-		index,
-		outcome,
-		chunkFailure
-	]);
-	if (!background) return outcome.then((result) => getParentSnapshot(match, result));
-	const candidate = {
-		...match,
-		status: "pending",
-		preload: false,
-		_flight: donor
-	};
-	match.invalid = false;
-	match.isFetching = "loader";
-	const backgroundOutcome = loadResource(router, lane, candidate, route, loader, semanticParent, options).then((result) => {
-		match.isFetching = false;
-		settleInto(candidate, result, false);
-		return result;
-	});
-	(lane[2] ??= []).push([
-		index,
-		backgroundOutcome,
-		chunkFailure,
-		candidate
-	]);
-	return backgroundOutcome.then((result) => getParentSnapshot(candidate, result));
-}
-async function getNotFoundBoundary$1(router, matches, indexed, signal, fallback = 0) {
-	const cause = indexed?.[1][1];
-	let index = cause?.routeId ? matches.findIndex((match) => match.routeId === cause.routeId) : indexed?.[0] ?? matches.length - 1;
-	if (index < 0) index = 0;
-	for (let i = index; i >= 0; i--) {
-		const route = getRoute$1(router, matches[i]);
-		try {
-			const loading = loadRouteChunk(route, false);
-			if (loading) await waitFor$1(loading, signal);
-		} catch (cause) {
-			if (cause === signal && signal.aborted) throw cause;
-		}
-		if (route.options.notFoundComponent) return i;
-	}
-	return cause?.routeId ? index : fallback;
-}
-function discardBackground(router, lane) {
-	if (lane[2]) {
-		transferMatchResources(router, lane[2].map((task) => task[3]));
-		lane[2] = void 0;
-	}
-}
-async function settleTasks(tasks, serialFailure, redirectTasks, gate) {
-	let loaderFailure;
-	try {
-		await Promise.all(tasks.map((task) => task[1].then(async (outcome) => {
-			const taskIndex = task[0];
-			if (gate && taskIndex >= await gate) return;
-			if (outcome[0] >= REDIRECTED$1) throw [taskIndex, outcome];
-			if (!loaderFailure && outcome[0] !== SUCCESS$1) {
-				loaderFailure = [taskIndex, outcome];
-				await Promise.all((redirectTasks ?? []).map((nextTask) => {
-					if (nextTask[0] <= taskIndex) return;
-					return nextTask[1].then((nextOutcome) => {
-						if (nextOutcome[0] === REDIRECTED$1) throw [nextTask[0], nextOutcome];
-					});
-				}));
-			}
-		})));
-	} catch (cause) {
-		return cause;
-	}
-	return serialFailure ?? loaderFailure;
-}
-function materializeRedirect$1(router, lane, route, outcome, options, failed) {
-	while (outcome[0] === REDIRECTED$1) {
-		const redirect = outcome[1];
-		const redirectOptions = redirect.options;
-		try {
-			if (redirectOptions.href || redirect.headers.has("Location")) {
-				router.resolveRedirect(redirect);
-				if (redirectOptions.reloadDocument) return outcome;
-			}
-			if (redirectOptions.reloadDocument ? options[3] : options[1] >= 20) return outcome;
-			const location = router.buildLocation({
-				...redirectOptions,
-				_fromLocation: lane[0],
-				_includeValidateSearch: true
-			});
-			const publicLocation = location.maskedLocation ?? location;
-			if (publicLocation.external) {
-				const resolved = redirect.clone();
-				resolved.options = { ...redirectOptions };
-				resolved.headers.set("Location", publicLocation.publicHref);
-				router.resolveRedirect(resolved);
-				return options[3] ? [REDIRECTED$1, resolved] : [
-					REDIRECTED$1,
-					resolved,
-					publicLocation
-				];
-			}
-			return [
-				REDIRECTED$1,
-				redirect,
-				location
-			];
-		} catch (cause) {
-			outcome = failed ? [ERROR$1, cause] : normalizeError$1(route, cause);
-			failed = true;
-		}
-	}
-	return outcome;
-}
-async function reduceLane(router, lane, tasks, controller, settlement, onReady) {
-	const matches = lane[1];
-	let failure = await settlement;
-	let redirectLimitExceeded = false;
-	const plannedBoundary = matches.findIndex((match) => match._notFound);
-	const boundaryOf = (found) => found[1][0] === NOT_FOUND$1 ? getNotFoundBoundary$1(router, matches, found, controller.signal) : found[0];
-	let readinessEnd = plannedBoundary < 0 ? matches.length : plannedBoundary;
-	if ((failure?.[1][0] ?? 0) >= REDIRECTED$1) readinessEnd = 0;
-	else if (failure) {
-		readinessEnd = failure[2] ??= await boundaryOf(failure);
-		for (const task of tasks) {
-			if (task[0] >= readinessEnd) break;
-			const outcome = await task[1];
-			if (outcome[0] !== SUCCESS$1 && outcome[0] < REDIRECTED$1 && !("loaderData" in matches[task[0]])) {
-				failure = [task[0], outcome];
-				readinessEnd = failure[2] = await boundaryOf(failure);
-				break;
-			}
-		}
-	}
-	for (const task of tasks) {
-		if (task[0] >= readinessEnd) break;
-		const chunkFailure = await task[2];
-		if (!chunkFailure) continue;
-		failure = chunkFailure;
-		break;
-	}
-	if ((failure?.[1][0] ?? 0) >= REDIRECTED$1) {
-		const outcome = failure[1];
-		if (outcome[0] !== REDIRECTED$1 || outcome[1].options.reloadDocument || outcome[2]) {
-			discardBackground(router, lane);
-			return outcome;
-		}
-		redirectLimitExceeded = true;
-		failure = [0, [ERROR$1, /* @__PURE__ */ new Error("Too many redirects")]];
-	}
-	const boundary = failure ? failure[2] ?? await boundaryOf(failure) : plannedBoundary;
-	if (boundary >= 0) {
-		const outcome = failure?.[1];
-		const kind = outcome?.[0];
-		const match = matches[boundary];
-		const cause = outcome?.[1];
-		const install = () => {
-			if (outcome) {
-				match._notFound = void 0;
-				if (kind === ERROR$1) match.status = "error";
-				else {
-					cause.routeId = match.routeId;
-					if (match.routeId === router.routeTree.id) {
-						match.status = "success";
-						match._notFound = true;
-					} else match.status = "notFound";
-				}
-				match.error = cause;
-				match.isFetching = false;
-			}
-		};
-		install();
-		if (!outcome) onReady?.();
-		const route = getRoute$1(router, match);
-		try {
-			await waitFor$1(outcome ? Promise.resolve().then(() => loadRouteChunk(route, kind === ERROR$1 ? "errorComponent" : "notFoundComponent")) : Promise.all([loadRouteChunk(route), loadRouteChunk(route, "notFoundComponent")]), controller.signal);
-		} catch (cause) {
-			if (cause === controller.signal && controller.signal.aborted) {
-				discardBackground(router, lane);
-				return CANCELED_OUTCOME;
-			}
-		}
-		if (!outcome) match.status = "success";
-		else if (redirectLimitExceeded) {
-			controller.abort();
-			await Promise.all([
-				...tasks.map((task) => task[1]),
-				...tasks.map((task) => task[2]),
-				...(lane[2] ?? []).map((task) => task[1])
-			]);
-			discardBackground(router, lane);
-			transferMatchResources(router, matches);
-			install();
-		}
-	}
-	return lane;
-}
-async function projectLane$1(router, lane, signal, start = 0, end = lane[1].length) {
-	const matches = lane[1];
-	for (let index = start; index < end; index++) {
-		const match = matches[index];
-		const routeOptions = getRoute$1(router, match).options;
-		if (routeOptions.head || routeOptions.scripts) try {
-			const context = {
-				ssr: router.options.ssr,
-				matches,
-				match,
-				params: match.params,
-				loaderData: match.loaderData
-			};
-			const [head, scripts] = await waitFor$1(Promise.all([routeOptions.head?.(context), routeOptions.scripts?.(context)]), signal);
-			match.meta = head?.meta;
-			match.links = head?.links;
-			match.headScripts = head?.scripts;
-			match.styles = head?.styles;
-			match.scripts = scripts;
-		} catch (cause) {
-			if (cause === signal && signal.aborted) break;
-			console.error(cause);
-		}
-		if (match.status !== "success" || match._notFound) break;
-	}
-	return lane;
-}
-async function executeClientLane(router, location, matches, options) {
-	const matched = [location, matches];
-	const signal = options[0].signal;
-	let reduced;
-	try {
-		const presented = router.stores.matches.get();
-		let plannedBoundary = matches.findIndex((match) => match._notFound);
-		if (router.options.notFoundMode !== "root" && plannedBoundary >= 0) {
-			const boundary = await getNotFoundBoundary$1(router, matches, void 0, signal, plannedBoundary);
-			matches[plannedBoundary]._notFound = void 0;
-			matches[boundary]._notFound = true;
-			plannedBoundary = boundary;
-		}
-		let end = plannedBoundary < 0 ? matches.length : plannedBoundary + 1;
-		let retainedEnd = 0;
-		while (retainedEnd < end && retainedEnd !== plannedBoundary) {
-			const match = matches[retainedEnd];
-			const committed = options[2][retainedEnd];
-			const visible = presented[retainedEnd];
-			if (committed?.id !== match.id || committed.status !== "success" || match.preload || visible?.id !== match.id || visible.status !== "success") break;
-			retainedEnd++;
-			if (committed._notFound || visible._notFound) break;
-		}
-		const tasks = [];
-		const start = options[6] ?? 0;
-		let semanticParent = start ? Promise.resolve(matches[start - 1]) : void 0;
-		const planSuccessfulLane = () => {
-			for (let index = start; index < end; index++) {
-				if (signal.aborted) break;
-				semanticParent = createLoaderTask$1(router, matched, index, tasks, semanticParent, options, retainedEnd);
-			}
-		};
-		const failure = await contextualize$1(router, matched, options, end, planSuccessfulLane, retainedEnd);
-		if (failure) {
-			options[4] = true;
-			end = failure[0];
-			if (failure[1][0] === NOT_FOUND$1) {
-				const boundary = await getNotFoundBoundary$1(router, matches, failure, signal);
-				failure[2] = boundary;
-				end = Math.min(end, boundary + 1);
-			} else if (failure[1][0] >= REDIRECTED$1) end = 0;
-			planSuccessfulLane();
-		}
-		if (!signal.aborted && !options[3]) {
-			const abort = [];
-			for (const [id, flight] of router._flights ?? []) if (!flight[2]) {
-				router._flights.delete(id);
-				abort.push(flight[1]);
-			}
-			for (const controller of abort) controller.abort();
-		}
-		const reduction = reduceLane(router, matched, tasks, options[0], settleTasks(tasks, failure, matched[2]), options[7]);
-		if (matched[2]?.length) matched[3] = settleTasks(matched[2], void 0, void 0, reduction.then((foreground) => isControl(foreground) ? 0 : _getRenderedMatches(matches).length, () => 0));
-		reduced = await reduction;
-	} catch (cause) {
-		discardBackground(router, matched);
-		if (cause === signal && signal.aborted) return CANCELED_OUTCOME;
-		throw cause;
-	}
-	if (isControl(reduced)) return reduced;
-	return projectLane$1(router, reduced, signal, options[6] === matches.length ? options[6] : 0);
-}
-async function preloadClientRoute(router, opts) {
-	let location = router.buildLocation(opts);
-	for (let redirects = 0;; redirects++) {
-		const base = router._committed;
-		const controller = new AbortController();
-		let matches;
-		let active;
-		let result;
-		try {
-			try {
-				matches = router.matchRoutes(location, { _controller: controller });
-				acquireMatchResources(matches);
-				active = (router._preloads ??= /* @__PURE__ */ new Map()).set(controller, matches);
-				result = await executeClientLane(router, location, matches, [
-					controller,
-					redirects,
-					base,
-					true
-				]);
-			} finally {
-				if (active) {
-					active = active.delete(controller);
-					transferMatchResources(router, matches);
-				}
-				controller.abort();
-			}
-			if (!isControl(result)) return result[1];
-			if (!active || result.length < 3 || false) return;
-			location = result[2];
-		} catch (cause) {
-			if (!isNotFound(cause)) console.error(cause);
-			return;
-		}
-	}
-}
-// node_modules/@tanstack/router-core/dist/esm/await-signal.js
-function observeLate(callback, value) {
-	if (!callback) return;
-	try {
-		const result = callback(value);
-		if (result !== void 0) Promise.resolve(result).catch(() => {});
-	} catch {}
-}
-/**
-* Await `value` unless `signal` aborts first. A result that settles after the
-* abort is passed to `onLate` / `onLateError` instead.
-*
-* One abort listener per wait: SSR requests nest at most a few waits on one
-* signal, so pooling them was measurably slower than this.
-*/
-function waitForReason(value, signal, onLate, onLateError) {
-	const promise = Promise.resolve(value);
-	if (signal.aborted) {
-		promise.then((result) => observeLate(onLate, result), (error) => observeLate(onLateError, error));
-		return Promise.reject(signal.reason);
-	}
-	return new Promise((resolve, reject) => {
-		const abort = () => reject(signal.reason);
-		signal.addEventListener("abort", abort, { once: true });
-		promise.then((result) => {
-			signal.removeEventListener("abort", abort);
-			if (signal.aborted) observeLate(onLate, result);
-			else resolve(result);
-		}, (error) => {
-			signal.removeEventListener("abort", abort);
-			if (signal.aborted) observeLate(onLateError, error);
-			else reject(error);
-		});
-	});
-}
-// node_modules/@tanstack/router-core/dist/esm/load-server.js
-var SUCCESS = 0;
-var ERROR = 1;
-var NOT_FOUND = 2;
-var REDIRECTED = 3;
-var SKIPPED = 4;
-var MATCH_SETTLED_ABORT_REASON = Object.freeze({
-	name: "AbortError",
-	message: "TanStack Router aborted this server match because it settled."
-});
-var REDIRECT_ABORT_REASON = Object.freeze({
-	name: "AbortError",
-	message: "TanStack Router aborted this server match because of a redirect."
-});
-function getRoute(router, match) {
-	return router.routesById[match.routeId];
-}
-function normalize(value, rejected) {
-	if (isRedirect(value)) return [REDIRECTED, value];
-	if (isNotFound(value)) return [NOT_FOUND, value];
-	if (rejected && typeof value?.then === "function") value = new Error("A Promise was thrown", { cause: value });
-	return rejected ? [ERROR, value] : [SUCCESS, value];
-}
-function normalizeError(router, lane, route, cause, signal, notify = true) {
-	signal?.throwIfAborted();
-	let outcome = normalize(cause, true);
-	if (outcome[0] !== ERROR) return materializeRedirect(router, lane, route, outcome, signal, notify);
-	try {
-		route.options.onError?.(outcome[1]);
-	} catch (onErrorCause) {
-		outcome = normalize(onErrorCause, true);
-	}
-	signal?.throwIfAborted();
-	return materializeRedirect(router, lane, route, outcome, signal, notify);
-}
-function materializeRedirect(router, lane, route, outcome, signal, notify = true) {
-	if (outcome[0] !== REDIRECTED) return outcome;
-	signal?.throwIfAborted();
-	try {
-		outcome[1].options._fromLocation = lane.location;
-		router.resolveRedirect(outcome[1]);
-		signal?.throwIfAborted();
-		return outcome;
-	} catch (cause) {
-		signal?.throwIfAborted();
-		return notify ? normalizeError(router, lane, route, cause, signal, false) : [ERROR, cause];
-	}
-}
-function maybe(value, cause) {
-	if (cause !== void 0) return {
-		status: "error",
-		error: cause
-	};
-	return {
-		status: "success",
-		value
-	};
-}
-function navigateFrom(router, location) {
-	return (options) => router.navigate({
-		...options,
-		_fromLocation: location
-	});
-}
-function waitFor(value, signal) {
-	return signal ? waitForReason(value, signal) : value;
-}
-function resolveSsr(router, lane, index) {
-	const match = lane.matches[index];
-	const route = getRoute(router, match);
-	const parentSsr = lane.matches[index - 1]?.ssr;
-	if (router.isShell()) return route.id === rootRouteId;
-	if (parentSsr === false) return false;
-	const inherit = (value) => {
-		return value === true && parentSsr === "data-only" ? "data-only" : value;
-	};
-	const defaultSsr = router.options.defaultSsr ?? true;
-	const inheritedDefault = inherit(defaultSsr);
-	match.ssr = inheritedDefault;
-	const option = route.options.ssr;
-	if (option === void 0) return inheritedDefault;
-	if (typeof option !== "function") return inherit(option);
-	const context = {
-		search: maybe(match.search, match.searchError),
-		params: maybe(match.params, match.paramsError),
-		location: lane.location,
-		matches: lane.matches.map((candidate) => ({
-			index: candidate.index,
-			pathname: candidate.pathname,
-			fullPath: candidate.fullPath,
-			staticData: candidate.staticData,
-			id: candidate.id,
-			routeId: candidate.routeId,
-			search: maybe(candidate.search, candidate.searchError),
-			params: maybe(candidate.params, candidate.paramsError),
-			ssr: candidate.ssr
-		}))
-	};
-	try {
-		return Promise.resolve(option(context)).then((value) => inherit(value ?? defaultSsr));
-	} catch (cause) {
-		return Promise.reject(cause);
-	}
-}
-function stampNotFound(match, outcome) {
-	if (outcome[0] === NOT_FOUND && !outcome[1].routeId) outcome[1].routeId = match.routeId;
-	return outcome;
-}
-async function contextualize(router, lane, signal) {
-	const globalBoundary = lane.matches.findIndex((match) => match._notFound);
-	let end = globalBoundary < 0 ? lane.matches.length : globalBoundary + 1;
-	let failure;
-	let parentContext = { ...router.options.context ?? {} };
-	for (let index = 0; index < end; index++) {
-		const match = lane.matches[index];
-		const route = getRoute(router, match);
-		try {
-			const ssr = resolveSsr(router, lane, index);
-			match.ssr = ssr instanceof Promise ? await ssr : ssr;
-		} catch (cause) {
-			signal?.throwIfAborted();
-			failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
-			end = index;
-		}
-		signal?.throwIfAborted();
-		if (failure?.[1][0] === REDIRECTED) break;
-		match.__beforeLoadContext = void 0;
-		let context = parentContext;
-		try {
-			let routeContext;
-			if (route.options.context) {
-				const routeContextOptions = {
-					deps: match.loaderDeps,
-					params: match.params,
-					context: parentContext,
-					location: lane.location,
-					navigate: navigateFrom(router, lane.location),
-					buildLocation: router.buildLocation,
-					cause: match.cause,
-					abortController: match.abortController,
-					preload: false,
-					matches: lane.matches,
-					routeId: route.id
-				};
-				routeContext = route.options.context(routeContextOptions) ?? void 0;
-			}
-			context = {
-				...parentContext,
-				...routeContext
-			};
-			match.context = context;
-		} catch (cause) {
-			signal?.throwIfAborted();
-			if (!failure) failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
-			end = index;
-			break;
-		}
-		signal?.throwIfAborted();
-		if (failure) break;
-		const validationError = match.paramsError ?? match.searchError;
-		if (validationError !== void 0) {
-			failure = [index, stampNotFound(match, normalizeError(router, lane, route, validationError, signal))];
-			end = index;
-			break;
-		}
-		signal?.throwIfAborted();
-		if (match.ssr === false || !route.options.beforeLoad) {
-			parentContext = context;
-			continue;
-		}
-		const abortController = match.abortController;
-		const options = {
-			search: match.search,
-			abortController,
-			params: match.params,
-			preload: false,
-			context,
-			location: lane.location,
-			navigate: navigateFrom(router, lane.location),
-			buildLocation: router.buildLocation,
-			cause: match.cause,
-			matches: lane.matches,
-			routeId: route.id,
-			...router.options.additionalContext
-		};
-		try {
-			const beforeLoadContext = await route.options.beforeLoad(options);
-			signal?.throwIfAborted();
-			const outcome = stampNotFound(match, materializeRedirect(router, lane, route, normalize(beforeLoadContext, false), signal));
-			if (outcome[0] !== SUCCESS) {
-				failure = [index, outcome];
-				end = index;
-				break;
-			}
-			match.__beforeLoadContext = beforeLoadContext;
-			match.context = {
-				...context,
-				...beforeLoadContext
-			};
-			parentContext = match.context;
-		} catch (cause) {
-			signal?.throwIfAborted();
-			failure = [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
-			end = index;
-			break;
-		}
-	}
-	return {
-		location: lane.location,
-		matches: lane.matches,
-		end,
-		failure
-	};
-}
-function getLoaderContext(router, lane, match, route, index, tasks) {
-	return {
-		params: match.params,
-		deps: match.loaderDeps,
-		preload: false,
-		parentMatchPromise: tasks[index - 1]?.match,
-		abortController: match.abortController,
-		context: match.context,
-		location: lane.location,
-		navigate: navigateFrom(router, lane.location),
-		cause: match.cause,
-		route,
-		...router.options.additionalContext
-	};
-}
-function createLoaderTask(router, lane, index, tasks, signal) {
-	const match = lane.matches[index];
-	const route = getRoute(router, match);
-	let outcome;
-	if (match.ssr === false) outcome = Promise.resolve([SKIPPED]);
-	else {
-		const routeLoader = route.options.loader;
-		const loader = typeof routeLoader === "function" ? routeLoader : routeLoader?.handler;
-		if (!loader) outcome = Promise.resolve([SUCCESS, void 0]);
-		else outcome = Promise.resolve().then(() => loader(getLoaderContext(router, lane, match, route, index, tasks))).then((result) => normalize(result, false), (cause) => normalize(cause, true)).then((result) => {
-			if (signal?.aborted || match.abortController.signal.reason === REDIRECT_ABORT_REASON) return [SKIPPED];
-			if (result[0] === ERROR) result = normalizeError(router, lane, route, result[1], signal);
-			else result = materializeRedirect(router, lane, route, result, signal);
-			return stampNotFound(match, result);
-		});
-	}
-	const parentMatch = outcome.then((result) => {
-		const snapshot = { ...match };
-		if (result[0] === SUCCESS) {
-			snapshot.loaderData = result[1];
-			snapshot.status = "success";
-			snapshot.error = void 0;
-			snapshot.invalid = false;
-			snapshot.isFetching = false;
-		} else if (result[0] === ERROR) {
-			snapshot.status = "error";
-			snapshot.error = result[1];
-		} else if (result[0] === NOT_FOUND) {
-			snapshot.status = "notFound";
-			snapshot.error = result[1];
-		}
-		return snapshot;
-	});
-	return {
-		index,
-		outcome,
-		match: parentMatch
-	};
-}
-async function getNotFoundBoundary(router, matches, indexed, signal, fallback = 0) {
-	const cause = indexed?.[1][1];
-	let index = cause?.routeId ? matches.findIndex((match) => match.routeId === cause.routeId) : indexed?.[0] ?? matches.length - 1;
-	if (index < 0) index = 0;
-	for (let candidate = index; candidate >= 0; candidate--) {
-		const route = getRoute(router, matches[candidate]);
-		try {
-			const loading = loadRouteChunk(route, false);
-			if (loading) await loading;
-		} catch {
-			signal?.throwIfAborted();
-		}
-		signal?.throwIfAborted();
-		if (route.options.notFoundComponent) return candidate;
-	}
-	return cause?.routeId ? index : fallback;
-}
-function abortMatches(matches, start = 0, reason = MATCH_SETTLED_ABORT_REASON) {
-	for (let index = start; index < matches.length; index++) matches[index].abortController.abort(reason);
-}
-async function applyFailure(router, lane, indexed, signal) {
-	if (!indexed) {
-		const boundary = lane.matches.findIndex((match) => match._notFound);
-		if (boundary >= 0) {
-			abortMatches(lane.matches, boundary + 1);
-			return {
-				status: 404,
-				boundary,
-				kind: NOT_FOUND
-			};
-		}
-		return { status: 200 };
-	}
-	const [index, outcome] = indexed;
-	if (outcome[0] === ERROR) {
-		const match = lane.matches[index];
-		match._notFound = void 0;
-		match.status = "error";
-		match.error = outcome[1];
-		match.isFetching = false;
-		abortMatches(lane.matches, index + 1);
-		return {
-			status: 500,
-			boundary: index,
-			kind: ERROR
-		};
-	}
-	const boundary = indexed[2] ?? await getNotFoundBoundary(router, lane.matches, indexed, signal);
-	const match = lane.matches[boundary];
-	const cause = outcome[1];
-	cause.routeId = match.routeId;
-	match._notFound = void 0;
-	if (match.routeId === router.routeTree.id) {
-		match.status = "success";
-		match._notFound = true;
-		match.error = cause;
-	} else {
-		match.status = "notFound";
-		match.error = cause;
-	}
-	match.isFetching = false;
-	abortMatches(lane.matches, boundary + 1);
-	return {
-		status: 404,
-		boundary,
-		kind: NOT_FOUND
-	};
-}
-async function loadNormalChunks(router, lane, end, signal) {
-	const chunks = [];
-	for (let index = 0; index < lane.matches.length; index++) {
-		const match = lane.matches[index];
-		if (index >= end || match.ssr !== true || match.status !== "success") continue;
-		const route = getRoute(router, match);
-		try {
-			const loading = loadRouteChunk(route);
-			if (loading) {
-				const chunk = loading.then(() => {
-					signal?.throwIfAborted();
-				}, (cause) => {
-					signal?.throwIfAborted();
-					return [index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))];
-				});
-				chunk.catch(() => {});
-				chunks.push(chunk);
-			}
-		} catch (cause) {
-			signal?.throwIfAborted();
-			chunks.push([index, stampNotFound(match, normalizeError(router, lane, route, cause, signal))]);
-		}
-	}
-	for (const chunk of chunks) {
-		const indexed = Array.isArray(chunk) ? chunk : await chunk;
-		if (indexed) return indexed;
-	}
-}
-async function projectLane(router, lane, signal) {
-	for (const match of lane.matches) {
-		const routeOptions = getRoute(router, match).options;
-		if (routeOptions.head || routeOptions.scripts || routeOptions.headers) {
-			const context = {
-				ssr: router.options.ssr,
-				matches: lane.matches,
-				match,
-				params: match.params,
-				loaderData: match.loaderData
-			};
-			try {
-				const [head, scripts, headers] = await Promise.all([
-					routeOptions.head?.(context),
-					routeOptions.scripts?.(context),
-					routeOptions.headers?.(context)
-				]);
-				signal?.throwIfAborted();
-				match.meta = head?.meta;
-				match.links = head?.links;
-				match.headScripts = head?.scripts;
-				match.styles = head?.styles;
-				match.scripts = scripts;
-				match.headers = headers;
-			} catch (cause) {
-				signal?.throwIfAborted();
-				console.error(cause);
-			}
-		}
-		if (match.ssr === false || match.status !== "success" || match._notFound) break;
-	}
-}
-async function executeServerLane(router, location, matchedMatches, signal) {
-	const matched = {
-		location,
-		matches: matchedMatches.map((match) => ({
-			...match,
-			__beforeLoadContext: void 0,
-			context: {},
-			isFetching: false,
-			abortController: new AbortController()
-		}))
-	};
-	const abortLane = () => abortMatches(matched.matches, 0, signal?.reason ?? MATCH_SETTLED_ABORT_REASON);
-	if (signal?.aborted) {
-		abortLane();
-		signal.throwIfAborted();
-	}
-	signal?.addEventListener("abort", abortLane, { once: true });
-	try {
-		const plannedGlobalBoundary = matched.matches.findIndex((match) => match._notFound);
-		if (router.options.notFoundMode !== "root" && plannedGlobalBoundary >= 0) {
-			const boundary = await getNotFoundBoundary(router, matched.matches, void 0, signal, plannedGlobalBoundary);
-			if (boundary !== plannedGlobalBoundary) {
-				matched.matches[plannedGlobalBoundary]._notFound = void 0;
-				matched.matches[boundary]._notFound = true;
-			}
-		}
-		const lane = await contextualize(router, matched, signal);
-		signal?.throwIfAborted();
-		let loaderEnd = lane.end;
-		if (lane.failure?.[1][0] === REDIRECTED) loaderEnd = 0;
-		else if (lane.failure?.[1][0] === NOT_FOUND) {
-			lane.failure[2] = await getNotFoundBoundary(router, lane.matches, lane.failure, signal);
-			loaderEnd = Math.min(loaderEnd, lane.failure[2] + 1);
-		}
-		const tasks = [];
-		for (let index = 0; index < loaderEnd; index++) {
-			const task = createLoaderTask(router, lane, index, tasks, signal);
-			tasks.push(task);
-		}
-		let loaderFailure;
-		let control = lane.failure?.[1][0] === REDIRECTED ? lane.failure : void 0;
-		try {
-			await Promise.all(tasks.map((task) => task.outcome.then((loadedOutcome) => {
-				const match = lane.matches[task.index];
-				const outcome = loadedOutcome;
-				if (outcome[0] === SUCCESS) {
-					match.loaderData = outcome[1];
-					match.status = "success";
-					match.error = void 0;
-					match.invalid = false;
-					match.isFetching = false;
-					match.updatedAt = Date.now();
-				} else if (outcome[0] === REDIRECTED) {
-					control = [task.index, outcome];
-					throw control;
-				} else {
-					if (match.ssr !== false) {
-						match.status = "success";
-						match.error = void 0;
-						match.invalid = true;
-						match.isFetching = false;
-					}
-					if (!loaderFailure && outcome[0] !== SKIPPED) loaderFailure = [task.index, outcome];
-				}
-			})));
-		} catch (cause) {
-			if (!Array.isArray(cause)) throw cause;
-			control = cause;
-		}
-		signal?.throwIfAborted();
-		if (control?.[1][0] === REDIRECTED) {
-			abortMatches(lane.matches, 0, REDIRECT_ABORT_REASON);
-			return {
-				type: "redirect",
-				redirect: control[1][1]
-			};
-		}
-		let failure = lane.failure ?? loaderFailure;
-		const plannedBoundary = lane.matches.findIndex((match) => match._notFound);
-		let readinessEnd;
-		if (failure) {
-			const outcomeEnd = failure[2] ??= failure[1][0] === NOT_FOUND ? await getNotFoundBoundary(router, lane.matches, failure, signal) : failure[0];
-			for (const task of tasks) {
-				if (task.index >= outcomeEnd) break;
-				const outcome = await task.outcome;
-				if (outcome[0] !== SUCCESS && outcome[0] < REDIRECTED && !("loaderData" in lane.matches[task.index])) {
-					failure = [task.index, outcome];
-					failure[2] = outcome[0] === NOT_FOUND ? await getNotFoundBoundary(router, lane.matches, failure, signal) : task.index;
-					break;
-				}
-			}
-			readinessEnd = failure[2];
-		} else readinessEnd = plannedBoundary < 0 ? lane.matches.length : plannedBoundary;
-		const requiredFailure = await loadNormalChunks(router, lane, readinessEnd, signal);
-		signal?.throwIfAborted();
-		if (requiredFailure) {
-			if (requiredFailure[1][0] === REDIRECTED) {
-				abortMatches(lane.matches, 0, REDIRECT_ABORT_REASON);
-				return {
-					type: "redirect",
-					redirect: requiredFailure[1][1]
-				};
-			}
-			failure = requiredFailure;
-		}
-		const terminal = await applyFailure(router, lane, failure, signal);
-		if (terminal.boundary !== void 0) {
-			const match = lane.matches[terminal.boundary];
-			if (match.ssr === true) {
-				const route = getRoute(router, match);
-				try {
-					if (terminal.kind === ERROR) await loadRouteChunk(route, "errorComponent");
-					else if (match._notFound) await Promise.all([loadRouteChunk(route), loadRouteChunk(route, "notFoundComponent")]);
-					else await loadRouteChunk(route, "notFoundComponent");
-				} catch {}
-				signal?.throwIfAborted();
-			}
-		}
-		signal?.throwIfAborted();
-		await projectLane(router, {
-			location: lane.location,
-			matches: lane.matches
-		}, signal);
-		signal?.throwIfAborted();
-		router.serverSsr?.onCleanup((settled) => {
-			if (!settled) abortLane();
-		});
-		return {
-			type: "render",
-			status: terminal.status,
-			matches: lane.matches
-		};
-	} finally {
-		signal?.removeEventListener("abort", abortLane);
-	}
-}
-async function loadServerRoute(router, opts) {
-	if (!opts?._skipLocationUpdate) router.updateLatestLocation();
-	const next = router.latestLocation;
-	const previous = router._committed;
-	const previousEnd = router._lifecycleEnd;
-	let result;
-	try {
-		const canonical = router.buildLocation({
-			to: next.pathname,
-			search: true,
-			params: true,
-			hash: true,
-			state: true,
-			_includeValidateSearch: true
-		});
-		if (next.publicHref !== canonical.publicHref) throw redirect({ href: canonical.publicHref || "/" });
-		const changeInfo = getLocationChangeInfo(next, router.stores.resolvedLocation.get());
-		router.emit({
-			type: "onBeforeNavigate",
-			...changeInfo
-		});
-		router.emit({
-			type: "onBeforeLoad",
-			...changeInfo
-		});
-		opts?._signal?.throwIfAborted();
-		result = await waitFor(executeServerLane(router, next, router.matchRoutes(next), opts?._signal), opts?._signal);
-		opts?._signal?.throwIfAborted();
-	} catch (cause) {
-		opts?._signal?.throwIfAborted();
-		if (!isRedirect(cause)) throw cause;
-		cause.options._fromLocation = next;
-		result = {
-			type: "redirect",
-			redirect: router.resolveRedirect(cause)
-		};
-	}
-	router._serverResult = result;
-	let nextEnd = 0;
-	router.batch(() => {
-		router.stores.location.set(next);
-		router.stores.status.set("idle");
-		if (result.type === "render") {
-			router._committed = result.matches;
-			nextEnd = router._lifecycleEnd = lifecycleEnd(result.matches);
-			router.stores.setMatches(result.matches);
-			router.stores.resolvedLocation.set(next);
-		}
-	});
-	if (result.type === "render") runRouteLifecycle(router, previous, result.matches, previousEnd, nextEnd);
-	router._commitPromise?.resolve();
-	router._commitPromise = void 0;
-}
-// node_modules/@tanstack/react-router/dist/esm/utils.js
-var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
-/**
-* React.use if available (React 19+), undefined otherwise.
-*/
-var reactUse = "use" in import_react ? import_react.use : void 0;
-var useLayoutEffect = import_react.useEffect;
 // node_modules/@tanstack/router-core/dist/esm/manifest.js
 function getAssetCrossOrigin(assetCrossOrigin, kind) {
 	if (!assetCrossOrigin) return;
 	if (typeof assetCrossOrigin === "string") return assetCrossOrigin;
 	return assetCrossOrigin[kind];
 }
-function getManifestScriptFormat(manifest) {
-	return manifest?.scriptFormat ?? "module";
-}
 function getScriptPreloadAttrs(manifest, link, assetCrossOrigin) {
-	const preloadLink = resolveManifestAssetLink(link);
-	const crossOrigin = getAssetCrossOrigin(assetCrossOrigin, "script") ?? preloadLink.crossOrigin;
-	return {
-		...getManifestScriptFormat(manifest) === "iife" ? {
+	const isString = typeof link === "string";
+	const crossOrigin = getAssetCrossOrigin(assetCrossOrigin, "script") ?? (isString ? void 0 : link.crossOrigin);
+	const attrs = {
+		...manifest?.scriptFormat === "iife" ? {
 			rel: "preload",
 			as: "script"
 		} : { rel: "modulepreload" },
-		href: preloadLink.href,
-		fetchPriority: "low",
-		...crossOrigin ? { crossOrigin } : {}
+		href: isString ? link : link.href,
+		fetchPriority: "low"
 	};
+	if (crossOrigin) attrs.crossOrigin = crossOrigin;
+	return attrs;
 }
 function resolveManifestAssetLink(link) {
 	if (typeof link === "string") return {
@@ -3825,12 +3732,13 @@ function getSsrBodyScriptParts(matches, manifest, nonce, routeScriptAttrs) {
 }
 function composeSsrBodyScripts([routeScripts, manifestScripts], initialHydrationScripts) {
 	if (!initialHydrationScripts) return [...routeScripts, ...manifestScripts];
-	return [
+	const scripts = [
 		...initialHydrationScripts.before,
 		...routeScripts,
-		...manifestScripts,
-		initialHydrationScripts.boundary
+		...manifestScripts
 	];
+	if (initialHydrationScripts.boundary) scripts.push(initialHydrationScripts.boundary);
+	return scripts;
 }
 // node_modules/@tanstack/router-core/dist/esm/route.js
 var BaseRoute = class {
@@ -3903,34 +3811,12 @@ var BaseRootRoute = class extends BaseRoute {
 		super(options);
 	}
 };
-// node_modules/seroval/dist/validator.js
-var string = (value) => typeof value === "string";
-var number = (value) => typeof value === "number";
-var boolean = (value) => typeof value === "boolean";
-/** Matches an instance of the given constructor. */
-function instanceOf(ctor) {
-	return (value) => value instanceof ctor;
+// node_modules/seroval/dist/opaque-reference-rEQmH-T1.js
+var STRIPPED_SOURCE = /\{\s*\[native code\]\s*\}\s*$/;
+function getFunctionSource(fn, fallback) {
+	const source = fn.toString();
+	return fallback !== void 0 && STRIPPED_SOURCE.test(source) ? fallback : source;
 }
-/** Matches the given validator or `undefined`. */
-function optional(validator) {
-	return (value) => value === void 0 || validator(value);
-}
-/**
-* Matches an object whose declared keys each pass their validator. Extra keys
-* are not checked.
-*/
-function object(shape) {
-	const keys = Object.keys(shape);
-	return (value) => {
-		if (value == null || typeof value !== "object") return false;
-		for (let i = 0, len = keys.length; i < len; i++) {
-			const key = keys[i];
-			if (!shape[key](Reflect.get(value, key))) return false;
-		}
-		return true;
-	};
-}
-// node_modules/seroval/dist/shared-DJIVyqa9.js
 var PROMISE_CONSTRUCTOR = () => {
 	const resolver = {
 		p: 0,
@@ -3949,84 +3835,110 @@ var PROMISE_SUCCESS = (resolver, data) => {
 	resolver.p.v = data;
 };
 var PROMISE_FAILURE = (resolver, data) => {
+	resolver.p.catch(() => {});
 	resolver.f(data);
 	resolver.p.s = 2;
 	resolver.p.v = data;
 };
-var SERIALIZED_PROMISE_CONSTRUCTOR = /* @__PURE__ */ PROMISE_CONSTRUCTOR.toString();
-var SERIALIZED_PROMISE_SUCCESS = /* @__PURE__ */ PROMISE_SUCCESS.toString();
-var SERIALIZED_PROMISE_FAILURE = /* @__PURE__ */ PROMISE_FAILURE.toString();
+var SERIALIZED_PROMISE_CONSTRUCTOR = /* @__PURE__ */ getFunctionSource(PROMISE_CONSTRUCTOR, "()=>{let r={p:0,s:0,f:0};return r.p=new Promise((o,i)=>{r.s=o,r.f=i}),r}");
+var SERIALIZED_PROMISE_SUCCESS = /* @__PURE__ */ getFunctionSource(PROMISE_SUCCESS, "(r,o)=>{r.s(o),r.p.s=1,r.p.v=o}");
+var SERIALIZED_PROMISE_FAILURE = /* @__PURE__ */ getFunctionSource(PROMISE_FAILURE, "(r,o)=>{r.p.catch(()=>{}),r.f(o),r.p.s=2,r.p.v=o}");
 var STREAM_CONSTRUCTOR = (live) => {
-	const buffer = [];
-	const listeners = [];
+	const buf = [];
+	const q = [];
+	let ls = [];
 	let alive = true;
-	let success = false;
-	let count = 0;
+	let ok = false;
+	let busy = false;
+	let dead = 0;
 	const internal = {
-		flush(value, mode, x) {
-			live > 1 || buffer.push(value);
-			for (x = 0; x < count; x++) {
-				const listener = listeners[x];
-				if (listener) listener[mode](value);
+		fire(fn, mode, value) {
+			try {
+				fn[mode](value);
+			} catch (error) {
+				return [error];
 			}
 		},
-		up(listener, x, z, current) {
-			for (x = 0, z = buffer.length; x < z; x++) {
-				current = buffer[x];
-				if (!alive && x === z - 1) listener[success ? "return" : "throw"](current);
-				else listener.next(current);
-			}
+		pack(x, y = 0) {
+			for (x = 0; x < ls.length; x++) if (ls[x].l) ls[y++] = ls[x];
+			ls.length = y;
+			dead = 0;
 		},
-		on(listener, temp = 0) {
+		emit(mode, value, y, list, size, err, c) {
+			if (!(live > 1)) buf.push(value);
+			list = ls;
+			size = ls.length;
+			if (mode !== "next") {
+				alive = false;
+				ok = mode === "return";
+				ls = [];
+				dead = 0;
+			}
+			if (busy) {
+				q.push([
+					mode,
+					value,
+					list,
+					size
+				]);
+				return;
+			}
+			busy = true;
+			for (;;) {
+				for (y = 0; y < size; y++) if (list[y].l) {
+					c = internal.fire(list[y].l, mode, value);
+					if (!err) err = c;
+				}
+				if (!q.length) break;
+				[mode, value, list, size] = q.shift();
+			}
+			busy = false;
+			if (dead) internal.pack();
+			if (err) throw err[0];
+		},
+		on(fn, x = 0, err, c, m, e) {
 			if (live > 1) throw new Error("Stream consumed");
-			let subscribed = alive;
-			if (alive) {
-				for (temp = 0; temp < count; temp++) if (!listeners[temp]) break;
-				if (temp === count) count++;
-				listeners[temp] = listener;
+			for (; x < buf.length; x++) {
+				m = "next";
+				if (!alive && x === buf.length - 1) m = ok ? "return" : "throw";
+				c = internal.fire(fn, m, buf[x]);
+				if (!err) err = c;
 			}
-			internal.up(listener);
+			if (alive) {
+				e = { l: fn };
+				ls.push(e);
+			}
 			if (live) {
 				live = 2;
-				buffer.length = 0;
+				buf.length = 0;
 			}
+			if (err) throw err[0];
 			return () => {
-				if (alive && subscribed) {
-					subscribed = false;
-					listeners[temp] = void 0;
-					while (count > 0 && !listeners[count - 1]) count--;
-					listeners.length = count;
+				if (alive && e && e.l) {
+					e.l = void 0;
+					dead++;
+					if (!busy) internal.pack();
 				}
 			};
 		}
 	};
 	return {
 		__SEROVAL_STREAM__: true,
-		on(listener) {
-			return internal.on(listener);
+		on(fn) {
+			return internal.on(fn);
 		},
 		next(value) {
-			if (alive) internal.flush(value, "next");
+			if (alive) internal.emit("next", value);
 		},
 		throw(value) {
-			if (alive) {
-				internal.flush(value, "throw");
-				alive = false;
-				success = false;
-				listeners.length = 0;
-			}
+			if (alive) internal.emit("throw", value);
 		},
 		return(value) {
-			if (alive) {
-				internal.flush(value, "return");
-				alive = false;
-				success = true;
-				listeners.length = 0;
-			}
+			if (alive) internal.emit("return", value);
 		}
 	};
 };
-var SERIALIZED_STREAM_CONSTRUCTOR = /* @__PURE__ */ STREAM_CONSTRUCTOR.toString();
+var SERIALIZED_STREAM_CONSTRUCTOR = /* @__PURE__ */ getFunctionSource(STREAM_CONSTRUCTOR, "r=>{let o=[],i=[],u=[],s=!0,d=!1,f=!1,a=0,R={fire(e,n,t){try{e[n](t)}catch(c){return[c]}},pack(e,n=0){for(e=0;e<u.length;e++)u[e].l&&(u[n++]=u[e]);u.length=n,a=0},emit(e,n,t,c,l,S,w){if(r>1||o.push(n),c=u,l=u.length,e!==\"next\"&&(s=!1,d=e===\"return\",u=[],a=0),f){i.push([e,n,c,l]);return}for(f=!0;;){for(t=0;t<l;t++)c[t].l&&(w=R.fire(c[t].l,e,n),S||(S=w));if(!i.length)break;[e,n,c,l]=i.shift()}if(f=!1,a&&R.pack(),S)throw S[0]},on(e,n=0,t,c,l,S){if(r>1)throw new Error(\"Stream consumed\");for(;n<o.length;n++)l=\"next\",!s&&n===o.length-1&&(l=d?\"return\":\"throw\"),c=R.fire(e,l,o[n]),t||(t=c);if(s&&(S={l:e},u.push(S)),r&&(r=2,o.length=0),t)throw t[0];return()=>{s&&S&&S.l&&(S.l=void 0,a++,f||R.pack())}}};return{__SEROVAL_STREAM__:!0,on(e){return R.on(e)},next(e){s&&R.emit(\"next\",e)},throw(e){s&&R.emit(\"throw\",e)},return(e){s&&R.emit(\"return\",e)}}}").replace(/\n\s+/g, "\n");
 var ITERATOR_CONSTRUCTOR = (symbol) => (sequence) => () => {
 	let index = 0;
 	const instance = {
@@ -4049,7 +3961,7 @@ var ITERATOR_CONSTRUCTOR = (symbol) => (sequence) => () => {
 	};
 	return instance;
 };
-var SERIALIZED_ITERATOR_CONSTRUCTOR = /* @__PURE__ */ ITERATOR_CONSTRUCTOR.toString();
+var SERIALIZED_ITERATOR_CONSTRUCTOR = /* @__PURE__ */ getFunctionSource(ITERATOR_CONSTRUCTOR, "r=>o=>()=>{let i=0,u={[r](){return u},next(){if(i>o.d)return{done:!0,value:void 0};let s=i++,d=o.v[s];if(s===o.t)throw d;return{done:s===o.d,value:d}}};return u}");
 var ASYNC_ITERATOR_CONSTRUCTOR = (symbol, createPromise) => (stream) => () => {
 	let count = 0;
 	let doneAt = -1;
@@ -4117,7 +4029,7 @@ var ASYNC_ITERATOR_CONSTRUCTOR = (symbol, createPromise) => (stream) => () => {
 				done: false,
 				value
 			};
-			if (isThrow) throw value;
+			if (isThrow) return Promise.reject(value);
 			return {
 				done: true,
 				value
@@ -4126,7 +4038,7 @@ var ASYNC_ITERATOR_CONSTRUCTOR = (symbol, createPromise) => (stream) => () => {
 	};
 	return instance;
 };
-var SERIALIZED_ASYNC_ITERATOR_CONSTRUCTOR = /* @__PURE__ */ ASYNC_ITERATOR_CONSTRUCTOR.toString();
+var SERIALIZED_ASYNC_ITERATOR_CONSTRUCTOR = /* @__PURE__ */ getFunctionSource(ASYNC_ITERATOR_CONSTRUCTOR, "(r,o)=>i=>()=>{let u=0,s=-1,d=!1,f=[],a=[],R={finalize(n=0,t=a.length){for(;n<t;n++)a[n].s({done:!0,value:void 0})}};i.on({next(n){let t=a.shift();t&&t.s({done:!1,value:n}),f.push(n)},throw(n){let t=a.shift();t&&t.f(n),R.finalize(),s=f.length,d=!0,f.push(n)},return(n){let t=a.shift();t&&t.s({done:!0,value:n}),R.finalize(),s=f.length,f.push(n)}});let e={[r](){return e},next(){if(s===-1){let c=u++;if(c>=f.length){let l=o();return a.push(l),l.p}return{done:!1,value:f[c]}}if(u>s)return{done:!0,value:void 0};let n=u++,t=f[n];return n!==s?{done:!1,value:t}:d?Promise.reject(t):{done:!0,value:t}}};return e}");
 var ARRAY_BUFFER_CONSTRUCTOR = (b64) => {
 	const decoded = atob(b64);
 	const length = decoded.length;
@@ -4134,92 +4046,7 @@ var ARRAY_BUFFER_CONSTRUCTOR = (b64) => {
 	for (let i = 0; i < length; i++) arr[i] = decoded.charCodeAt(i);
 	return arr.buffer;
 };
-var SERIALIZED_ARRAY_BUFFER_CONSTRUCTOR = /* @__PURE__ */ ARRAY_BUFFER_CONSTRUCTOR.toString();
-var SYM_ASYNC_ITERATOR = Symbol.asyncIterator;
-var SYM_HAS_INSTANCE = Symbol.hasInstance;
-var SYM_IS_CONCAT_SPREADABLE = Symbol.isConcatSpreadable;
-var SYM_ITERATOR = Symbol.iterator;
-var SYM_MATCH = Symbol.match;
-var SYM_MATCH_ALL = Symbol.matchAll;
-var SYM_REPLACE = Symbol.replace;
-var SYM_SEARCH = Symbol.search;
-var SYM_SPECIES = Symbol.species;
-var SYM_SPLIT = Symbol.split;
-var SYM_TO_PRIMITIVE = Symbol.toPrimitive;
-var SYM_TO_STRING_TAG = Symbol.toStringTag;
-var SYM_UNSCOPABLES = Symbol.unscopables;
-var TEMPORAL_TYPE_NAME = {
-	[0]: "Instant",
-	[1]: "Duration",
-	[2]: "PlainDate",
-	[3]: "PlainDateTime",
-	[4]: "PlainMonthDay",
-	[5]: "PlainTime",
-	[6]: "PlainYearMonth",
-	[7]: "ZonedDateTime"
-};
-var SYMBOL_REF = {
-	[0]: SYM_ASYNC_ITERATOR,
-	[1]: SYM_HAS_INSTANCE,
-	[2]: SYM_IS_CONCAT_SPREADABLE,
-	[3]: SYM_ITERATOR,
-	[4]: SYM_MATCH,
-	[5]: SYM_MATCH_ALL,
-	[6]: SYM_REPLACE,
-	[7]: SYM_SEARCH,
-	[8]: SYM_SPECIES,
-	[9]: SYM_SPLIT,
-	[10]: SYM_TO_PRIMITIVE,
-	[11]: SYM_TO_STRING_TAG,
-	[12]: SYM_UNSCOPABLES
-};
-function createSymbolStringTable() {
-	const result = {};
-	for (let i = 0; i <= 12; i++) result[i] = SYMBOL_REF[i].description;
-	return result;
-}
-var SYMBOL_STRING = /* @__PURE__ */ createSymbolStringTable();
-function createInverseSymbolTable() {
-	const result = {};
-	for (let i = 0; i <= 12; i++) result[SYMBOL_REF[i]] = i;
-	return result;
-}
-var INV_SYMBOL_REF = /* @__PURE__ */ createInverseSymbolTable();
-var CONSTANT_STRING = {
-	[2]: "!0",
-	[3]: "!1",
-	[1]: "void 0",
-	[0]: "null",
-	[4]: "-0",
-	[5]: "1/0",
-	[6]: "-1/0",
-	[7]: "0/0"
-};
-var CONSTANT_VAL = {
-	[2]: true,
-	[3]: false,
-	[1]: void 0,
-	[0]: null,
-	[4]: -0,
-	[5]: 1e400,
-	[6]: -1e400,
-	[7]: NaN
-};
-var ERROR_CONSTRUCTOR = {
-	[0]: Error,
-	[1]: EvalError,
-	[2]: RangeError,
-	[3]: ReferenceError,
-	[4]: SyntaxError,
-	[5]: TypeError,
-	[6]: URIError
-};
-function createErrorConstructorStringTable() {
-	const result = {};
-	for (let i = 0; i <= 6; i++) result[i] = ERROR_CONSTRUCTOR[i].name;
-	return result;
-}
-var ERROR_CONSTRUCTOR_STRING = /* @__PURE__ */ createErrorConstructorStringTable();
+var SERIALIZED_ARRAY_BUFFER_CONSTRUCTOR = /* @__PURE__ */ getFunctionSource(ARRAY_BUFFER_CONSTRUCTOR, "r=>{let o=atob(r),i=o.length,u=new Uint8Array(i);for(let s=0;s<i;s++)u[s]=o.charCodeAt(s);return u.buffer}");
 var MIN_JSON_STRINGIFY_LENGTH = 64;
 var NEEDS_ESCAPE = /["\\\n\r\b\t\f<\u2028\u2029]/;
 var JSON_ESCAPE_DIFFERENCES = /[\x00-\x07\x0b\x0e-\x1f\ud800-\udfff]/;
@@ -4320,105 +4147,376 @@ function deserializeString(str) {
 	}
 	return result + str.slice(lastPos);
 }
-var STEP_ERROR_CODES = {
-	parsing: 1,
-	serialization: 2,
-	deserialization: 3
-};
-function getErrorMessageProd(type) {
-	return `Seroval Error (step: ${STEP_ERROR_CODES[type]})`;
+/** The production message: the code, the step and the docs link, no values. */
+function getProdMessage(code, step) {
+	return "Seroval " + code + (step ? " (" + step + ")" : "") + ": https://seroval.pages.dev/docs/errors/" + code;
 }
-var SerovalError = class extends Error {
-	constructor(type, cause) {
-		super(getErrorMessageProd(type));
+var STEPS = {
+	parsing: "parse",
+	serialization: "serialize",
+	deserialization: "deserialize"
+};
+var STEP_CODES = {
+	parse: "SRV014",
+	serialize: "SRV015",
+	deserialize: "SRV016"
+};
+function getMessage(init) {
+	return getProdMessage(init.code, init.step);
+}
+function resolveStepInit(type, cause) {
+	const step = STEPS[type];
+	if (!step) return {
+		code: STEP_CODES.parse,
+		details: { cause },
+		message: void 0
+	};
+	if (cause instanceof SerovalError) return {
+		code: cause.code,
+		step,
+		details: { cause },
+		message: void 0,
+		path: Array.isArray(cause.path) ? cause.path.slice() : void 0,
+		nodeType: cause.nodeType,
+		nodeId: cause.nodeId,
+		tag: cause.tag,
+		limit: cause.limit,
+		detail: cause.detail
+	};
+	return {
+		code: STEP_CODES[step],
+		step,
+		details: { cause }
+	};
+}
+function createInit(code, details, fields) {
+	return {
+		code,
+		details,
+		...fields
+	};
+}
+function isNode(value) {
+	return typeof value === "object" && value !== null && typeof value.t === "number";
+}
+var SerovalError = class SerovalError extends Error {
+	/**
+	* `type` is the step that failed (`parsing`, `serialization` or
+	* `deserialization`) and `cause` is the error it wraps. A wrapper takes the
+	* code of a wrapped seroval error. Subclasses pass `init` instead.
+	*/
+	constructor(type, cause, init) {
+		const resolved = init ?? resolveStepInit(type, cause);
+		super(getMessage(resolved), { cause });
+		this.name = "SerovalError";
 		this.cause = cause;
+		this.code = resolved.code;
+		if (resolved.step) this.step = resolved.step;
+		if (resolved.path) this.path = resolved.path;
+		if (resolved.nodeType !== void 0) this.nodeType = resolved.nodeType;
+		if (resolved.nodeId !== void 0) this.nodeId = resolved.nodeId;
+		if (resolved.tag !== void 0) this.tag = resolved.tag;
+		if (resolved.limit !== void 0) this.limit = resolved.limit;
+		if (resolved.detail !== void 0) this.detail = resolved.detail;
+		if (!init && cause instanceof SerovalError && cause.step === void 0 && Object.isExtensible(cause)) cause.step = resolved.step;
 	}
 };
 var SerovalParserError = class extends SerovalError {
 	constructor(cause) {
 		super("parsing", cause);
+		this.name = "SerovalParserError";
 	}
 };
 var SerovalSerializationError = class extends SerovalError {
 	constructor(cause) {
 		super("serialization", cause);
+		this.name = "SerovalSerializationError";
 	}
 };
 var SerovalDeserializationError = class extends SerovalError {
 	constructor(cause) {
 		super("deserialization", cause);
+		this.name = "SerovalDeserializationError";
 	}
 };
-function getSpecificErrorMessage(code) {
-	return `Seroval Error (specific: ${code})`;
-}
-var SerovalUnsupportedTypeError = class extends Error {
+var SerovalUnsupportedTypeError = class extends SerovalError {
 	constructor(value) {
-		super(getSpecificErrorMessage(1));
+		super("", void 0, createInit("SRV001", { value }));
 		this.value = value;
+		this.name = "SerovalUnsupportedTypeError";
 	}
 };
-var SerovalUnsupportedNodeError = class extends Error {
-	constructor(node) {
-		super(getSpecificErrorMessage(2));
+var SerovalUnsupportedNodeError = class extends SerovalError {
+	constructor(node, detail) {
+		const fields = {
+			nodeType: node.t,
+			detail
+		};
+		if (typeof node.i === "number") fields.nodeId = node.i;
+		super("", void 0, createInit("SRV002", {
+			nodeType: node.t,
+			nodeId: fields.nodeId,
+			detail
+		}, fields));
+		this.name = "SerovalUnsupportedNodeError";
 	}
 };
-var SerovalMissingPluginError = class extends Error {
+var SerovalMissingPluginError = class extends SerovalError {
 	constructor(tag) {
-		super(getSpecificErrorMessage(3));
+		super("", void 0, createInit("SRV003", { tag }, { tag }));
+		this.name = "SerovalMissingPluginError";
 	}
 };
-var SerovalPluginValidationError = class extends Error {
+var SerovalPluginValidationError = class extends SerovalError {
 	constructor(tag, field) {
-		super(getSpecificErrorMessage(13));
-		this.tag = tag;
+		super("", void 0, createInit("SRV013", {
+			tag,
+			field
+		}, { tag }));
 		this.field = field;
+		this.name = "SerovalPluginValidationError";
 	}
 };
-var SerovalMissingInstanceError = class extends Error {
+var SerovalMissingInstanceError = class extends SerovalError {
 	constructor(tag) {
-		super(getSpecificErrorMessage(4));
+		super("", void 0, createInit("SRV004", { tag }, { tag }));
+		this.name = "SerovalMissingInstanceError";
 	}
 };
-var SerovalMissingReferenceForIdError = class extends Error {
+var SerovalMissingReferenceForIdError = class extends SerovalError {
 	constructor(id) {
-		super(getSpecificErrorMessage(6));
+		super("", void 0, createInit("SRV006", { id }));
+		this.name = "SerovalMissingReferenceForIdError";
 	}
 };
-var SerovalUnknownTypedArrayError = class extends Error {
+var SerovalUnknownTypedArrayError = class extends SerovalError {
+	/**
+	* `name` is optional. The parsers find the type by `instanceof` and do not
+	* read a name from the value, so they leave it out.
+	*/
 	constructor(name) {
-		super(getSpecificErrorMessage(7));
+		super("", void 0, createInit("SRV007", { name }));
+		this.name = "SerovalUnknownTypedArrayError";
 	}
 };
-var SerovalMalformedNodeError = class extends Error {
+var SerovalMalformedNodeError = class extends SerovalError {
+	/**
+	* `node` is what the throw site has at hand. It can be a part of a node, such
+	* as a key, so `nodeType` and `nodeId` are set only when it is a node.
+	*/
+	constructor(node, detail) {
+		const fields = { detail };
+		if (isNode(node)) {
+			fields.nodeType = node.t;
+			if (typeof node.i === "number") fields.nodeId = node.i;
+		}
+		super("", void 0, createInit("SRV008", {
+			nodeType: fields.nodeType,
+			nodeId: fields.nodeId,
+			detail
+		}, fields));
+		this.name = "SerovalMalformedNodeError";
+	}
+};
+var SerovalConflictedNodeIdError = class extends SerovalError {
 	constructor(node) {
-		super(getSpecificErrorMessage(8));
+		const nodeId = node.i;
+		super("", void 0, createInit("SRV009", { nodeId }, { nodeId }));
+		this.name = "SerovalConflictedNodeIdError";
 	}
 };
-var SerovalConflictedNodeIdError = class extends Error {
-	constructor(node) {
-		super(getSpecificErrorMessage(9));
-	}
-};
-var SerovalDepthLimitError = class extends Error {
+var SerovalDepthLimitError = class extends SerovalError {
 	constructor(limit) {
-		super(getSpecificErrorMessage(10));
+		super("", void 0, createInit("SRV010", { limit }, { limit }));
+		this.name = "SerovalDepthLimitError";
 	}
 };
+var SerovalStreamConsumedError = class extends SerovalError {
+	constructor() {
+		super("", void 0, createInit("SRV017", {}));
+		this.name = "SerovalStreamConsumedError";
+	}
+};
+var SerovalStreamOutputError = class extends SerovalError {
+	constructor() {
+		super("", void 0, createInit("SRV018", {}));
+		this.name = "SerovalStreamOutputError";
+	}
+};
+var SerovalBase64LimitError = class extends SerovalError {
+	constructor(limit) {
+		super("", void 0, createInit("SRV020", { limit }, { limit }));
+		this.name = "SerovalBase64LimitError";
+	}
+};
+var SYM_ASYNC_ITERATOR = Symbol.asyncIterator;
+var SYM_HAS_INSTANCE = Symbol.hasInstance;
+var SYM_IS_CONCAT_SPREADABLE = Symbol.isConcatSpreadable;
+var SYM_ITERATOR = Symbol.iterator;
+var SYM_MATCH = Symbol.match;
+var SYM_MATCH_ALL = Symbol.matchAll;
+var SYM_REPLACE = Symbol.replace;
+var SYM_SEARCH = Symbol.search;
+var SYM_SPECIES = Symbol.species;
+var SYM_SPLIT = Symbol.split;
+var SYM_TO_PRIMITIVE = Symbol.toPrimitive;
+var SYM_TO_STRING_TAG = Symbol.toStringTag;
+var SYM_UNSCOPABLES = Symbol.unscopables;
+var TEMPORAL_TYPE_NAME = {
+	[0]: "Instant",
+	[1]: "Duration",
+	[2]: "PlainDate",
+	[3]: "PlainDateTime",
+	[4]: "PlainMonthDay",
+	[5]: "PlainTime",
+	[6]: "PlainYearMonth",
+	[7]: "ZonedDateTime"
+};
+var SYMBOL_REF = {
+	[0]: SYM_ASYNC_ITERATOR,
+	[1]: SYM_HAS_INSTANCE,
+	[2]: SYM_IS_CONCAT_SPREADABLE,
+	[3]: SYM_ITERATOR,
+	[4]: SYM_MATCH,
+	[5]: SYM_MATCH_ALL,
+	[6]: SYM_REPLACE,
+	[7]: SYM_SEARCH,
+	[8]: SYM_SPECIES,
+	[9]: SYM_SPLIT,
+	[10]: SYM_TO_PRIMITIVE,
+	[11]: SYM_TO_STRING_TAG,
+	[12]: SYM_UNSCOPABLES
+};
+function createSymbolStringTable() {
+	const result = {};
+	for (let i = 0; i <= 12; i++) result[i] = SYMBOL_REF[i].description;
+	return result;
+}
+var SYMBOL_STRING = /* @__PURE__ */ createSymbolStringTable();
+function createInverseSymbolTable() {
+	const result = {};
+	for (let i = 0; i <= 12; i++) result[SYMBOL_REF[i]] = i;
+	return result;
+}
+var INV_SYMBOL_REF = /* @__PURE__ */ createInverseSymbolTable();
+var CONSTANT_STRING = {
+	[2]: "!0",
+	[3]: "!1",
+	[1]: "void 0",
+	[0]: "null",
+	[4]: "-0",
+	[5]: "1/0",
+	[6]: "-1/0",
+	[7]: "0/0"
+};
+var CONSTANT_VAL = {
+	[2]: true,
+	[3]: false,
+	[1]: void 0,
+	[0]: null,
+	[4]: -0,
+	[5]: 1e400,
+	[6]: -1e400,
+	[7]: NaN
+};
+var ERROR_CONSTRUCTOR = {
+	[0]: Error,
+	[1]: EvalError,
+	[2]: RangeError,
+	[3]: ReferenceError,
+	[4]: SyntaxError,
+	[5]: TypeError,
+	[6]: URIError
+};
+function createErrorConstructorStringTable() {
+	const result = {};
+	for (let i = 0; i <= 6; i++) result[i] = ERROR_CONSTRUCTOR[i].name;
+	return result;
+}
+var ERROR_CONSTRUCTOR_STRING = /* @__PURE__ */ createErrorConstructorStringTable();
+function isWellKnownSymbol(value) {
+	return value in INV_SYMBOL_REF;
+}
+var TYPED_ARRAY_CONSTRUCTOR = {
+	[8]: Float32Array,
+	[9]: Float64Array,
+	[2]: Int16Array,
+	[3]: Int32Array,
+	[1]: Int8Array,
+	[5]: Uint16Array,
+	[6]: Uint32Array,
+	[4]: Uint8Array,
+	[7]: Uint8ClampedArray
+};
+var TYPED_ARRAY_CONSTRUCTOR_STRING = {
+	[8]: "Float32Array",
+	[9]: "Float64Array",
+	[2]: "Int16Array",
+	[3]: "Int32Array",
+	[1]: "Int8Array",
+	[5]: "Uint16Array",
+	[6]: "Uint32Array",
+	[4]: "Uint8Array",
+	[7]: "Uint8ClampedArray"
+};
+var BIG_INT_TYPED_ARRAY_CONSTRUCTOR = {
+	[1]: BigInt64Array,
+	[2]: BigUint64Array
+};
+var BIG_INT_TYPED_ARRAY_CONSTRUCTOR_STRING = {
+	[1]: "BigInt64Array",
+	[2]: "BigUint64Array"
+};
+function getTypedArrayTag(value) {
+	if (value instanceof Int8Array) return 1;
+	if (value instanceof Int16Array) return 2;
+	if (value instanceof Int32Array) return 3;
+	if (value instanceof Uint8Array) return 4;
+	if (value instanceof Uint16Array) return 5;
+	if (value instanceof Uint32Array) return 6;
+	if (value instanceof Uint8ClampedArray) return 7;
+	if (value instanceof Float32Array) return 8;
+	if (value instanceof Float64Array) return 9;
+	throw new SerovalUnknownTypedArrayError();
+}
+function getBigIntTypedArrayTag(value) {
+	if (value instanceof BigInt64Array) return 1;
+	if (value instanceof BigUint64Array) return 2;
+	throw new SerovalUnknownTypedArrayError();
+}
 var REFERENCES_KEY = "__SEROVAL_REFS__";
 var GLOBAL_CONTEXT_R = `self.\$R`;
+/**
+* Returns the JavaScript snippet that initializes the shared cross-reference
+* table (`self.$R`) which {@link crossSerialize} and {@link crossSerializeStream}
+* output depends on. Emit it once on the target realm before evaluating any
+* cross-serialized chunk.
+*
+* @param id When given, scopes the table to that id (`scopeId`); otherwise a
+* single global table is used. The id is escaped before being embedded.
+*/
 function getCrossReferenceHeader(id) {
 	if (id == null) return `${GLOBAL_CONTEXT_R}=${GLOBAL_CONTEXT_R}||[]`;
 	return `(${GLOBAL_CONTEXT_R}=${GLOBAL_CONTEXT_R}||{})["${serializeString(id)}"]=[]`;
 }
 var REFERENCE = /* @__PURE__ */ new Map();
 var INV_REFERENCE = /* @__PURE__ */ new Map();
+/** Returns whether a reference `id` has been registered with {@link createReference}. */
 function hasReference(id) {
 	return INV_REFERENCE.has(id);
 }
+/**
+* Returns the reference id a value was registered under, or `undefined` if the
+* value was never registered.
+*/
 function getReferenceID(value) {
 	return REFERENCE.get(value);
 }
+/**
+* Returns the value registered under a reference id.
+*
+* @throws {SerovalMissingReferenceForIdError} If no value was registered for the id.
+*/
 function getReference(id) {
 	if (hasReference(id)) return INV_REFERENCE.get(id);
 	throw new SerovalMissingReferenceForIdError(id);
@@ -4427,7 +4525,7 @@ function getReference(id) {
 * An internal class rather than a tagged POJO: identity is checked with
 * `instanceof`, which untrusted input cannot forge. The class is exported
 * because bundlers cannot drop an unexported top-level class.
-* The eval-based `deserialize` path still rebuilds a `{__SEROVAL_SEQUENCE__…}`
+* The eval-based `deserialize` path still rebuilds a `{__SEROVAL_SEQUENCE__...}`
 * POJO from embedded source - it has no access to this class - so a value read
 * back through `deserialize` is not an instance and, by design, is not treated
 * as a genuine Sequence on re-serialization.
@@ -4473,6 +4571,13 @@ var BRAND = /* @__PURE__ */ Symbol("LiveStream");
 function isLiveStream(value) {
 	return value != null && value[BRAND] === true;
 }
+function fireListener(listener, mode, value) {
+	try {
+		listener[mode](value);
+	} catch (error) {
+		return [error];
+	}
+}
 /**
 * An internal class rather than a tagged POJO: identity is checked with
 * `instanceof`, which untrusted input cannot forge. The class is exported
@@ -4489,42 +4594,82 @@ var Stream = class {
 	constructor(live) {
 		this.buffer = [];
 		this.listeners = [];
+		this.queue = [];
 		this.alive = true;
 		this.success = false;
-		this.count = 0;
+		this.busy = false;
+		this.dead = 0;
 		this.live = live;
 	}
-	flush(value, mode) {
-		this.live > 1 || this.buffer.push(value);
-		for (let x = 0; x < this.count; x++) this.listeners[x]?.[mode](value);
-	}
-	replay(listener) {
-		for (let x = 0, z = this.buffer.length; x < z; x++) {
-			const current = this.buffer[x];
-			if (!this.alive && x === z - 1) listener[this.success ? "return" : "throw"](current);
-			else listener.next(current);
+	pack() {
+		let kept = 0;
+		for (let x = 0; x < this.listeners.length; x++) {
+			const entry = this.listeners[x];
+			if (entry.listener) this.listeners[kept++] = entry;
 		}
+		this.listeners.length = kept;
+		this.dead = 0;
+	}
+	emit(mode, value) {
+		if (!(this.live > 1)) this.buffer.push(value);
+		let list = this.listeners;
+		let size = list.length;
+		if (mode !== "next") {
+			this.alive = false;
+			this.success = mode === "return";
+			this.listeners = [];
+			this.dead = 0;
+		}
+		if (this.busy) {
+			this.queue.push([
+				mode,
+				value,
+				list,
+				size
+			]);
+			return;
+		}
+		this.busy = true;
+		let failure;
+		for (;;) {
+			for (let x = 0; x < size; x++) {
+				const listener = list[x].listener;
+				if (listener) {
+					const caught = fireListener(listener, mode, value);
+					failure ?? (failure = caught);
+				}
+			}
+			if (!this.queue.length) break;
+			[mode, value, list, size] = this.queue.shift();
+		}
+		this.busy = false;
+		if (this.dead) this.pack();
+		if (failure) throw failure[0];
 	}
 	on(listener) {
-		if (this.live > 1) throw new Error("Stream consumed");
-		let subscribed = this.alive;
-		let temp = 0;
-		if (subscribed) {
-			for (; temp < this.count; temp++) if (!this.listeners[temp]) break;
-			if (temp === this.count) this.count++;
-			this.listeners[temp] = listener;
+		if (this.live > 1) throw new SerovalStreamConsumedError();
+		let failure;
+		for (let x = 0; x < this.buffer.length; x++) {
+			let mode = "next";
+			if (!this.alive && x === this.buffer.length - 1) mode = this.success ? "return" : "throw";
+			const caught = fireListener(listener, mode, this.buffer[x]);
+			failure ?? (failure = caught);
 		}
-		this.replay(listener);
+		let entry;
+		if (this.alive) {
+			entry = { listener };
+			this.listeners.push(entry);
+		}
 		if (this.live) {
 			this.live = 2;
 			this.buffer.length = 0;
 		}
+		if (failure) throw failure[0];
 		return () => {
-			if (this.alive && subscribed) {
-				subscribed = false;
-				this.listeners[temp] = void 0;
-				while (this.count > 0 && !this.listeners[this.count - 1]) this.count--;
-				this.listeners.length = this.count;
+			if (this.alive && entry?.listener) {
+				entry.listener = void 0;
+				this.dead++;
+				if (!this.busy) this.pack();
 			}
 		};
 	}
@@ -4543,32 +4688,28 @@ var Stream = class {
 		};
 	}
 	next(value) {
-		if (this.alive) this.flush(value, "next");
+		if (this.alive) this.emit("next", value);
 	}
 	throw(value) {
-		if (this.alive) {
-			this.flush(value, "throw");
-			this.alive = false;
-			this.success = false;
-			this.listeners.length = 0;
-		}
+		if (this.alive) this.emit("throw", value);
 	}
 	return(value) {
-		if (this.alive) {
-			this.flush(value, "return");
-			this.alive = false;
-			this.success = true;
-			this.listeners.length = 0;
-		}
+		if (this.alive) this.emit("return", value);
 	}
 };
 function isStream(value) {
 	return value instanceof Stream || isLiveStream(value);
 }
+/** Creates an empty {@link Stream} that can be driven manually. */
 function createStream() {
 	return new Stream();
 }
 var createAsyncIterable = /* @__PURE__ */ ASYNC_ITERATOR_CONSTRUCTOR(SYM_ASYNC_ITERATOR, PROMISE_CONSTRUCTOR);
+/**
+* Adapts a {@link Stream} into an async-iterable factory, so a stream can be
+* consumed with `for await`. Each call to the returned factory produces an
+* independent iterator over the stream's values.
+*/
 function streamToAsyncIterable(stream) {
 	return createAsyncIterable(stream);
 }
@@ -4626,7 +4767,13 @@ function getPlainObjectPlugins(plugins) {
 	return plugins;
 }
 /**
-* An opaque reference allows hiding values from the serializer.
+* Hides a value from the serializer. When an `OpaqueReference` is encountered,
+* its `value` is never serialized; the `replacement` is serialized in its place
+* (or `undefined` if none is given). Use it to keep a non-serializable or
+* sensitive value out of the output while still producing a valid result.
+*
+* @typeParam V The hidden value's type.
+* @typeParam R The replacement's type.
 */
 var OpaqueReference = class {
 	constructor(value, replacement) {
@@ -4634,6 +4781,24 @@ var OpaqueReference = class {
 		this.replacement = replacement;
 	}
 };
+// node_modules/@tanstack/react-router/dist/esm/utils.js
+var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
+/**
+* React.use if available (React 19+), undefined otherwise.
+*/
+var reactUse = "use" in import_react ? import_react.use : void 0;
+/**
+* Suspends until `promise` is fulfilled. Call it on every render, even once
+* settled: React 19.3+ warns when a render that suspended in `use()` finishes
+* without calling it (https://react.dev/reference/react/use#conditional-use).
+* Without `use()` (React 18) this relies on the owner setting
+* `status = 'fulfilled'` when it resolves, which also lets `use()` read it
+* without suspending.
+*/
+var readPromise = "use" in import_react ? import_react.use : (promise) => {
+	if (promise.status !== "fulfilled") throw promise;
+};
+var useLayoutEffect = import_react.useEffect;
 // node_modules/react/cjs/react-jsx-runtime.production.js
 /**
 * @license React
@@ -4646,7 +4811,6 @@ var OpaqueReference = class {
 */
 var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
-	var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
 	function jsxProd(type, config, maybeKey) {
 		var key = null;
 		void 0 !== maybeKey && (key = "" + maybeKey);
@@ -4664,7 +4828,7 @@ var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((expor
 			props: maybeKey
 		};
 	}
-	exports.Fragment = REACT_FRAGMENT_TYPE;
+	exports.Fragment = Symbol.for("react.fragment");
 	exports.jsx = jsxProd;
 	exports.jsxs = jsxProd;
 }));
@@ -4684,11 +4848,10 @@ var CatchBoundary = class extends import_react.Component {
 	}
 	static getDerivedStateFromProps(props, state) {
 		const resetKey = props.getResetKey();
-		if (state.error && state.resetKey !== resetKey) return {
+		return state.resetKey === resetKey ? null : {
 			resetKey,
 			error: 0
 		};
-		return { resetKey };
 	}
 	static getDerivedStateFromError(error) {
 		return { error: [error] };
@@ -4707,22 +4870,22 @@ var CatchBoundary = class extends import_react.Component {
 };
 function ErrorComponent({ error }) {
 	const [show, setShow] = import_react.useState(false);
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		style: {
 			padding: ".5rem",
 			maxWidth: "100%"
 		},
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				style: {
 					display: "flex",
 					alignItems: "center",
 					gap: ".5rem"
 				},
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
 					style: { fontSize: "1rem" },
 					children: "Something went wrong!"
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					style: {
 						appearance: "none",
 						fontSize: ".6em",
@@ -4735,8 +4898,8 @@ function ErrorComponent({ error }) {
 					children: show ? "Hide Error" : "Show Error"
 				})]
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { height: ".25rem" } }),
-			show ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", {
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", { style: { height: ".25rem" } }),
+			show ? /* @__PURE__ */ import_jsx_runtime.jsx("div", { children: /* @__PURE__ */ import_jsx_runtime.jsx("pre", {
 				style: {
 					fontSize: ".7em",
 					border: "1px solid red",
@@ -4745,7 +4908,7 @@ function ErrorComponent({ error }) {
 					color: "red",
 					overflow: "auto"
 				},
-				children: error?.message ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: error.message }) : null
+				children: error?.message ? /* @__PURE__ */ import_jsx_runtime.jsx("code", { children: error.message }) : null
 			}) }) : null
 		]
 	});
@@ -4771,7 +4934,7 @@ var getServerSnapshot = () => false;
 * ```
 */
 function ClientOnly({ children, fallback = null }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_react.Fragment, { children: useHydrated() ? children : fallback });
+	return /* @__PURE__ */ import_jsx_runtime.jsx(import_react.Fragment, { children: useHydrated() ? children : fallback });
 }
 /** @internal */
 function useHydrated(enabled = true) {
@@ -4779,26 +4942,6 @@ function useHydrated(enabled = true) {
 }
 function subscribe() {
 	return () => {};
-}
-var matchContext = import_react.createContext(void 0);
-var dummyMatchContext = import_react.createContext(void 0);
-// node_modules/@tanstack/react-router/dist/esm/routerContext.js
-var routerContext = import_react.createContext(null);
-// node_modules/@tanstack/react-router/dist/esm/useRouter.js
-/**
-* Access the current TanStack Router instance from React context.
-* Must be used within a `RouterProvider`.
-*
-* Options:
-* - `warn`: Log a warning if no router context is found (default: true).
-*
-* @returns The registered router instance.
-* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useRouterHook
-*/
-function useRouter(opts) {
-	const value = import_react.useContext(routerContext);
-	if (!value);
-	return value;
 }
 // node_modules/@tanstack/store/dist/alien.js
 /* @__NO_SIDE_EFFECTS__ */
@@ -5008,11 +5151,7 @@ var require_use_sync_external_store_shim_production = /* @__PURE__ */ __commonJS
 	function is(x, y) {
 		return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
 	}
-	var objectIs = "function" === typeof Object.is ? Object.is : is;
-	var useState = React.useState;
-	var useEffect = React.useEffect;
-	var useLayoutEffect = React.useLayoutEffect;
-	var useDebugValue = React.useDebugValue;
+	var objectIs = "function" === typeof Object.is ? Object.is : is, useState = React.useState, useEffect = React.useEffect, useLayoutEffect = React.useLayoutEffect, useDebugValue = React.useDebugValue;
 	function useSyncExternalStore$2(subscribe, getSnapshot) {
 		var value = getSnapshot(), _useState = useState({ inst: {
 			value,
@@ -5067,17 +5206,11 @@ var require_shim = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 * LICENSE file in the root directory of this source tree.
 */
 var require_with_selector_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var React = require_react();
-	var shim = require_shim();
+	var React = require_react(), shim = require_shim();
 	function is(x, y) {
 		return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
 	}
-	var objectIs = "function" === typeof Object.is ? Object.is : is;
-	var useSyncExternalStore = shim.useSyncExternalStore;
-	var useRef = React.useRef;
-	var useEffect = React.useEffect;
-	var useMemo = React.useMemo;
-	var useDebugValue = React.useDebugValue;
+	var objectIs = "function" === typeof Object.is ? Object.is : is, useSyncExternalStore = shim.useSyncExternalStore, useRef = React.useRef, useEffect = React.useEffect, useMemo = React.useMemo, useDebugValue = React.useDebugValue;
 	exports.useSyncExternalStoreWithSelector = function(subscribe, getSnapshot, getServerSnapshot, selector, isEqual) {
 		var instRef = useRef(null);
 		if (null === instRef.current) {
@@ -5130,23 +5263,43 @@ var require_with_selector_production = /* @__PURE__ */ __commonJSMin(((exports) 
 (/* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = require_with_selector_production();
 })))();
+var matchContext = import_react.createContext(void 0);
+var dummyMatchContext = import_react.createContext(void 0);
+// node_modules/@tanstack/react-router/dist/esm/routerContext.js
+var routerContext = import_react.createContext(null);
+// node_modules/@tanstack/react-router/dist/esm/useRouter.js
+/**
+* Access the current TanStack Router instance from React context.
+* Must be used within a `RouterProvider`.
+*
+* Options:
+* - `warn`: Log a warning if no router context is found (default: true).
+*
+* @returns The registered router instance.
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useRouterHook
+*/
+function useRouter(opts) {
+	return import_react.useContext(routerContext);
+}
 /**
 * Read and select the nearest or targeted route match.
 * @link https://tanstack.com/router/latest/docs/framework/react/api/router/useMatchHook
 */
 function useMatch(opts) {
+	return useMatchField(opts);
+}
+function useMatchField(opts, field) {
 	const router = useRouter();
-	const nearestRouteId = import_react.useContext(opts.from ? dummyMatchContext : matchContext);
+	const nearestRouteId = reactUse ? opts.from ?? reactUse(matchContext) : import_react.useContext(opts.from ? dummyMatchContext : matchContext);
 	const routeId = opts.from ?? nearestRouteId;
-	const matchStore = router.stores.getMatchStore(routeId);
 	{
-		const match = matchStore.get();
-		if (!match) {
-			if (opts.shouldThrow ?? true) invariant();
-			return;
+		const match = router.stores.byRoute.get(routeId)?.get();
+		if (match) {
+			const value = field ? match[field] : match;
+			return opts.select ? opts.select(value) : value;
 		}
-		return opts.select ? opts.select(match) : match;
 	}
+	if (opts.shouldThrow ?? true) invariant();
 }
 // node_modules/@tanstack/react-router/dist/esm/useLoaderData.js
 /**
@@ -5161,14 +5314,7 @@ function useMatch(opts) {
 * @link https://tanstack.com/router/latest/docs/framework/react/api/router/useLoaderDataHook
 */
 function useLoaderData(opts) {
-	return useMatch({
-		from: opts.from,
-		strict: opts.strict,
-		structuralSharing: opts.structuralSharing,
-		select: (match) => {
-			return opts.select ? opts.select(match.loaderData) : match.loaderData;
-		}
-	});
+	return useMatchField(opts, "loaderData");
 }
 // node_modules/@tanstack/react-router/dist/esm/useLoaderDeps.js
 /**
@@ -5183,13 +5329,7 @@ function useLoaderData(opts) {
 * @link https://tanstack.com/router/latest/docs/framework/react/api/router/useLoaderDepsHook
 */
 function useLoaderDeps(opts) {
-	const { select, ...rest } = opts;
-	return useMatch({
-		...rest,
-		select: (match) => {
-			return select ? select(match.loaderDeps) : match.loaderDeps;
-		}
-	});
+	return useMatchField(opts, "loaderDeps");
 }
 // node_modules/@tanstack/react-router/dist/esm/useParams.js
 /**
@@ -5205,16 +5345,7 @@ function useLoaderDeps(opts) {
 * @link https://tanstack.com/router/latest/docs/framework/react/api/router/useParamsHook
 */
 function useParams(opts) {
-	return useMatch({
-		from: opts.from,
-		shouldThrow: opts.shouldThrow,
-		structuralSharing: opts.structuralSharing,
-		strict: opts.strict,
-		select: (match) => {
-			const params = opts.strict === false ? match.params : match._strictParams;
-			return opts.select ? opts.select(params) : params;
-		}
-	});
+	return useMatchField(opts, opts.strict === false ? "params" : "_strictParams");
 }
 // node_modules/@tanstack/react-router/dist/esm/useSearch.js
 /**
@@ -5230,15 +5361,7 @@ function useParams(opts) {
 * @link https://tanstack.com/router/latest/docs/framework/react/api/router/useSearchHook
 */
 function useSearch(opts) {
-	return useMatch({
-		from: opts.from,
-		strict: opts.strict,
-		shouldThrow: opts.shouldThrow,
-		structuralSharing: opts.structuralSharing,
-		select: (match) => {
-			return opts.select ? opts.select(match.search) : match.search;
-		}
-	});
+	return useMatchField(opts, "search");
 }
 // node_modules/@tanstack/react-router/dist/esm/useNavigate.js
 /**
@@ -5302,10 +5425,7 @@ function Navigate(props) {
 * @link https://tanstack.com/router/latest/docs/framework/react/api/router/useRouteContextHook
 */
 function useRouteContext(opts) {
-	return useMatch({
-		...opts,
-		select: (match) => opts.select ? opts.select(match.context) : match.context
-	});
+	return useMatchField(opts, "context");
 }
 function resolveExternalLink(to, protocolAllowlist) {
 	const scheme = typeof to === "string" && getUrlScheme(to);
@@ -5317,15 +5437,12 @@ function resolveIsActive(location, next, activeOptions, basepath) {
 	const currentPath = removeTrailingSlash(location.pathname, basepath);
 	const nextPath = removeTrailingSlash(next.pathname, basepath);
 	if (activeOptions?.exact ? currentPath !== nextPath : !(currentPath.startsWith(nextPath) && (currentPath.length === nextPath.length || currentPath[nextPath.length] === "/"))) return false;
-	if (activeOptions?.includeSearch ?? true) {
-		if (!deepEqual(location.search, next.search, !activeOptions?.exact, activeOptions?.explicitUndefined)) return false;
-	}
-	return !activeOptions?.includeHash || location.hash === next.hash;
+	if (activeOptions?.includeHash && location.hash !== next.hash) return false;
+	return !(activeOptions?.includeSearch ?? true) || deepEqual(location.search, next.search, !activeOptions?.exact, activeOptions?.explicitUndefined);
 }
 function useLinkProps(options, forwardedRef, host) {
 	return getServerLinkProps(useRouter(), options, forwardedRef, host);
 }
-var STATIC_EMPTY_OBJECT = {};
 var STATIC_ACTIVE_OBJECT = { className: "active" };
 var ROUTER_OPTION_KEYS = /* @__PURE__ */ new Set([
 	"to",
@@ -5347,8 +5464,7 @@ var ROUTER_OPTION_KEYS = /* @__PURE__ */ new Set([
 	"ignoreBlocker",
 	"activeProps",
 	"inactiveProps",
-	"activeOptions",
-	"_asChild"
+	"activeOptions"
 ]);
 function collectElementProps(options, host) {
 	const props = {};
@@ -5360,18 +5476,18 @@ function collectElementProps(options, host) {
 }
 function applyLinkState(props, options, isActive, href, linkDisabled, host) {
 	const { activeProps, inactiveProps, className, style, target } = options;
-	const stateProps = functionalUpdate(isActive ? activeProps : inactiveProps, {}) ?? (isActive ? STATIC_ACTIVE_OBJECT : STATIC_EMPTY_OBJECT);
-	Object.assign(props, stateProps);
+	const stateProps = functionalUpdate(isActive ? activeProps : inactiveProps, {}) ?? (isActive ? STATIC_ACTIVE_OBJECT : void 0);
+	if (stateProps) {
+		Object.assign(props, stateProps);
+		if (style) props.style = stateProps.style ? {
+			...style,
+			...stateProps.style
+		} : style;
+		if (className) props.className = stateProps.className ? `${className} ${stateProps.className}` : className;
+	}
 	props.href = href;
 	if (host !== "a") props.disabled = linkDisabled;
 	props.target = target;
-	const stateStyle = stateProps.style;
-	if (style || stateStyle) props.style = style && stateStyle ? {
-		...style,
-		...stateStyle
-	} : style || stateStyle;
-	const stateClassName = stateProps.className;
-	if (className || stateClassName) props.className = className ? stateClassName ? `${className} ${stateClassName}` : className : stateClassName;
 	if (linkDisabled) {
 		props.role = "link";
 		props["aria-disabled"] = true;
@@ -5404,6 +5520,34 @@ function getHrefOption(next, router, disabled) {
 	if ((location.external || href !== location.publicHref) && isDangerousProtocol(href, router.protocolAllowlist)) return;
 	return href;
 }
+function areLinkPropsEqual(prev, next) {
+	let extraKeys = 0;
+	for (const key in next) {
+		extraKeys++;
+		if (!hasOwn.call(prev, key)) return false;
+		if (prev[key] === next[key]) continue;
+		if (!ROUTER_OPTION_KEYS.has(key) || key === "state" || key === "mask" || !deepEqual(prev[key], next[key], false, true)) return false;
+	}
+	for (const _key in prev) extraKeys--;
+	return extraKeys === 0;
+}
+/**
+* Creates a typed Link-like component that preserves TanStack Router's
+* navigation semantics and type-safety while delegating rendering to the
+* provided host component.
+*
+* Useful for integrating design system anchors/buttons while keeping
+* router-aware props (eg. `to`, `params`, `search`, `preload`).
+*
+* @param Comp The host component to render (eg. a design-system Link/Button)
+* @returns A router-aware component with the same API as `Link`.
+* @link https://tanstack.com/router/latest/docs/framework/react/guide/custom-link
+*/
+var createLink = (Comp) => import_react.memo(import_react.forwardRef((props, ref) => {
+	const linkProps = useLinkProps(props, ref, Comp);
+	const children = typeof props.children === "function" ? props.children({ isActive: linkProps["data-status"] === "active" }) : props.children;
+	return import_react.createElement(Comp, linkProps, children);
+}), areLinkPropsEqual);
 /**
 * A strongly-typed anchor component for declarative navigation.
 * Handles path, search, hash and state updates with optional route preloading
@@ -5420,22 +5564,7 @@ function getHrefOption(next, router, disabled) {
 * @returns An anchor-like element that navigates without full page reloads.
 * @link https://tanstack.com/router/latest/docs/framework/react/api/router/linkComponent
 */
-var Link = import_react.memo(import_react.forwardRef((props, ref) => {
-	const host = props._asChild || "a";
-	const linkProps = useLinkProps(props, ref, host);
-	const children = typeof props.children === "function" ? props.children({ isActive: linkProps["data-status"] === "active" }) : props.children;
-	return import_react.createElement(host, linkProps, children);
-}), areLinkPropsEqual);
-function areLinkPropsEqual(prev, next) {
-	let extraKeys = 0;
-	for (const key in next) {
-		extraKeys++;
-		if (prev[key] === next[key]) continue;
-		if (!ROUTER_OPTION_KEYS.has(key) || !deepEqual(prev[key], next[key], false, true)) return false;
-	}
-	for (const _key in prev) extraKeys--;
-	return extraKeys === 0;
-}
+var Link = /* @__PURE__ */ createLink("a");
 // node_modules/@tanstack/react-router/dist/esm/route.js
 var Route = class extends BaseRoute {
 	/**
@@ -5483,7 +5612,7 @@ var Route = class extends BaseRoute {
 			return useNavigate({ from: this.fullPath });
 		};
 		this.Link = import_react.forwardRef((props, ref) => {
-			return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+			return /* @__PURE__ */ import_jsx_runtime.jsx(Link, {
 				ref,
 				from: this.fullPath,
 				...props
@@ -5551,7 +5680,7 @@ var RootRoute = class extends BaseRootRoute {
 			return useNavigate({ from: this.fullPath });
 		};
 		this.Link = import_react.forwardRef((props, ref) => {
-			return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+			return /* @__PURE__ */ import_jsx_runtime.jsx(Link, {
 				ref,
 				from: this.fullPath,
 				...props
@@ -5610,6 +5739,7 @@ function lazyRouteComponent(importer, exportName) {
 			error = void 0;
 			loadPromise = importer().then((res) => {
 				comp = res[exportName ?? "default"];
+				loadPromise.status = "fulfilled";
 			}).catch((err) => {
 				loadPromise = void 0;
 				error = err;
@@ -5619,45 +5749,18 @@ function lazyRouteComponent(importer, exportName) {
 	};
 	const lazyComp = function Lazy(props) {
 		if (error) {
-			if (isModuleNotFoundError(error) && false);
+			isModuleNotFoundError(error);
 			throw error;
 		}
-		if (!comp) {
-			if (reactUse) reactUse(load());
-			else throw load();
-		}
+		readPromise(load());
 		return import_react.createElement(comp, props);
 	};
 	lazyComp.preload = load;
 	return lazyComp;
 }
-// node_modules/@tanstack/react-router/dist/esm/Transitioner.js
-function settleOwner(owner, rendered) {
-	const settle = owner[1];
-	owner.length = 0;
-	settle?.(rendered);
-}
 // node_modules/@tanstack/react-router/dist/esm/not-found.js
-function CatchNotFound(props) {
-	const router = useRouter();
-	{
-		const resetKey = `not-found-${router.stores.location.get().pathname}-${router.stores.status.get()}`;
-		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CatchBoundary, {
-			getResetKey: () => resetKey,
-			onCatch: (error, errorInfo) => {
-				if (isNotFound(error)) props.onCatch?.(error, errorInfo);
-				else throw error;
-			},
-			errorComponent: ({ error }) => {
-				if (isNotFound(error)) return props.fallback?.(error);
-				else throw error;
-			},
-			children: props.children
-		});
-	}
-}
 function DefaultGlobalNotFound() {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Not Found" });
+	return /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Not Found" });
 }
 // node_modules/@tanstack/react-router/dist/esm/renderRouteNotFound.js
 /**
@@ -5670,21 +5773,10 @@ function DefaultGlobalNotFound() {
 */
 function renderRouteNotFound(router, route, data) {
 	if (!route.options.notFoundComponent) {
-		if (router.options.defaultNotFoundComponent) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(router.options.defaultNotFoundComponent, { ...data });
-		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DefaultGlobalNotFound, {});
+		if (router.options.defaultNotFoundComponent) return /* @__PURE__ */ import_jsx_runtime.jsx(router.options.defaultNotFoundComponent, { ...data });
+		return /* @__PURE__ */ import_jsx_runtime.jsx(DefaultGlobalNotFound, {});
 	}
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(route.options.notFoundComponent, { ...data });
-}
-// node_modules/@tanstack/react-router/dist/esm/ScriptOnce.js
-/**
-* Server-only helper to emit a script tag exactly once during SSR.
-*/
-function ScriptOnce({ children }) {
-	const router = useRouter();
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("script", {
-		nonce: router.options.ssr?.nonce,
-		dangerouslySetInnerHTML: { __html: children + ";document.currentScript.remove()" }
-	});
+	return /* @__PURE__ */ import_jsx_runtime.jsx(route.options.notFoundComponent, { ...data });
 }
 // node_modules/@tanstack/router-core/dist/esm/scroll-restoration-inline.js
 var scroll_restoration_inline_default = "function(a,f){let l;try{l=JSON.parse(sessionStorage.getItem(a)||\"{}\")}catch{return}const n=l?.[f||history.state?.__TSR_key];let c=!1;for(const t in n){const e=n[t],o=e?.scrollX,s=e?.scrollY;if(Number.isFinite(o)&&Number.isFinite(s)){if(t===\"window\")scrollTo(o,s),c=!0;else if(t)try{const r=document.querySelector(t);r&&(r.scrollLeft=o,r.scrollTop=s)}catch{}}}if(c)return;const i=location.hash.slice(1);if(i){const t=history.state?.__hashScrollIntoViewOptions??!0;if(t){const e=document.getElementById(i);e&&e.scrollIntoView(t)}return}scrollTo(0,0)}";
@@ -5703,67 +5795,87 @@ function getScrollRestorationScriptForRouter(router) {
 	if (userKey === defaultGetScrollRestorationKey(location)) return defaultInlineScrollRestorationScript;
 	return getScrollRestorationScript(userKey);
 }
+// node_modules/@tanstack/react-router/dist/esm/ScriptOnce.js
+/**
+* Server-only helper to emit a script tag exactly once during SSR.
+*/
+function ScriptOnce({ children }) {
+	const router = useRouter();
+	return /* @__PURE__ */ import_jsx_runtime.jsx("script", {
+		nonce: router.options.ssr?.nonce,
+		dangerouslySetInnerHTML: { __html: children + ";document.currentScript.remove()" }
+	});
+}
 // node_modules/@tanstack/react-router/dist/esm/scroll-restoration.js
 function ScrollRestoration() {
 	const script = getScrollRestorationScriptForRouter(useRouter());
 	if (!script) return null;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ScriptOnce, { children: script });
+	return /* @__PURE__ */ import_jsx_runtime.jsx(ScriptOnce, { children: script });
 }
 // node_modules/@tanstack/react-router/dist/esm/Match.js
 function renderPending(router, route) {
 	const PendingComponent = route?.options.pendingComponent ?? router.options.defaultPendingComponent;
 	if (!PendingComponent) return null;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PendingComponent, {});
+	return /* @__PURE__ */ import_jsx_runtime.jsx(PendingComponent, {});
 }
 var canWrapInSuspense = (router, route, ssr) => !route.isRoot || route.options.shellComponent || route.options.wrapInSuspense || ssr === false || ssr === "data-only" || false;
-var Match = import_react.memo(function MatchImpl({ routeId }) {
+import_react.memo(function MatchImpl({ routeId }) {
 	const router = useRouter();
-	return matchView(router, router.stores.byRoute.get(routeId).get());
+	const select = (matches) => routeId !== router.options.notFoundRoute?.id ? router.stores.byRoute.get(routeId)?.get() : matches.find((match) => match.routeId === routeId);
+	const match = select(router.stores.published.get());
+	return match ? matchView(router, match) : null;
 });
 function matchView(router, match) {
-	const route = router.routesById[match.routeId];
-	const pendingElement = renderPending(router, route);
-	const routeErrorComponent = route.options.errorComponent ?? router.options.defaultErrorComponent;
-	const routeOnCatch = route.options.onCatch ?? router.options.defaultOnCatch;
-	const routeNotFoundComponent = route.isRoot ? route.options.notFoundComponent ?? router.options.notFoundRoute?.options.component : route.options.notFoundComponent;
+	const routeId = match.routeId;
+	const route = router.routesById[routeId];
+	const { options } = route;
+	const { wrapInSuspense, errorComponent } = options;
+	const Shell = route.isRoot && options.shellComponent;
+	const routeErrorComponent = errorComponent ?? router.options.defaultErrorComponent;
+	const routeNotFoundComponent = options.notFoundComponent ?? (route.isRoot && router.options.notFoundRoute?.options.component);
 	const resolvedNoSsr = match.ssr === false || match.ssr === "data-only";
-	const wrapInSuspense = canWrapInSuspense(router, route, match.ssr) && (route.options.wrapInSuspense ?? pendingElement ?? (route.options.errorComponent?.preload || resolvedNoSsr));
-	let content = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchInner, { match });
-	if (resolvedNoSsr) content = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClientOnly, {
+	const canSuspend = wrapInSuspense ?? canWrapInSuspense(router, route, match.ssr);
+	const pendingElement = (canSuspend || resolvedNoSsr) && renderPending(router, route);
+	const getResetKey = () => match;
+	let content;
+	if (match.status === "success" && !resolvedNoSsr && !Shell && !options.remountDeps && !router.options.defaultRemountDeps) {
+		const Component = options.component ?? router.options.defaultComponent;
+		content = Component ? /* @__PURE__ */ import_jsx_runtime.jsx(Component, {}) : /* @__PURE__ */ import_jsx_runtime.jsx(Outlet, {});
+	} else content = /* @__PURE__ */ import_jsx_runtime.jsx(MatchInner, { match });
+	if (resolvedNoSsr) content = /* @__PURE__ */ import_jsx_runtime.jsx(ClientOnly, {
 		fallback: pendingElement,
 		children: content
 	});
-	if (routeNotFoundComponent) content = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CatchNotFound, {
-		fallback: (error) => {
-			error.routeId ??= match.routeId;
-			if (error.routeId !== match.routeId) throw error;
+	if (routeNotFoundComponent) content = /* @__PURE__ */ import_jsx_runtime.jsx(CatchBoundary, {
+		getResetKey,
+		errorComponent: ({ error }) => {
+			if (!isNotFound(error) || (error.routeId ??= routeId) !== routeId) throw error;
 			return import_react.createElement(routeNotFoundComponent, error);
 		},
 		children: content
 	});
-	if (routeErrorComponent) content = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CatchBoundary, {
-		getResetKey: () => match,
+	if (routeErrorComponent) content = /* @__PURE__ */ import_jsx_runtime.jsx(CatchBoundary, {
+		getResetKey,
 		errorComponent: routeErrorComponent,
 		onCatch: (error, errorInfo) => {
 			if (isNotFound(error)) {
-				error.routeId ??= match.routeId;
+				error.routeId ??= routeId;
 				throw error;
 			}
-			routeOnCatch?.(error, errorInfo);
+			(route.options.onCatch ?? router.options.defaultOnCatch)?.(error, errorInfo);
 		},
 		children: content
 	});
-	if (wrapInSuspense) content = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_react.Suspense, {
+	if (canSuspend && (wrapInSuspense || pendingElement || errorComponent?.preload || resolvedNoSsr)) content = /* @__PURE__ */ import_jsx_runtime.jsx(import_react.Suspense, {
 		fallback: pendingElement,
 		children: content
 	});
-	const scrollRestoration = route.parentRoute?.id === "__root__" && router.options.scrollRestoration ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ScrollRestoration, {}) : null;
-	const ShellComponent = route.isRoot && route.options.shellComponent;
-	return ShellComponent ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(matchContext.Provider, {
-		value: match.routeId,
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(ShellComponent, { children: [content, scrollRestoration] })
-	}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(matchContext.Provider, {
-		value: match.routeId,
+	const scrollRestoration = route.parentRoute?.id === "__root__" && router.options.scrollRestoration ? /* @__PURE__ */ import_jsx_runtime.jsx(ScrollRestoration, {}) : null;
+	return Shell ? /* @__PURE__ */ import_jsx_runtime.jsx(matchContext.Provider, {
+		value: routeId,
+		children: /* @__PURE__ */ import_jsx_runtime.jsxs(Shell, { children: [content, scrollRestoration] })
+	}) : /* @__PURE__ */ import_jsx_runtime.jsxs(matchContext.Provider, {
+		value: routeId,
 		children: [content, scrollRestoration]
 	});
 }
@@ -5789,7 +5901,7 @@ var MatchInner = import_react.memo(function MatchInnerImpl({ match }) {
 	]);
 	const out = import_react.useMemo(() => {
 		const Comp = route.options.component ?? router.options.defaultComponent;
-		return Comp ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Comp, {}, key) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Outlet, {});
+		return Comp ? /* @__PURE__ */ import_jsx_runtime.jsx(Comp, {}, key) : /* @__PURE__ */ import_jsx_runtime.jsx(Outlet, {});
 	}, [
 		key,
 		route.options.component,
@@ -5803,7 +5915,7 @@ var MatchInner = import_react.memo(function MatchInnerImpl({ match }) {
 	if (match.status === "notFound") return renderRouteNotFound(router, route, match.error);
 	if (match.status === "error") {
 		const RouteErrorComponent = (route.options.errorComponent ?? router.options.defaultErrorComponent) || ErrorComponent;
-		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RouteErrorComponent, {
+		return /* @__PURE__ */ import_jsx_runtime.jsx(RouteErrorComponent, {
 			error: match.error,
 			reset: void 0,
 			info: { componentStack: "" }
@@ -5820,21 +5932,15 @@ var MatchInner = import_react.memo(function MatchInnerImpl({ match }) {
 var Outlet = import_react.memo(function OutletImpl() {
 	const router = useRouter();
 	const routeId = import_react.useContext(matchContext);
-	let parentGlobalNotFound;
-	let parentNotFoundError;
-	let childRouteId;
-	{
-		const matches = router.stores.matches.get();
-		const parentIndex = matches.findIndex((match) => match.routeId === routeId);
-		const parentMatch = matches[parentIndex];
-		parentGlobalNotFound = !!parentMatch._notFound;
-		parentNotFoundError = parentMatch.error;
-		childRouteId = matches[parentIndex + 1]?.routeId;
-	}
-	if (parentGlobalNotFound) return renderRouteNotFound(router, router.routesById[routeId], parentNotFoundError);
-	if (!childRouteId) return null;
-	const nextMatch = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Match, { routeId: childRouteId });
-	if (routeId === "__root__") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_react.Suspense, {
+	const select = (matches) => {
+		const parent = routeId !== router.options.notFoundRoute?.id ? router.stores.byRoute.get(routeId)?.get() : matches.find((match) => match.routeId === routeId);
+		return parent && (parent._notFound ? parent : matches[parent.index + 1]);
+	};
+	const child = select(router.stores.published.get());
+	if (!child) return null;
+	if (child.routeId === routeId) return renderRouteNotFound(router, router.routesById[routeId], child.error);
+	const nextMatch = matchView(router, child);
+	if (routeId === "__root__") return /* @__PURE__ */ import_jsx_runtime.jsx(import_react.Suspense, {
 		fallback: renderPending(router),
 		children: nextMatch
 	});
@@ -5848,24 +5954,15 @@ var Outlet = import_react.memo(function OutletImpl() {
 function Matches() {
 	const router = useRouter();
 	renderPending(router, router.routesById[rootRouteId]);
-	const inner = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [false, /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MatchesInner, {})] });
-	return router.options.InnerWrap ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(router.options.InnerWrap, { children: inner }) : inner;
+	const inner = /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [false, /* @__PURE__ */ import_jsx_runtime.jsx(MatchesInner, {})] });
+	return router.options.InnerWrap ? /* @__PURE__ */ import_jsx_runtime.jsx(router.options.InnerWrap, { children: inner }) : inner;
 }
 function MatchesInner() {
 	const router = useRouter();
-	const acknowledgement = router._rendered;
-	const matches = router.stores.matches.get();
-	const match = matches[0];
-	const routeId = match?.routeId;
-	useLayoutEffect(() => {
-		if (acknowledgement[0] === matches) settleOwner(acknowledgement, true);
-	}, [acknowledgement, matches]);
-	const matchComponent = routeId ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Match, { routeId }) : null;
-	return router.options.disableGlobalCatchBoundary ? matchComponent : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CatchBoundary, {
-		getResetKey: () => match,
-		onCatch: void 0,
-		children: matchComponent
-	});
+	{
+		const match = router.stores.published.get()[0];
+		return match && matchView(router, match);
+	}
 }
 // node_modules/@tanstack/react-router/dist/esm/routerStores.js
 var getStoreFactory = (opts) => {
@@ -5909,11 +6006,11 @@ function RouterContextProvider({ router, children, ...rest }) {
 			...rest.context
 		}
 	});
-	const provider = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(routerContext.Provider, {
+	const provider = /* @__PURE__ */ import_jsx_runtime.jsx(routerContext.Provider, {
 		value: router,
 		children
 	});
-	if (router.options.Wrap) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(router.options.Wrap, { children: provider });
+	if (router.options.Wrap) return /* @__PURE__ */ import_jsx_runtime.jsx(router.options.Wrap, { children: provider });
 	return provider;
 }
 /**
@@ -5926,10 +6023,10 @@ function RouterContextProvider({ router, children, ...rest }) {
 * @link https://tanstack.com/router/latest/docs/framework/react/api/router/createRouterFunction
 */
 function RouterProvider({ router, ...rest }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RouterContextProvider, {
+	return /* @__PURE__ */ import_jsx_runtime.jsx(RouterContextProvider, {
 		router,
 		...rest,
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Matches, {})
+		children: /* @__PURE__ */ import_jsx_runtime.jsx(Matches, {})
 	});
 }
 // node_modules/@tanstack/react-router/dist/esm/useRouterState.js
@@ -5955,108 +6052,47 @@ function useRouterState(opts) {
 }
 // node_modules/@tanstack/react-router/dist/esm/Asset.js
 var noopScriptHandler = () => {};
-function setScriptAttrs(script, attrs) {
-	if (!attrs) return;
-	for (const [key, value] of Object.entries(attrs)) if (key !== "suppressHydrationWarning" && value !== void 0 && value !== false) script.setAttribute(key, typeof value === "boolean" ? "" : String(value));
-}
-function Asset(asset) {
-	const { attrs, children, nonce, preventScriptHoist } = asset;
-	const innerHTML = import_react.useMemo(() => children === void 0 ? void 0 : { __html: children }, [children]);
+function renderServerAsset(asset, nonce, props = asset.attrs ?? {}) {
+	const { children } = asset;
 	switch (asset.tag) {
-		case "title": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("title", {
-			...attrs,
-			suppressHydrationWarning: true,
-			children
-		});
-		case "meta": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("meta", {
-			...attrs,
-			suppressHydrationWarning: true
-		});
-		case "link": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("link", {
-			...attrs,
-			precedence: attrs?.precedence ?? (attrs?.rel === "stylesheet" ? "default" : void 0),
-			nonce,
-			suppressHydrationWarning: true
-		});
+		case "title":
+			props.children = children;
+			return import_jsx_runtime.jsx("title", props);
+		case "meta": return import_jsx_runtime.jsx("meta", props);
+		case "link":
+			if (props.precedence == null && props.rel === "stylesheet") props.precedence = "default";
+			props.nonce = nonce;
+			return import_jsx_runtime.jsx("link", props);
 		case "style":
-			if (asset.inlineCss && false);
-			return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("style", {
-				...attrs,
-				dangerouslySetInnerHTML: innerHTML,
-				nonce
-			});
-		case "script": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Script, {
-			attrs,
-			preventScriptHoist,
-			children
-		});
+			asset.inlineCss;
+			props.dangerouslySetInnerHTML = children === void 0 ? void 0 : { __html: children };
+			props.nonce = nonce;
+			return import_jsx_runtime.jsx("style", props);
+		case "script":
+			if (props.src) {
+				if (asset.preventScriptHoist) props.onLoad = noopScriptHandler;
+				return import_jsx_runtime.jsx("script", props);
+			}
+			return typeof children === "string" ? /* @__PURE__ */ import_jsx_runtime.jsx("script", {
+				...props,
+				dangerouslySetInnerHTML: { __html: children }
+			}) : null;
 		default: return null;
 	}
 }
-function Script({ attrs, children, preventScriptHoist }) {
-	useRouter();
-	useHydrated();
-	const innerHTML = import_react.useMemo(() => children === void 0 ? void 0 : { __html: children }, [children]);
-	const dataScript = typeof attrs?.type === "string" && attrs.type !== "" && attrs.type !== "text/javascript" && attrs.type !== "module";
-	import_react.useEffect(() => {
-		if (dataScript) return;
-		if (attrs?.src) {
-			const link = document.createElement("a");
-			link.href = attrs.src;
-			const normSrc = link.href;
-			for (const el of document.scripts) if (el.src === normSrc) return;
-			const script = document.createElement("script");
-			setScriptAttrs(script, attrs);
-			document.head.appendChild(script);
-			return () => script.remove();
-		}
-		if (typeof children === "string") {
-			const typeAttr = typeof attrs?.type === "string" ? attrs.type : "text/javascript";
-			const nonceAttr = typeof attrs?.nonce === "string" ? attrs.nonce : void 0;
-			for (const el of document.scripts) {
-				if (el.hasAttribute("src")) continue;
-				const sType = el.getAttribute("type") ?? "text/javascript";
-				const sNonce = el.getAttribute("nonce") ?? void 0;
-				if (el.textContent === children && sType === typeAttr && sNonce === nonceAttr) return;
-			}
-			const script = document.createElement("script");
-			script.textContent = children;
-			setScriptAttrs(script, attrs);
-			document.head.appendChild(script);
-			return () => script.remove();
-		}
-	}, [
-		attrs,
-		children,
-		dataScript
-	]);
-	if (attrs?.src) {
-		if (!preventScriptHoist) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("script", {
-			...attrs,
-			suppressHydrationWarning: true
-		});
-		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("script", {
-			...attrs,
-			onLoad: noopScriptHandler,
-			suppressHydrationWarning: true
-		});
-	}
-	if (typeof children === "string") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("script", {
-		...attrs,
-		dangerouslySetInnerHTML: innerHTML,
-		suppressHydrationWarning: true
-	});
-	return null;
+function renderServerAssets(assets, nonce) {
+	const children = assets.map((asset) => renderServerAsset(asset, nonce));
+	return import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children });
 }
 // node_modules/@tanstack/react-router/dist/esm/headContentUtils.js
 function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
 	matches = _getAssetMatches(matches);
-	const routeMeta = matches.map((match) => match.meta).filter((meta) => meta !== void 0);
 	const resultMeta = [];
 	const metaByAttribute = {};
 	let title;
-	for (let i = routeMeta.length - 1; i >= 0; i--) {
-		const metas = routeMeta[i];
+	for (let i = matches.length - 1; i >= 0; i--) {
+		const metas = matches[i].meta;
+		if (!metas) continue;
 		for (let j = metas.length - 1; j >= 0; j--) {
 			const m = metas[j];
 			if (!m) continue;
@@ -6077,7 +6113,7 @@ function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
 				const attribute = m.name ?? m.property;
 				if (attribute) {
 					if (metaByAttribute[attribute]) continue;
-					else metaByAttribute[attribute] = true;
+					metaByAttribute[attribute] = true;
 				}
 				resultMeta.push({
 					tag: "meta",
@@ -6098,18 +6134,47 @@ function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
 		}
 	});
 	resultMeta.reverse();
-	const constructedLinks = matches.flatMap((match) => match.links ?? []).filter((link) => link !== void 0).map((link) => ({
-		tag: "link",
-		attrs: {
-			...link,
-			nonce
-		}
-	}));
 	const manifest = router.ssr?.manifest;
+	const preloadLinks = [];
+	const constructedLinks = [];
 	const manifestCssTags = [];
-	if (manifest) {
-		matches.forEach((match) => {
-			(manifest.routes[match.routeId]?.css)?.forEach((link) => {
+	const styles = [];
+	const headScripts = [];
+	for (const match of matches) {
+		match.links?.forEach((link) => {
+			if (link) constructedLinks.push({
+				tag: "link",
+				attrs: {
+					...link,
+					nonce
+				}
+			});
+		});
+		match.styles?.forEach((style) => {
+			if (style) {
+				const { children, ...attrs } = style;
+				attrs.nonce = nonce;
+				styles.push({
+					tag: "style",
+					attrs,
+					children
+				});
+			}
+		});
+		match.headScripts?.forEach((script) => {
+			if (script) {
+				const { children, ...attrs } = script;
+				attrs.nonce = nonce;
+				headScripts.push({
+					tag: "script",
+					attrs,
+					children
+				});
+			}
+		});
+		if (manifest) {
+			const route = manifest.routes[match.routeId];
+			route?.css?.forEach((link) => {
 				const resolvedLink = resolveManifestCssLink(link);
 				manifestCssTags.push({
 					tag: "link",
@@ -6122,45 +6187,26 @@ function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
 					}
 				});
 			});
-		});
-		if (manifest.inlineStyle) manifestCssTags.push({
-			tag: "style",
-			attrs: {
-				...manifest.inlineStyle.attrs,
-				nonce
-			},
-			children: manifest.inlineStyle.children,
-			inlineCss: true
-		});
-	}
-	const preloadLinks = [];
-	if (manifest) matches.forEach((match) => {
-		manifest.routes[match.routeId]?.preloads?.forEach((preload) => {
-			preloadLinks.push({
-				tag: "link",
-				attrs: {
-					...getScriptPreloadAttrs(manifest, preload, assetCrossOrigin),
-					nonce
-				}
+			route?.preloads?.forEach((preload) => {
+				preloadLinks.push({
+					tag: "link",
+					attrs: {
+						...getScriptPreloadAttrs(manifest, preload, assetCrossOrigin),
+						nonce
+					}
+				});
 			});
-		});
-	});
-	const styles = matches.flatMap((match) => match.styles ?? []).filter((style) => style !== void 0).map(({ children, ...attrs }) => ({
+		}
+	}
+	if (manifest?.inlineStyle) manifestCssTags.push({
 		tag: "style",
 		attrs: {
-			...attrs,
+			...manifest.inlineStyle.attrs,
 			nonce
 		},
-		children
-	}));
-	const headScripts = matches.flatMap((match) => match.headScripts ?? []).filter((script) => script !== void 0).map(({ children, ...script }) => ({
-		tag: "script",
-		attrs: {
-			...script,
-			nonce
-		},
-		children
-	}));
+		children: manifest.inlineStyle.children,
+		inlineCss: true
+	});
 	const tags = [];
 	appendUniqueUserTags(tags, resultMeta);
 	tags.push(...preloadLinks);
@@ -6176,7 +6222,7 @@ function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
 */
 var useTags = (assetCrossOrigin) => {
 	const router = useRouter();
-	return buildTagsFromMatches(router, router.options.ssr?.nonce, router.stores.matches.get(), assetCrossOrigin);
+	return buildTagsFromMatches(router, router.options.ssr?.nonce, router.stores.published.get(), assetCrossOrigin);
 };
 // node_modules/@tanstack/react-router/dist/esm/HeadContent.js
 /**
@@ -6185,16 +6231,9 @@ var useTags = (assetCrossOrigin) => {
 * @link https://tanstack.com/router/latest/docs/framework/react/guide/document-head-management
 */
 function HeadContent(props) {
-	const tags = useTags(props.assetCrossOrigin);
-	const nonce = useRouter().options.ssr?.nonce;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: tags.map((tag) => /* @__PURE__ */ (0, import_react.createElement)(Asset, {
-		...tag,
-		key: `tsr-meta-${JSON.stringify(tag)}`,
-		nonce
-	})) });
+	return renderServerAssets(useTags(props.assetCrossOrigin), useRouter().options.ssr?.nonce);
 }
 // node_modules/@tanstack/react-router/dist/esm/Scripts.js
-var routeScriptAttrs = { suppressHydrationWarning: true };
 /**
 * Render body script tags collected from route matches and SSR manifests.
 * During streaming SSR, `<Scripts>` marks where late hydration scripts may
@@ -6203,22 +6242,13 @@ var routeScriptAttrs = { suppressHydrationWarning: true };
 var Scripts = () => {
 	const router = useRouter();
 	const nonce = router.options.ssr?.nonce;
-	const getParts = (matches) => {
-		const parts = getSsrBodyScriptParts(matches, router.ssr?.manifest, nonce, routeScriptAttrs);
-		for (const script of parts[1]) if (typeof script.attrs?.src === "string") {
-			const scriptWithHoist = script;
-			scriptWithHoist.preventScriptHoist = true;
-		}
-		return parts;
-	};
-	return renderScripts(composeSsrBodyScripts(getParts(router.stores.matches.get()), router.serverSsr?.takeInitialHydrationScriptTags()));
+	{
+		const parts = getSsrBodyScriptParts(router.stores.published.get(), router.ssr?.manifest, nonce);
+		const manifestScripts = parts[1];
+		for (const script of manifestScripts) if (typeof script.attrs?.src === "string") script.preventScriptHoist = true;
+		return renderServerAssets(composeSsrBodyScripts(parts, router.serverSsr?.takeInitialHydrationScriptTags()));
+	}
 };
-function renderScripts(scripts) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: scripts.map((asset, i) => /* @__PURE__ */ (0, import_react.createElement)(Asset, {
-		...asset,
-		key: `tsr-scripts-${asset.tag}-${i}`
-	})) });
-}
 // node_modules/react-dom/cjs/react-dom.production.js
 /**
 * @license React
@@ -6256,10 +6286,7 @@ var require_react_dom_production = /* @__PURE__ */ __commonJSMin(((exports) => {
 		},
 		p: 0,
 		findDOMNode: null
-	};
-	var REACT_PORTAL_TYPE = Symbol.for("react.portal");
-	var REACT_RECOVERABLE_TYPE = Symbol.for("react.recoverable");
-	var REACT_OPTIMISTIC_KEY = Symbol.for("react.optimistic_key");
+	}, REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_RECOVERABLE_TYPE = Symbol.for("react.recoverable"), REACT_OPTIMISTIC_KEY = Symbol.for("react.optimistic_key");
 	function createPortal$1(children, containerInfo, implementation) {
 		var key = 3 < arguments.length && void 0 !== arguments[3] ? arguments[3] : null;
 		return {
@@ -6390,76 +6417,165 @@ var tsrScript_default = "self.$_TSR={h(){this.hydrated=!0,this.c()},e(){this.str
 var GLOBAL_TSR = "$_TSR";
 // node_modules/@tanstack/router-core/dist/esm/ssr/htmlBoundaryScanner.js
 var textEncoder = new TextEncoder();
+var MIN_BUFFER_SCAN_BYTES = 128;
+var MAX_BUFFER_INDEX_OF_OFFSET = 0x7fffffff;
+function encodeUtf8(value) {
+	return textEncoder.encode(value);
+}
 var DOCUMENT_CLOSE = "</body></html>";
 var SCRIPT_CLOSE = "<\/script>";
-var DOCUMENT_CLOSE_ANCHOR_INDEX = DOCUMENT_CLOSE.indexOf("y");
-var SCRIPT_CLOSE_ANCHOR_INDEX = SCRIPT_CLOSE.indexOf("p");
+var DOCUMENT_CLOSE_ANCHOR_INDEX = DOCUMENT_CLOSE.indexOf("m");
+var SCRIPT_CLOSE_ANCHOR_INDEX = SCRIPT_CLOSE.indexOf("c");
 var DOCUMENT_CLOSE_BYTES = textEncoder.encode(DOCUMENT_CLOSE);
+var DOCUMENT_CLOSE_ANCHOR_NEEDLE = Buffer$1.from(DOCUMENT_CLOSE.slice(DOCUMENT_CLOSE_ANCHOR_INDEX));
 var SCRIPT_CLOSE_BYTES = textEncoder.encode(SCRIPT_CLOSE);
+var SCRIPT_CLOSE_ANCHOR_NEEDLE = Buffer$1.from(SCRIPT_CLOSE.slice(SCRIPT_CLOSE_ANCHOR_INDEX));
+var SCRIPT_CLOSE_TAIL_POS = /* @__PURE__ */ new Uint8Array(128);
+for (let index = 0; index < SCRIPT_CLOSE_BYTES.length; index++) SCRIPT_CLOSE_TAIL_POS[SCRIPT_CLOSE_BYTES[index]] = index + 1;
 function encodeIntoBoundedChunk(source, sourceOffset, output, outputOffset = 0) {
-	return textEncoder.encodeInto(sourceOffset === 0 ? source : source.slice(sourceOffset), outputOffset === 0 ? output : output.subarray(outputOffset));
+	const available = output.length - outputOffset;
+	const sliceEnd = Math.min(source.length, sourceOffset + available);
+	if (sliceEnd === sourceOffset) return {
+		read: 0,
+		written: 0
+	};
+	const slice = sourceOffset === 0 && sliceEnd === source.length ? source : source.slice(sourceOffset, sliceEnd);
+	return textEncoder.encodeInto(slice, outputOffset === 0 ? output : output.subarray(outputOffset));
 }
-/** Advance matcher state and return the local offset after a complete match. */
-function advanceByteMatcher(matcher, value, startIndex = 0, findLast = false) {
-	const { pattern, anchorIndex } = matcher;
+/** Advance matcher state and return the local offset after the first complete match. */
+function advanceByteMatcher(matcher, value, startIndex = 0, endIndex = value.length) {
+	const { pattern, anchorIndex, anchorNeedle } = matcher;
+	const patternLength = pattern.length;
+	const firstByte = pattern[0];
 	let matched = matcher.matched;
-	let lastMatchEnd;
 	let index = startIndex;
-	while (index < value.length) {
-		if (matched === 0) {
-			if (anchorIndex > 0 && index < value.length - anchorIndex) {
-				const anchor = value.indexOf(pattern[anchorIndex], index + anchorIndex);
-				if (anchor < 0) {
-					index = value.length - anchorIndex;
-					continue;
-				}
-				index = anchor - anchorIndex;
-			} else {
-				index = value.indexOf(pattern[0], index);
-				if (index < 0) {
-					matcher.matched = matched;
-					return lastMatchEnd;
-				}
-			}
-		}
+	while (matched > 0 && index < endIndex) {
 		const byte = value[index];
-		if (byte === pattern[matched]) matched++;
-		else matched = byte === pattern[0] ? 1 : 0;
 		index++;
-		if (matched === pattern.length) {
-			matched = 0;
-			if (!findLast) {
-				matcher.matched = matched;
+		if (byte === pattern[matched]) {
+			matched++;
+			if (matched === patternLength) {
+				matcher.matched = 0;
 				return index;
 			}
-			lastMatchEnd = index;
+		} else matched = byte === firstByte ? 1 : 0;
+	}
+	if (matched > 0) {
+		matcher.matched = matched;
+		return;
+	}
+	const matchStart = findExactBytes(value, pattern, index, anchorIndex, endIndex, anchorNeedle);
+	if (matchStart >= 0) {
+		matcher.matched = 0;
+		return matchStart + patternLength;
+	}
+	const partial = getExactBytesPrefixAtEnd(value, pattern, index, endIndex);
+	matcher.matched = partial === void 0 ? 0 : endIndex - partial;
+}
+/**
+* O(1) tail update for `<\/script>` while hydration is waiting with nothing
+* queued. Updates `matcher.matched` for any trailing prefix and returns `true`
+* when `value[startIndex..endIndex)` ends with a complete `<\/script>`.
+*/
+function advanceScriptCloseTail(matcher, value, startIndex = 0, endIndex = value.length) {
+	const length = endIndex - startIndex;
+	if (length <= 0) return false;
+	const patternLength = SCRIPT_CLOSE_BYTES.length;
+	if (length >= patternLength) {
+		const lastByte = value[endIndex - 1];
+		const pos = lastByte < 128 ? SCRIPT_CLOSE_TAIL_POS[lastByte] : 0;
+		if (pos === 0) {
+			matcher.matched = 0;
+			return false;
+		}
+		const candidateStart = endIndex - pos;
+		for (let index = 0; index < pos - 1; index++) if (value[candidateStart + index] !== SCRIPT_CLOSE_BYTES[index]) {
+			matcher.matched = 0;
+			return false;
+		}
+		if (pos === patternLength) {
+			matcher.matched = 0;
+			return true;
+		}
+		matcher.matched = pos;
+		return false;
+	}
+	let matched = matcher.matched;
+	let ended = false;
+	const firstByte = SCRIPT_CLOSE_BYTES[0];
+	for (let index = startIndex; index < endIndex; index++) {
+		const byte = value[index];
+		if (byte === SCRIPT_CLOSE_BYTES[matched]) {
+			matched++;
+			if (matched === patternLength) {
+				matched = 0;
+				ended = index === endIndex - 1;
+			}
+		} else {
+			matched = byte === firstByte ? 1 : 0;
+			ended = false;
 		}
 	}
 	matcher.matched = matched;
-	return lastMatchEnd;
+	return ended;
 }
 /** Find a complete fixed sequence that is contained in one byte chunk. */
-function findExactBytes(value, pattern, startIndex = 0, anchorIndex = 0) {
-	let anchor = value.indexOf(pattern[anchorIndex], startIndex + anchorIndex);
-	while (anchor >= 0) {
+function findExactBytes(value, pattern, startIndex = 0, anchorIndex = 0, endIndex = value.length, anchorNeedle) {
+	const patternLength = pattern.length;
+	const scanLength = endIndex - startIndex;
+	if (scanLength < patternLength) return -1;
+	const maxAnchor = endIndex - (patternLength - anchorIndex);
+	if (scanLength >= MIN_BUFFER_SCAN_BYTES && endIndex <= MAX_BUFFER_INDEX_OF_OFFSET) {
+		const haystack = endIndex === value.length ? value : value.subarray(0, endIndex);
+		const needle = anchorNeedle ?? (anchorIndex === 0 ? pattern : pattern.subarray(anchorIndex));
+		let anchor = Buffer$1.prototype.indexOf.call(haystack, needle, startIndex + anchorIndex);
+		while (anchor >= 0 && anchor <= maxAnchor) {
+			const candidate = anchor - anchorIndex;
+			let patternIndex = 0;
+			while (patternIndex < patternLength && value[candidate + patternIndex] === pattern[patternIndex]) patternIndex++;
+			if (patternIndex === patternLength) return candidate;
+			anchor = Buffer$1.prototype.indexOf.call(haystack, needle, anchor + 1);
+		}
+		return -1;
+	}
+	const anchorByte = pattern[anchorIndex];
+	for (let anchor = startIndex + anchorIndex; anchor <= maxAnchor; anchor++) {
+		if (value[anchor] !== anchorByte) continue;
 		const candidate = anchor - anchorIndex;
-		if (candidate + pattern.length > value.length) return -1;
 		let patternIndex = 0;
-		while (patternIndex < pattern.length && value[candidate + patternIndex] === pattern[patternIndex]) patternIndex++;
-		if (patternIndex === pattern.length) return candidate;
-		anchor = value.indexOf(pattern[anchorIndex], anchor + 1);
+		while (patternIndex < patternLength && value[candidate + patternIndex] === pattern[patternIndex]) patternIndex++;
+		if (patternIndex === patternLength) return candidate;
 	}
 	return -1;
+}
+var prefixTailMaxLengths = /* @__PURE__ */ new WeakMap();
+function getPrefixTailMaxLengths(pattern) {
+	let table = prefixTailMaxLengths.get(pattern);
+	if (!table) {
+		table = /* @__PURE__ */ new Uint32Array(256);
+		for (let index = 0; index < pattern.length - 1; index++) table[pattern[index]] = index + 1;
+		prefixTailMaxLengths.set(pattern, table);
+	}
+	return table;
 }
 /**
 * Find the longest suffix that can become the fixed sequence in the next
 * chunk. The returned index starts that suffix.
 */
-function getExactBytesPrefixAtEnd(value, pattern, startIndex = 0) {
-	candidate: for (let length = Math.min(pattern.length - 1, value.length - startIndex); length > 0; length--) {
-		const candidateStart = value.length - length;
-		for (let index = 0; index < length; index++) if (value[candidateStart + index] !== pattern[index]) continue candidate;
-		return candidateStart;
+function getExactBytesPrefixAtEnd(value, pattern, startIndex = 0, endIndex = value.length) {
+	let maxLength = Math.min(pattern.length - 1, endIndex - startIndex);
+	if (maxLength <= 0) return;
+	const lastByte = value[endIndex - 1];
+	const maxMatchingLength = getPrefixTailMaxLengths(pattern)[lastByte];
+	if (maxMatchingLength === 0) return;
+	if (maxMatchingLength < maxLength) maxLength = maxMatchingLength;
+	const firstByte = pattern[0];
+	for (let candidateStart = endIndex - maxLength; candidateStart < endIndex; candidateStart++) {
+		const length = endIndex - candidateStart;
+		if (pattern[length - 1] !== lastByte || value[candidateStart] !== firstByte) continue;
+		let index = 1;
+		while (index < length && value[candidateStart + index] === pattern[index]) index++;
+		if (index === length) return candidateStart;
 	}
 }
 // node_modules/@tanstack/router-core/dist/esm/ssr/hydrationScripts.js
@@ -6468,9 +6584,8 @@ var SOURCE_SEPARATOR = ";";
 var MAX_INITIAL_SOURCE_CODE_UNITS = 16384;
 var MAX_BACKLOG_CODE_UNITS = 16777216;
 var MAX_BACKLOG_SOURCES = 4096;
-var MIN_OUTPUT_BYTES = 256;
-var MAX_DIRECT_CODE_UNITS = 16384;
 var MAX_HYDRATION_OUTPUT_CHUNK_BYTES = 65536;
+var MAX_DIRECT_CODE_UNITS = Math.floor(MAX_HYDRATION_OUTPUT_CHUNK_BYTES / 3);
 var MAX_DYNAMIC_RECORD_CODE_UNITS = MAX_HYDRATION_OUTPUT_CHUNK_BYTES;
 var STREAM_PART_ATTRIBUTE = "data-tsr-stream-part";
 var INITIAL_CLEANUP_SOURCE = `{let s=document.currentScript,p;while((p=s.previousElementSibling)&&p.hasAttribute('${STREAM_PART_ATTRIBUTE}'))p.remove();s.remove()}`;
@@ -6480,9 +6595,11 @@ var HYDRATION_SCRIPT_BOUNDARY_SOURCE = "document.currentScript.remove();/*$tsr-s
 var HYDRATION_SCRIPT_BOUNDARY_SUFFIX = ";/*$tsr-stream-boundary*/<\/script>";
 var HYDRATION_SCRIPT_BOUNDARY_ANCHOR_INDEX = HYDRATION_SCRIPT_BOUNDARY_SUFFIX.lastIndexOf("*");
 var HYDRATION_SCRIPT_BOUNDARY_BYTES = encoder.encode(HYDRATION_SCRIPT_BOUNDARY_SUFFIX);
+var HYDRATION_SCRIPT_BOUNDARY_ANCHOR_NEEDLE = Buffer$1.from(HYDRATION_SCRIPT_BOUNDARY_SUFFIX.slice(HYDRATION_SCRIPT_BOUNDARY_ANCHOR_INDEX, HYDRATION_SCRIPT_BOUNDARY_ANCHOR_INDEX + 3));
 var ROUTER_PREFIX = GLOBAL_TSR + ".router=";
 var PROMISE_PREFIX = GLOBAL_TSR + ".p(()=>";
-var DEFAULT_INITIAL_SOURCES = [getCrossReferenceHeader("tsr"), tsrScript_default];
+var CROSS_REFERENCE_HEADER = getCrossReferenceHeader("tsr");
+var INITIAL_CODE_UNITS = CROSS_REFERENCE_HEADER.length + tsrScript_default.length;
 var HydrationScriptOutputState = {
 	Waiting: 0,
 	Ready: 1,
@@ -6493,7 +6610,7 @@ var HydrationScriptOutputState = {
 function escapeAttribute(value) {
 	return value.replace(/[&"'<>]/g, (char) => `&#${char.charCodeAt(0)};`);
 }
-function createInitialTags(sources, nonce) {
+function createInitialTags(sources, nonce, includeBoundary) {
 	const before = [];
 	for (const source of sources) {
 		if (!source) continue;
@@ -6521,19 +6638,19 @@ function createInitialTags(sources, nonce) {
 			children: INITIAL_CLEANUP_SOURCE
 		});
 	}
-	return {
+	return includeBoundary ? {
 		before,
 		boundary: {
 			tag: "script",
 			attrs: { nonce },
 			children: HYDRATION_SCRIPT_BOUNDARY_SOURCE
 		}
-	};
+	} : { before };
 }
 var HydrationScriptsOwner = class {
 	constructor(nonce, initialSources) {
 		this.nonce = nonce;
-		this.queuedSources = [];
+		this.queuedSources = void 0;
 		this.queuedSourceHead = 0;
 		this.initialTaken = false;
 		this.barrierLifted = false;
@@ -6545,14 +6662,26 @@ var HydrationScriptsOwner = class {
 		this.closingSegmentIndex = 0;
 		this.source = "";
 		this.sourceOffset = 0;
-		this.outputCapacity = MIN_OUTPUT_BYTES;
+		this.outputCapacity = 0;
 		this.outputState = HydrationScriptOutputState.Waiting;
 		this.takeInitialHydrationScriptTags = this.takeInitialHydrationScriptTags.bind(this);
-		const seedSources = initialSources ?? DEFAULT_INITIAL_SOURCES;
-		for (const seedSource of seedSources) {
+		if (!initialSources) {
+			this.retainedSources = 2;
+			this.regularCodeUnits = INITIAL_CODE_UNITS;
+			return;
+		}
+		this.queuedSources = [];
+		for (const seedSource of initialSources) {
 			if (!this.account(seedSource)) break;
 			this.queuedSources.push(seedSource);
 		}
+	}
+	get sources() {
+		if (!this.queuedSources) {
+			this.queuedSources = [];
+			this.queuedSources.push(CROSS_REFERENCE_HEADER, tsrScript_default);
+		}
+		return this.queuedSources;
 	}
 	get state() {
 		return this.outputState;
@@ -6581,23 +6710,22 @@ var HydrationScriptsOwner = class {
 		}
 	}
 	queueIsEmpty() {
-		return this.queuedSourceHead === this.queuedSources.length;
+		return this.queuedSourceHead === this.queuedSources?.length;
 	}
 	clearQueue() {
 		this.queuedSources = [];
 		this.queuedSourceHead = 0;
 	}
 	dropBufferedOutput() {
-		this.clearQueue();
+		this.queuedSources = void 0;
+		this.queuedSourceHead = 0;
 		this.active = void 0;
-		this.retainedSources = 0;
-		this.regularCodeUnits = 0;
-		this.hasOversizedSource = false;
+		this.resetAccounting();
 		this.segmentIndex = 0;
 		this.closingSegmentIndex = 0;
 		this.source = "";
 		this.sourceOffset = 0;
-		this.outputCapacity = MIN_OUTPUT_BYTES;
+		this.outputCapacity = 0;
 		this.opening = void 0;
 	}
 	fail(reason) {
@@ -6627,6 +6755,11 @@ var HydrationScriptsOwner = class {
 		if (part.length > MAX_BACKLOG_CODE_UNITS) this.hasOversizedSource = false;
 		else this.regularCodeUnits -= part.length;
 	}
+	resetAccounting() {
+		this.retainedSources = 0;
+		this.regularCodeUnits = 0;
+		this.hasOversizedSource = false;
+	}
 	releaseAccounting(batch) {
 		for (const part of batch) if (part !== void 0) this.releaseSource(part);
 	}
@@ -6642,30 +6775,28 @@ var HydrationScriptsOwner = class {
 	pushSource(nextSource) {
 		if (!this.producerCanWrite()) return false;
 		if (this.account(nextSource)) {
-			this.queuedSources.push(nextSource);
+			this.sources.push(nextSource);
 			if (this.initialTaken) this.refresh();
 		} else return false;
 		return this.producerCanWrite();
 	}
-	takeQueuedBatch(batchLength) {
-		if (this.queuedSourceHead === 0 && batchLength === this.queuedSources.length) {
-			const batch = this.queuedSources;
+	takeQueuedBatch(sources, batchLength) {
+		if (this.queuedSourceHead === 0 && batchLength === sources.length) {
 			this.clearQueue();
-			return batch;
+			return sources;
 		}
 		const end = this.queuedSourceHead + batchLength;
-		const batch = this.queuedSources.slice(this.queuedSourceHead, end);
-		for (let index = this.queuedSourceHead; index < end; index++) this.queuedSources[index] = void 0;
+		const batch = sources.slice(this.queuedSourceHead, end);
+		for (let index = this.queuedSourceHead; index < end; index++) sources[index] = void 0;
 		this.queuedSourceHead = end;
 		if (this.queueIsEmpty()) this.clearQueue();
-		else if (this.queuedSourceHead >= 1024 && this.queuedSourceHead >= this.queuedSources.length - this.queuedSourceHead) {
-			this.queuedSources = this.queuedSources.slice(this.queuedSourceHead);
+		else if (this.queuedSourceHead >= 1024 && this.queuedSourceHead >= sources.length - this.queuedSourceHead) {
+			this.queuedSources = sources.slice(this.queuedSourceHead);
 			this.queuedSourceHead = 0;
 		}
 		return batch;
 	}
-	release(batch) {
-		this.releaseAccounting(batch);
+	release() {
 		this.active = void 0;
 		this.source = "";
 		this.sourceOffset = 0;
@@ -6688,7 +6819,7 @@ var HydrationScriptsOwner = class {
 			const partIndex = this.segmentIndex - 1 >> 1;
 			this.source = this.segmentIndex % 2 === 1 ? batch[partIndex] : SOURCE_SEPARATOR;
 		} else if (this.segmentIndex === this.closingSegmentIndex) this.source = DYNAMIC_CLOSE_SOURCE;
-		else this.release(batch);
+		else this.release();
 		this.sourceOffset = 0;
 	}
 	pullActive() {
@@ -6696,7 +6827,10 @@ var HydrationScriptsOwner = class {
 		let offset = 0;
 		while (this.active) if (this.sourceOffset === this.source.length) this.advanceSource();
 		else if (offset === bytes.length) break;
-		else {
+		else if (this.source === SOURCE_SEPARATOR) {
+			bytes[offset++] = SOURCE_SEPARATOR.charCodeAt(0);
+			this.advanceSource();
+		} else {
 			const result = encodeIntoBoundedChunk(this.source, this.sourceOffset, bytes, offset);
 			if (result.read === 0) break;
 			this.sourceOffset += result.read;
@@ -6710,19 +6844,21 @@ var HydrationScriptsOwner = class {
 		const scriptOpening = this.opening ??= this.nonce ? `<script nonce="${escapeAttribute(this.nonce)}">` : "<script>";
 		let codeUnits = scriptOpening.length + 40;
 		let batchLength = 0;
-		for (let index = this.queuedSourceHead; index < this.queuedSources.length; index++) {
-			const part = this.queuedSources[index];
+		const sources = this.sources;
+		for (let index = this.queuedSourceHead; index < sources.length; index++) {
+			const part = sources[index];
 			const nextCodeUnits = codeUnits + 1 + part.length;
 			if (batchLength > 0 && nextCodeUnits > MAX_DYNAMIC_RECORD_CODE_UNITS) break;
 			codeUnits = nextCodeUnits;
 			batchLength++;
 			if (codeUnits > MAX_DYNAMIC_RECORD_CODE_UNITS) break;
 		}
-		const batch = this.takeQueuedBatch(batchLength);
+		const batch = this.takeQueuedBatch(sources, batchLength);
 		if (codeUnits <= MAX_DIRECT_CODE_UNITS) {
 			const joined = batch.length === 1 ? batch[0] : batch.join(SOURCE_SEPARATOR);
 			const bytes = encoder.encode(scriptOpening + joined + ";document.currentScript.remove()<\/script>");
-			this.release(batch);
+			this.releaseAccounting(batch);
+			this.release();
 			return bytes;
 		}
 		this.active = batch;
@@ -6730,7 +6866,7 @@ var HydrationScriptsOwner = class {
 		this.closingSegmentIndex = (batch.length << 1) + 1;
 		this.source = scriptOpening;
 		this.sourceOffset = 0;
-		this.outputCapacity = Math.max(MIN_OUTPUT_BYTES, Math.min(MAX_HYDRATION_OUTPUT_CHUNK_BYTES, codeUnits));
+		this.outputCapacity = Math.min(MAX_HYDRATION_OUTPUT_CHUNK_BYTES, codeUnits);
 		this.outputState = HydrationScriptOutputState.Active;
 		return this.pullActive();
 	}
@@ -6764,10 +6900,11 @@ var HydrationScriptsOwner = class {
 	}
 	takeInitialHydrationScriptTags() {
 		if (this.consumer === "cleaned" || this.outputState === HydrationScriptOutputState.Failed || this.initialTaken) return;
-		const sources = this.queuedSources;
-		const tags = createInitialTags(sources, this.nonce);
+		const sources = this.sources;
+		const tags = createInitialTags(sources, this.nonce, !this.producerDone);
 		this.initialTaken = true;
-		this.releaseAccounting(sources);
+		if (this.producerDone) this.barrierLifted = true;
+		this.resetAccounting();
 		sources.length = 0;
 		this.queuedSourceHead = 0;
 		this.refresh();
@@ -6783,7 +6920,7 @@ var HydrationScriptsOwner = class {
 	disableHydration() {
 		if (this.consumer === "cleaned" || this.outputState === HydrationScriptOutputState.Failed) return;
 		if (this.initialTaken || this.consumer !== void 0 || this.producerDone) invariant();
-		this.releaseAccounting(this.queuedSources);
+		this.resetAccounting();
 		this.clearQueue();
 		this.initialTaken = true;
 		this.barrierLifted = true;
@@ -6915,10 +7052,53 @@ function stripSsrResponseBody(result, reason) {
 function defineHandlerCallback(handler) {
 	return handler;
 }
+// node_modules/isbot/index.mjs
+var fullPattern = " daum[ /]| deusu/|(?:^|[^g])news(?!sapphire)|(?<! channel/|google/)google(?!(?:wv|app|/google| pixel| tv))|(?<! cu)bots?(?:\\b|_)|(?<!cam)scan|(?<!lib)http|-user/|24x7|;\\s\\w+;$|@[a-z][\\w-]+\\.|\\(\\)|\\.com\\b|\\b\\w+/1\\.0;|\\bbw/|\\bdlc\\b|\\bort/|\\bperl\\b|\\btime/|\\||^[<\\(;]|^[\\w \\.\\-\\(?:\\):%]+(?:/v?\\d+(?:\\.\\d+)?(?:\\.\\d{1,10})*?)?(?:,(?!\\d)|$)|^[\\w\\-]+/[\\w]+$|^[^ ]{50,}$|^\\d+\\b|^\\w*search\\b|^\\w+/[\\w\\(\\)]*$|^\\w+/\\d\\.\\d\\s\\([\\w@]+\\)$|^active|^ad muncher|^amaya|^apache/|^avsdevicesdk/|^azure|^biglotron|^blackbox exporter|^bot|^clamav[ /]|^claude-code/|^client/|^cobweb/|^codex|^custom|^ddg[_-]android|^discourse|^dispatch/\\d|^downcast/|^duckduckgo|^email|^exodusmovement|^facebook|^getright/|^gozilla/|^hobbit|^hotzonu|^hwcdn/|^igetter/|^jeode/|^jetty/|^jigsaw|^microsoft bits|^movabletype|^mozilla/\\d\\.\\d\\s[\\w\\.-]+$|^mozilla/\\d\\.\\d\\s\\((?:compatible;)?(?:\\s?[\\w\\d-.]+[\\s/]\\d+\\.\\d+)?\\)$|^navermailapp|^netsurf|^offline|^openai|^owler|^php|^postman|^ps_daily/|^python|^rank|^read|^reed|^remove\\.bg/|^rest|^rss|^snapchat|^sora |^space bison|^stape/|^svn|^swcd |^taringa|^thumbor/|^track|^w3c|^webbandit/|^webcopier|^wget|^whatsapp|^wordpress|^xenu link sleuth|^yahoo|^yandex|^zdm/\\d|^zoom marketplace/|abuse|advisor|agent\\b|analyzer|archive|ask jeeves/teoma|attracta|audit|bluecoat drtr|browsex|burpcollaborator|capture|catch|check\\b|checker|chrome-lighthouse|chromeframe|classifier|cloudflare|collapsify\\b|convertify|cookiehubverify/|crawl|cursor/|cypress/|dareboost|datanyze|dejaclick|detect|discovery|dmbrowser|download|exaleadcloudview|feed|firephp|foregenix|functionize|grab|hardenize\\b|headless|hotjar|httrack|hubspot marketing grader|ibisbrowser|infrawatch|insight|inspect|iplabel|java(?!;)|library|linkcheck|linktiger|mail\\.ru/|marketgoo/|measure|monitor\\b|neustar wpm|node\\b|nutch|offbyone|openvas|optimize|pageburst|pagespeed|parser|phantomjs|pingdom|playwright|powermarks|preview|productfinder|prospectingstudio|proxy|ptst[ /]\\d|radar|readable/|retriever|rexx;|rigor|rss\\b|scrape|securityheaders|selenium|server|silktide|sindup/|sogou|sparkler/|speedcurve|spider|splash|statuscake|supercleaner|synapse|synthetic|testlocally|tools|torrent|transcoder|url|validator|virtuoso|wappalyzer|watchtowr|webglance|webkit2png|whatcms/|xtate/";
+var naivePattern = /^[^a-z[]|-user|adbeat|agent|bot|crawl|get|http|lighthouse|partner|perl|php|preview|ptst|pyt|scan|script|search|spider|url|what/i;
+var pattern;
+function getPattern() {
+	if (pattern instanceof RegExp) return pattern;
+	try {
+		pattern = new RegExp(fullPattern, "i");
+	} catch (error) {
+		pattern = naivePattern;
+	}
+	return pattern;
+}
+var isNonEmptyString = (value) => typeof value === "string" && value !== "";
+function isBot(userAgent) {
+	return isNonEmptyString(userAgent) && getPattern().test(userAgent);
+}
+var isbot = isBot;
+// node_modules/@tanstack/router-core/dist/esm/ssr/streaming.js
+function defaultStreaming(request) {
+	return !isbot(request.headers.get("User-Agent"));
+}
+/** @private Direct renderers can be used without a request handler. */
+function shouldStreamRender(router, request) {
+	const ssr = router.serverSsr;
+	return ssr?._streamingReady ? ssr.shouldStream("render") : defaultStreaming(request);
+}
 // node_modules/@tanstack/router-core/dist/esm/ssr/transformStreamWithRouter.js
 var DEFAULT_SERIALIZATION_TIMEOUT_MS = 6e4;
-var MIN_APPLICATION_STRING_CHUNK_BYTES = 256;
 var MAX_APPLICATION_STRING_CHUNK_BYTES = 65536;
+var MAX_DIRECT_APPLICATION_STRING_CODE_UNITS = Math.floor(MAX_APPLICATION_STRING_CHUNK_BYTES / 3);
+function noop$1() {}
+function copyBytes(value, start = 0, end = value.length) {
+	const copy = new Uint8Array(end - start);
+	copy.set(start === 0 && end === value.length ? value : value.subarray(start, end));
+	return copy;
+}
+function isEmptyAppValue(value) {
+	return typeof value === "string" ? value.length === 0 : value.byteLength === 0;
+}
+function extendClosePrefix(value, index, matched) {
+	while (index < value.length && matched < DOCUMENT_CLOSE_BYTES.length) {
+		if (value[index++] !== DOCUMENT_CLOSE_BYTES[matched]) return 0;
+		matched++;
+	}
+	return matched;
+}
 var ApplicationPhase = {
 	BeforeBoundary: 0,
 	Merge: 1,
@@ -6951,7 +7131,7 @@ function finalizeSsrStream(kind, reason, controller, reader, serverSsr, onAbort)
 function getLifetimeMs(opts) {
 	return opts?.lifetimeMs ?? (opts?.timeoutMs ?? DEFAULT_SERIALIZATION_TIMEOUT_MS) * 2;
 }
-function createCleanupAbortError() {
+function createCleanupAbortError$1() {
 	const error = /* @__PURE__ */ new Error("SSR stream transform aborted by router SSR cleanup");
 	error.name = "AbortError";
 	return error;
@@ -7009,7 +7189,7 @@ function armStreamLifecycle(serverSsr, opts, isTerminal, terminate) {
 	});
 	if (signal) serverSsr.hydrationScripts.requestSignal = signal;
 	serverSsr.onCleanup(() => {
-		if (!isTerminal()) terminate("failure", createCleanupAbortError());
+		if (!isTerminal()) terminate("failure", createCleanupAbortError$1());
 	});
 	return disarm;
 }
@@ -7021,11 +7201,18 @@ function cleanupFailedStreamCreation(serverSsr, onAbort, error) {
 }
 function encodeStringSource(value, offset) {
 	const remaining = value.length - offset;
-	const capacity = Math.min(MAX_APPLICATION_STRING_CHUNK_BYTES, Math.max(MIN_APPLICATION_STRING_CHUNK_BYTES, Math.min(value.length, remaining * 3)));
-	const output = new Uint8Array(capacity);
+	if (remaining <= MAX_DIRECT_APPLICATION_STRING_CODE_UNITS) return {
+		bytes: encodeUtf8(offset === 0 ? value : value.slice(offset)),
+		read: remaining
+	};
+	const output = new Uint8Array(Math.min(MAX_APPLICATION_STRING_CHUNK_BYTES, value.length));
 	const { read, written } = encodeIntoBoundedChunk(value, offset, output);
+	if (written === output.length) return {
+		bytes: output,
+		read
+	};
 	return {
-		bytes: written === output.length ? output : output.subarray(0, written),
+		bytes: written * 2 < output.length ? output.slice(0, written) : output.subarray(0, written),
 		read
 	};
 }
@@ -7071,18 +7258,36 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 	const useRecordEndSafePoints = opts?.rendererSafePoint === "record-end";
 	let barrierMatcher;
 	let safePointMatcher;
-	let closeCarry;
-	let wakeResolve;
+	let closeCarryLength = 0;
+	let closeCarryAtRecordEnd = false;
+	let pendingPullResolve;
+	let wakePending = false;
+	let yieldAfterBarrier = false;
 	let disarmLifecycle = () => {};
-	function waitForWake() {
-		return new Promise((resolve) => {
-			wakeResolve = resolve;
-		});
+	function capturePullResolve(resolve) {
+		pendingPullResolve = resolve;
 	}
-	function wakePump() {
-		const resolve = wakeResolve;
-		wakeResolve = void 0;
-		resolve?.();
+	function parkPull() {
+		return new Promise(capturePullResolve);
+	}
+	function resolveParkedPull() {
+		const resolve = pendingPullResolve;
+		if (!resolve) return;
+		pendingPullResolve = void 0;
+		resolve();
+	}
+	function onHydrationWake() {
+		if (wakePending) finishParkedPull();
+	}
+	function finishParkedPull() {
+		wakePending = false;
+		if (!pendingPullResolve) return;
+		if (terminal) {
+			resolveParkedPull();
+			return;
+		}
+		if (applicationPhase === ApplicationPhase.PassThrough) pullPassThrough();
+		else pullMerge();
 	}
 	function enqueueAppBytes(value) {
 		if (value.length === 0) return false;
@@ -7092,13 +7297,24 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 	function finishAppChunk() {
 		appBytes = void 0;
 		documentCloseIndex = void 0;
-		if (appString === void 0 && useRecordEndSafePoints && closeCarry === void 0) insertionBoundary = true;
+		if (appString === void 0 && useRecordEndSafePoints && !closeCarryLength) insertionBoundary = true;
 	}
 	function emitAppRange(end, safePoint, finishCurrentChunk = end === appBytes.length) {
 		const value = appBytes;
-		const output = appOffset === 0 && end === value.length ? value : value.subarray(appOffset, end);
-		appOffset = end;
-		if (safePoint) insertionBoundary = true;
+		let output;
+		if (finishCurrentChunk) {
+			output = appOffset === 0 && end === value.length ? value : value.subarray(appOffset, end);
+			appOffset = end;
+		} else if (end - appOffset > value.length - end) {
+			output = value.subarray(appOffset, end);
+			appBytes = copyBytes(value, end);
+			if (documentCloseIndex !== void 0 && documentCloseIndex >= 0) documentCloseIndex = documentCloseIndex >= end ? documentCloseIndex - end : void 0;
+			appOffset = 0;
+		} else {
+			output = copyBytes(value, appOffset, end);
+			appOffset = end;
+		}
+		if (output.length > 0) insertionBoundary = safePoint;
 		if (finishCurrentChunk) finishAppChunk();
 		return enqueueAppBytes(output);
 	}
@@ -7110,21 +7326,37 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 		appOffset = 0;
 		if (appStringOffset === value.length) appString = void 0;
 	}
+	function getSafePointMatcher() {
+		return safePointMatcher ??= {
+			pattern: SCRIPT_CLOSE_BYTES,
+			anchorIndex: SCRIPT_CLOSE_ANCHOR_INDEX,
+			anchorNeedle: SCRIPT_CLOSE_ANCHOR_NEEDLE,
+			matched: 0
+		};
+	}
+	function enterPassThrough() {
+		applicationPhase = ApplicationPhase.PassThrough;
+		stopHydrationOutputListener?.();
+		stopHydrationOutputListener = void 0;
+	}
 	function processUntilBarrier() {
 		const value = appBytes;
 		if (!hydrationScripts.isInitialTaken()) return emitAppRange(value.length, false);
 		const matchEnd = advanceByteMatcher(barrierMatcher ??= {
 			pattern: HYDRATION_SCRIPT_BOUNDARY_BYTES,
 			anchorIndex: HYDRATION_SCRIPT_BOUNDARY_ANCHOR_INDEX,
+			anchorNeedle: HYDRATION_SCRIPT_BOUNDARY_ANCHOR_NEEDLE,
 			matched: 0
 		}, value, appOffset);
 		if (matchEnd === void 0) return emitAppRange(value.length, false);
 		applicationPhase = ApplicationPhase.Merge;
 		hydrationScripts.liftBarrier();
+		if (hydrationOutput.state === HydrationScriptOutputState.Waiting) yieldAfterBarrier = true;
 		return emitAppRange(matchEnd, true);
 	}
 	function enterHeldClose(consumed, prefix) {
 		appOffset = consumed;
+		documentCloseIndex = void 0;
 		applicationPhase = ApplicationPhase.HeldClose;
 		if (safePointMatcher) safePointMatcher.matched = 0;
 		insertionBoundary = true;
@@ -7133,87 +7365,95 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 	}
 	function holdDocumentClose(matchStart) {
 		const value = appBytes;
-		return enterHeldClose(matchStart + DOCUMENT_CLOSE_BYTES.length, matchStart === appOffset ? void 0 : value.subarray(appOffset, matchStart));
+		const consumed = matchStart + DOCUMENT_CLOSE_BYTES.length;
+		if (matchStart === appOffset) return enterHeldClose(consumed, void 0);
+		if (consumed === value.length) return enterHeldClose(consumed, value.subarray(appOffset, matchStart));
+		if (matchStart - appOffset > value.length - consumed) {
+			const prefix = value.subarray(appOffset, matchStart);
+			appBytes = copyBytes(value, consumed);
+			return enterHeldClose(0, prefix);
+		}
+		return enterHeldClose(consumed, copyBytes(value, appOffset, matchStart));
 	}
 	function processUntilSafePoint(endIndex) {
-		const matchEnd = findSafePointEnd(appBytes, appOffset, endIndex);
+		if (endIndex === appOffset) return false;
+		const matchEnd = advanceByteMatcher(getSafePointMatcher(), appBytes, appOffset, endIndex);
 		if (matchEnd === void 0) return false;
 		return emitAppRange(matchEnd, true);
 	}
-	function findSafePointEnd(value, startIndex, endIndex) {
-		const hydrationState = hydrationOutput.state;
-		if (endIndex === startIndex || hydrationState === HydrationScriptOutputState.Done) return;
-		const scanValue = endIndex === value.length ? value : value.subarray(0, endIndex);
-		const matcher = safePointMatcher ??= {
-			pattern: SCRIPT_CLOSE_BYTES,
-			anchorIndex: SCRIPT_CLOSE_ANCHOR_INDEX,
-			matched: 0
-		};
-		const waiting = hydrationState === HydrationScriptOutputState.Waiting;
-		const matchEnd = advanceByteMatcher(matcher, scanValue, startIndex, waiting);
-		if (matchEnd === void 0) return;
-		if (waiting) matcher.matched = 0;
-		return matchEnd;
+	function takeCloseCarry() {
+		const carry = DOCUMENT_CLOSE_BYTES.slice(0, closeCarryLength);
+		closeCarryLength = 0;
+		closeCarryAtRecordEnd = false;
+		return carry;
 	}
 	function processCloseCarry() {
 		const value = appBytes;
-		const carry = closeCarry;
-		const headLength = Math.min(value.length - appOffset, DOCUMENT_CLOSE_BYTES.length);
-		const combined = new Uint8Array(carry.length + headLength);
-		combined.set(carry);
-		combined.set(value.subarray(appOffset, appOffset + headLength), carry.length);
-		const matchStart = findExactBytes(combined, DOCUMENT_CLOSE_BYTES, 0, DOCUMENT_CLOSE_ANCHOR_INDEX);
-		const partial = matchStart < 0 ? getExactBytesPrefixAtEnd(combined, DOCUMENT_CLOSE_BYTES) : void 0;
-		const safeEnd = matchStart >= 0 ? matchStart : partial ?? combined.length;
-		if (useScriptCloseSafePoints) {
-			const safePointEnd = findSafePointEnd(combined, 0, safeEnd);
-			if (safePointEnd !== void 0) {
-				appOffset += safePointEnd - carry.length;
-				closeCarry = void 0;
-				insertionBoundary = true;
-				if (appOffset === value.length) finishAppChunk();
-				return enqueueAppBytes(combined.subarray(0, safePointEnd));
-			}
+		let prefixLength = 0;
+		let matched = extendClosePrefix(value, appOffset, closeCarryLength);
+		if (!matched && (closeCarryLength === 8 || closeCarryLength === 9)) {
+			prefixLength = 7;
+			matched = extendClosePrefix(value, appOffset, closeCarryLength - prefixLength);
 		}
-		if (matchStart >= 0) {
-			closeCarry = void 0;
-			return enterHeldClose(appOffset + matchStart + DOCUMENT_CLOSE_BYTES.length - carry.length, matchStart === 0 ? void 0 : combined.subarray(0, matchStart));
+		if (matched === DOCUMENT_CLOSE_BYTES.length) {
+			const consumed = appOffset + prefixLength + matched - closeCarryLength;
+			closeCarryLength = 0;
+			closeCarryAtRecordEnd = false;
+			return enterHeldClose(consumed, prefixLength ? DOCUMENT_CLOSE_BYTES.slice(0, prefixLength) : void 0);
 		}
-		closeCarry = partial === void 0 ? void 0 : combined.slice(partial);
-		appOffset += headLength;
-		return enqueueAppBytes(safeEnd === combined.length ? combined : combined.subarray(0, safeEnd));
+		if (matched) {
+			closeCarryLength = matched;
+			closeCarryAtRecordEnd = appString === void 0;
+			finishAppChunk();
+			if (!prefixLength) return false;
+			insertionBoundary = false;
+			if (safePointMatcher) safePointMatcher.matched = 0;
+			return enqueueAppBytes(DOCUMENT_CLOSE_BYTES.slice(0, prefixLength));
+		}
+		const atRecordEnd = closeCarryAtRecordEnd;
+		const carry = takeCloseCarry();
+		if (useScriptCloseSafePoints && hydrationOutput.state !== HydrationScriptOutputState.Done) {
+			const tailLength = carry.length - prefixLength;
+			getSafePointMatcher().matched = tailLength <= 2 ? tailLength : 0;
+		}
+		insertionBoundary = useRecordEndSafePoints && atRecordEnd;
+		return enqueueAppBytes(carry);
 	}
 	function processUntilDocumentClose() {
 		const value = appBytes;
-		if (closeCarry) {
-			if (processCloseCarry()) return true;
-			if (applicationPhase === ApplicationPhase.HeldClose) return false;
-			if (appOffset >= value.length) {
-				finishAppChunk();
-				return false;
-			}
-		}
-		const matchStart = documentCloseIndex ??= findExactBytes(value, DOCUMENT_CLOSE_BYTES, appOffset, DOCUMENT_CLOSE_ANCHOR_INDEX);
+		if (closeCarryLength) return processCloseCarry();
+		const matchStart = documentCloseIndex ??= findExactBytes(value, DOCUMENT_CLOSE_BYTES, opts?._documentCloseAtEnd ? Math.max(appOffset, value.length - DOCUMENT_CLOSE_BYTES.length) : appOffset, DOCUMENT_CLOSE_ANCHOR_INDEX, value.length, DOCUMENT_CLOSE_ANCHOR_NEEDLE);
+		const hydrationState = hydrationOutput.state;
+		const readyForScriptClose = useScriptCloseSafePoints && hydrationState === HydrationScriptOutputState.Ready;
 		if (matchStart >= 0) {
-			if (useScriptCloseSafePoints && processUntilSafePoint(matchStart)) return true;
+			if (readyForScriptClose && processUntilSafePoint(matchStart)) return true;
 			return holdDocumentClose(matchStart);
 		}
 		const partial = getExactBytesPrefixAtEnd(value, DOCUMENT_CLOSE_BYTES, appOffset);
 		const safeEnd = partial ?? value.length;
-		if (useScriptCloseSafePoints && processUntilSafePoint(safeEnd)) return true;
-		closeCarry = partial === void 0 ? void 0 : value.slice(partial);
-		return emitAppRange(safeEnd, false, true);
+		if (readyForScriptClose && processUntilSafePoint(safeEnd)) return true;
+		const endedAtScriptClose = useScriptCloseSafePoints && hydrationState === HydrationScriptOutputState.Waiting && advanceScriptCloseTail(getSafePointMatcher(), value, appOffset, safeEnd);
+		closeCarryLength = value.length - safeEnd;
+		closeCarryAtRecordEnd = partial !== void 0 && appString === void 0;
+		return emitAppRange(safeEnd, endedAtScriptClose, true);
 	}
 	function processAppChunk() {
 		if (appOffset >= appBytes.length) {
 			finishAppChunk();
 			return false;
 		}
-		insertionBoundary = false;
 		if (applicationPhase === ApplicationPhase.BeforeBoundary) return processUntilBarrier();
 		if (applicationPhase === ApplicationPhase.Merge) return processUntilDocumentClose();
 		const value = appBytes;
-		if (useScriptCloseSafePoints && processUntilSafePoint(value.length)) return true;
+		if (useScriptCloseSafePoints) {
+			const hydrationState = hydrationOutput.state;
+			if (hydrationState === HydrationScriptOutputState.Ready) {
+				if (processUntilSafePoint(value.length)) return true;
+			} else if (hydrationState === HydrationScriptOutputState.Waiting) {
+				const endedAtScriptClose = advanceScriptCloseTail(getSafePointMatcher(), value, appOffset, value.length);
+				return emitAppRange(value.length, endedAtScriptClose);
+			}
+		}
 		return emitAppRange(value.length, false);
 	}
 	function terminate(kind, reason) {
@@ -7226,31 +7466,41 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 		appBytes = void 0;
 		documentCloseIndex = void 0;
 		appString = void 0;
-		closeCarry = void 0;
-		wakePump();
+		closeCarryLength = 0;
+		closeCarryAtRecordEnd = false;
+		wakePending = false;
+		resolveParkedPull();
 		return finalizeSsrStream(kind, reason, controller, reader, serverSsr, opts?.onAbort);
+	}
+	function onPrefetchFulfilled(result) {
+		appReadPending = false;
+		if (terminal) return;
+		try {
+			if (result.done) acceptAppRead(result);
+			else if (isEmptyAppValue(result.value)) {
+				if (pendingPullResolve) startAppRead();
+				return;
+			} else settledAppRead = result;
+			if (pendingPullResolve) finishParkedPull();
+		} catch (error) {
+			handlePumpError(error);
+		}
+	}
+	function onPrefetchRejected(error) {
+		appReadPending = false;
+		if (!terminal) handlePumpError(error);
 	}
 	function startAppRead() {
 		if (appReadPending || settledAppRead || terminal) return;
 		appReadPending = true;
-		reader.read().then((result) => {
-			appReadPending = false;
-			if (!terminal) {
-				if (result.done) acceptAppRead(result);
-				else settledAppRead = result;
-				wakePump();
-			}
-		}, (error) => {
-			appReadPending = false;
-			if (!terminal) handlePumpError(error);
-		});
+		reader.read().then(onPrefetchFulfilled, onPrefetchRejected);
 	}
 	function acceptAppRead(result) {
 		if (result.done) {
 			appDone = true;
-			insertionBoundary = closeCarry === void 0;
-			hydrationScripts.startSerializationTimeout(opts?.timeoutMs ?? DEFAULT_SERIALIZATION_TIMEOUT_MS);
+			insertionBoundary = !closeCarryLength;
 			serverSsr.setRenderFinished();
+			hydrationScripts.startSerializationTimeout(opts?.timeoutMs ?? DEFAULT_SERIALIZATION_TIMEOUT_MS);
 			return;
 		}
 		const value = result.value;
@@ -7258,43 +7508,55 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 			if (value.length === 0) return;
 			appString = value;
 			appStringOffset = 0;
-			insertionBoundary = false;
 			loadNextAppStringChunk();
 			return;
 		}
 		if (value.byteLength === 0) return;
 		appBytes = value;
 		appOffset = 0;
-		insertionBoundary = false;
 	}
-	async function loadNextAppChunk() {
-		if (appString !== void 0) {
-			loadNextAppStringChunk();
+	function onPassThroughRead(result) {
+		if (terminal) return;
+		try {
+			if (result.done) {
+				acceptAppRead(result);
+				terminate("complete");
+				return;
+			}
+			const value = result.value;
+			if (isEmptyAppValue(value)) {
+				const parked = parkPull();
+				startAppRead();
+				return parked;
+			}
+			if (typeof value === "string") {
+				appString = value;
+				appStringOffset = 0;
+				loadNextAppStringChunk();
+				return pullPassThrough();
+			}
+			controller.enqueue(value);
+			return;
+		} catch (error) {
+			handlePumpError(error);
 			return;
 		}
-		if (settledAppRead) {
-			const settled = settledAppRead;
-			settledAppRead = void 0;
-			acceptAppRead(settled);
-			return;
-		}
-		if (!(applicationPhase !== ApplicationPhase.BeforeBoundary && insertionBoundary && hydrationOutput.state !== HydrationScriptOutputState.Done) && !appReadPending) {
-			const result = await reader.read();
-			if (terminal) return;
-			acceptAppRead(result);
-			return;
-		}
-		const wake = waitForWake();
-		startAppRead();
-		await wake;
 	}
-	async function pumpPassThrough() {
+	function pullPassThrough() {
 		try {
 			for (;;) {
+				if (closeCarryLength) {
+					controller.enqueue(takeCloseCarry());
+					resolveParkedPull();
+					return;
+				}
 				if (appBytes) {
 					const remainder = appOffset === 0 ? appBytes : appBytes.subarray(appOffset);
 					appBytes = void 0;
-					if (enqueueAppBytes(remainder)) return;
+					if (enqueueAppBytes(remainder)) {
+						resolveParkedPull();
+						return;
+					}
 					continue;
 				}
 				if (appString !== void 0) {
@@ -7305,79 +7567,128 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 					terminate("complete");
 					return;
 				}
-				if (appReadPending) {
-					await waitForWake();
-					continue;
-				}
-				let result = settledAppRead;
-				if (result) settledAppRead = void 0;
-				else {
-					result = await reader.read();
-					if (terminal) return;
-				}
-				if (result.done || typeof result.value === "string") {
-					acceptAppRead(result);
-					continue;
-				}
-				if (result.value.byteLength > 0) {
-					controller.enqueue(result.value);
+				if (settledAppRead) {
+					const settled = settledAppRead;
+					settledAppRead = void 0;
+					const value = settled.value;
+					if (typeof value === "string") {
+						appString = value;
+						appStringOffset = 0;
+						loadNextAppStringChunk();
+						continue;
+					}
+					controller.enqueue(value);
+					resolveParkedPull();
 					return;
 				}
+				if (pendingPullResolve) {
+					startAppRead();
+					return;
+				}
+				if (appReadPending) return parkPull();
+				return reader.read().then(onPassThroughRead, handlePumpError);
 			}
 		} catch (error) {
 			handlePumpError(error);
+			return;
 		}
 	}
-	async function pump() {
+	function onDirectAppRead(result) {
+		if (terminal) return;
+		try {
+			if (!result.done && isEmptyAppValue(result.value)) {
+				const parked = parkPull();
+				startAppRead();
+				return parked;
+			}
+			acceptAppRead(result);
+			return pullMerge();
+		} catch (error) {
+			handlePumpError(error);
+			return;
+		}
+	}
+	function pullMerge() {
 		const output = hydrationOutput;
-		while (!terminal) {
-			const hydrationState = output.state;
-			if (hydrationState === HydrationScriptOutputState.Active) {
-				controller.enqueue(output.pullChunk());
-				return;
-			}
-			if (applicationPhase !== ApplicationPhase.BeforeBoundary && insertionBoundary && hydrationState === HydrationScriptOutputState.Ready) {
-				if (!appDone && !appBytes && appString === void 0) startAppRead();
-				controller.enqueue(output.pullChunk());
-				return;
-			}
-			if (applicationPhase === ApplicationPhase.Merge && hydrationState === HydrationScriptOutputState.Done && closeCarry === void 0 && hydrationScripts.reserveFastPath(output)) {
-				applicationPhase = ApplicationPhase.PassThrough;
-				stopHydrationOutputListener?.();
-				stopHydrationOutputListener = void 0;
-				return pumpPassThrough();
-			}
-			if (appBytes) {
-				if (processAppChunk()) return;
-				continue;
-			}
-			if (appDone) {
-				if (applicationPhase === ApplicationPhase.BeforeBoundary) {
-					hydrationScripts.skipInitialTake();
-					applicationPhase = ApplicationPhase.Merge;
-					insertionBoundary = true;
+		try {
+			while (!terminal) {
+				const hydrationState = output.state;
+				if (hydrationState === HydrationScriptOutputState.Active) {
+					controller.enqueue(output.pullChunk());
+					resolveParkedPull();
+					return;
+				}
+				if (applicationPhase !== ApplicationPhase.BeforeBoundary && insertionBoundary && hydrationState === HydrationScriptOutputState.Ready) {
+					controller.enqueue(output.pullChunk());
+					if (!appDone && !appBytes && appString === void 0) startAppRead();
+					resolveParkedPull();
+					return;
+				}
+				if (applicationPhase !== ApplicationPhase.HeldClose && hydrationState === HydrationScriptOutputState.Done && hydrationScripts.reserveFastPath(output)) {
+					enterPassThrough();
+					return pullPassThrough();
+				}
+				if (appBytes) {
+					if (processAppChunk()) {
+						if (yieldAfterBarrier) {
+							yieldAfterBarrier = false;
+							if (pendingPullResolve) {
+								const resolve = pendingPullResolve;
+								pendingPullResolve = void 0;
+								queueMicrotask(resolve);
+								return;
+							}
+							return Promise.resolve().then(noop$1);
+						}
+						resolveParkedPull();
+						return;
+					}
 					continue;
 				}
-				if (closeCarry) {
-					const carry = closeCarry;
-					closeCarry = void 0;
-					insertionBoundary = true;
-					if (enqueueAppBytes(carry)) return;
+				if (appString !== void 0) {
+					loadNextAppStringChunk();
 					continue;
 				}
-				if (hydrationState === HydrationScriptOutputState.Waiting) {
-					await waitForWake();
+				if (settledAppRead) {
+					const settled = settledAppRead;
+					settledAppRead = void 0;
+					acceptAppRead(settled);
 					continue;
 				}
-				if (applicationPhase === ApplicationPhase.HeldClose) {
-					controller.enqueue(DOCUMENT_CLOSE_BYTES.slice());
+				if (appDone) {
+					if (applicationPhase === ApplicationPhase.BeforeBoundary) {
+						hydrationScripts.skipInitialTake();
+						applicationPhase = ApplicationPhase.Merge;
+						insertionBoundary = true;
+						continue;
+					}
+					if (closeCarryLength) {
+						insertionBoundary = true;
+						controller.enqueue(takeCloseCarry());
+						resolveParkedPull();
+						return;
+					}
+					if (hydrationState === HydrationScriptOutputState.Waiting) return pendingPullResolve ? void 0 : parkPull();
+					if (applicationPhase === ApplicationPhase.HeldClose) {
+						controller.enqueue(DOCUMENT_CLOSE_BYTES.slice());
+						terminate("complete");
+						return;
+					}
 					terminate("complete");
 					return;
 				}
-				terminate("complete");
-				return;
+				const scriptsCanInterruptRead = applicationPhase !== ApplicationPhase.BeforeBoundary && insertionBoundary && hydrationState !== HydrationScriptOutputState.Done;
+				if (pendingPullResolve) {
+					startAppRead();
+					return;
+				}
+				if (!scriptsCanInterruptRead && !appReadPending) return reader.read().then(onDirectAppRead, handlePumpError);
+				const parked = parkPull();
+				startAppRead();
+				return parked;
 			}
-			await loadNextAppChunk();
+		} catch (error) {
+			handlePumpError(error);
 		}
 	}
 	function handlePumpError(error) {
@@ -7388,9 +7699,12 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 	const stream = new ReadableStream({
 		start(c) {
 			controller = c;
+			return opts?._rendererReady?.catch((error) => {
+				terminate("failure", error);
+			});
 		},
 		pull() {
-			return applicationPhase === ApplicationPhase.PassThrough ? pumpPassThrough() : pump().catch(handlePumpError);
+			return applicationPhase === ApplicationPhase.PassThrough ? pullPassThrough() : pullMerge();
 		},
 		cancel(reason) {
 			return terminate("cancel", reason);
@@ -7401,7 +7715,10 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 			terminate("failure", hydrationOutput.error);
 			return;
 		}
-		wakePump();
+		if (pendingPullResolve && !wakePending) {
+			wakePending = true;
+			queueMicrotask(onHydrationWake);
+		}
 	});
 	disarmLifecycle = armStreamLifecycle(serverSsr, opts, () => terminal, terminate);
 	return stream;
@@ -7417,34 +7734,13 @@ function makeMergeStream(serverSsr, reader, hydrationOutput, opts) {
 * LICENSE file in the root directory of this source tree.
 */
 var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var React = require_react();
-	var ReactDOM = require_react_dom();
-	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
-	var REACT_PORTAL_TYPE = Symbol.for("react.portal");
-	var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
-	var REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode");
-	var REACT_PROFILER_TYPE = Symbol.for("react.profiler");
-	var REACT_CONSUMER_TYPE = Symbol.for("react.consumer");
-	var REACT_CONTEXT_TYPE = Symbol.for("react.context");
-	var REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
-	var REACT_SUSPENSE_TYPE = Symbol.for("react.suspense");
-	var REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list");
-	var REACT_MEMO_TYPE = Symbol.for("react.memo");
-	var REACT_LAZY_TYPE = Symbol.for("react.lazy");
-	var REACT_SCOPE_TYPE = Symbol.for("react.scope");
-	var REACT_ACTIVITY_TYPE = Symbol.for("react.activity");
-	var REACT_LEGACY_HIDDEN_TYPE = Symbol.for("react.legacy_hidden");
-	var REACT_MEMO_CACHE_SENTINEL = Symbol.for("react.memo_cache_sentinel");
-	var REACT_VIEW_TRANSITION_TYPE = Symbol.for("react.view_transition");
-	var REACT_RECOVERABLE_TYPE = Symbol.for("react.recoverable");
-	var MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
+	var React = require_react(), ReactDOM = require_react_dom(), REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy"), REACT_SCOPE_TYPE = Symbol.for("react.scope"), REACT_ACTIVITY_TYPE = Symbol.for("react.activity"), REACT_LEGACY_HIDDEN_TYPE = Symbol.for("react.legacy_hidden"), REACT_MEMO_CACHE_SENTINEL = Symbol.for("react.memo_cache_sentinel"), REACT_VIEW_TRANSITION_TYPE = Symbol.for("react.view_transition"), REACT_RECOVERABLE_TYPE = Symbol.for("react.recoverable"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
 	function getIteratorFn(maybeIterable) {
 		if (null === maybeIterable || "object" !== typeof maybeIterable) return null;
 		maybeIterable = MAYBE_ITERATOR_SYMBOL && maybeIterable[MAYBE_ITERATOR_SYMBOL] || maybeIterable["@@iterator"];
 		return "function" === typeof maybeIterable ? maybeIterable : null;
 	}
-	var REACT_OPTIMISTIC_KEY = Symbol.for("react.optimistic_key");
-	var isArrayImpl = Array.isArray;
+	var REACT_OPTIMISTIC_KEY = Symbol.for("react.optimistic_key"), isArrayImpl = Array.isArray;
 	function murmurhash3_32_gc(key, seed) {
 		var remainder = key.length & 3;
 		var bytes = key.length - remainder;
@@ -7473,11 +7769,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 		h1 = 0xc2b2ae35 * (h1 & 65535) + ((0xc2b2ae35 * (h1 >>> 16) & 65535) << 16) & 0xffffffff;
 		return (h1 ^ h1 >>> 16) >>> 0;
 	}
-	var assign = Object.assign;
-	var hasOwnProperty = Object.prototype.hasOwnProperty;
-	var VALID_ATTRIBUTE_NAME_REGEX = RegExp("^[:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD][:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$");
-	var illegalAttributeNameCache = {};
-	var validatedAttributeNameCache = {};
+	var assign = Object.assign, hasOwnProperty = Object.prototype.hasOwnProperty, VALID_ATTRIBUTE_NAME_REGEX = RegExp("^[:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD][:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$"), illegalAttributeNameCache = {}, validatedAttributeNameCache = {};
 	function isAttributeNameSafe(attributeName) {
 		if (hasOwnProperty.call(validatedAttributeNameCache, attributeName)) return !0;
 		if (hasOwnProperty.call(illegalAttributeNameCache, attributeName)) return !1;
@@ -7485,8 +7777,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 		illegalAttributeNameCache[attributeName] = !0;
 		return !1;
 	}
-	var unitlessNumbers = new Set("animationIterationCount aspectRatio borderImageOutset borderImageSlice borderImageWidth boxFlex boxFlexGroup boxOrdinalGroup columnCount columns flex flexGrow flexPositive flexShrink flexNegative flexOrder gridArea gridRow gridRowEnd gridRowSpan gridRowStart gridColumn gridColumnEnd gridColumnSpan gridColumnStart fontWeight lineClamp lineHeight opacity order orphans scale tabSize widows zIndex zoom fillOpacity floodOpacity stopOpacity strokeDasharray strokeDashoffset strokeMiterlimit strokeOpacity strokeWidth MozAnimationIterationCount MozBoxFlex MozBoxFlexGroup MozLineClamp msAnimationIterationCount msFlex msZoom msFlexGrow msFlexNegative msFlexOrder msFlexPositive msFlexShrink msGridColumn msGridColumnSpan msGridRow msGridRowSpan WebkitAnimationIterationCount WebkitBoxFlex WebKitBoxFlexGroup WebkitBoxOrdinalGroup WebkitColumnCount WebkitColumns WebkitFlex WebkitFlexGrow WebkitFlexPositive WebkitFlexShrink WebkitLineClamp".split(" "));
-	var aliases = /* @__PURE__ */ new Map([
+	var unitlessNumbers = new Set("animationIterationCount aspectRatio borderImageOutset borderImageSlice borderImageWidth boxFlex boxFlexGroup boxOrdinalGroup columnCount columns flex flexGrow flexPositive flexShrink flexNegative flexOrder gridArea gridRow gridRowEnd gridRowSpan gridRowStart gridColumn gridColumnEnd gridColumnSpan gridColumnStart fontWeight lineClamp lineHeight opacity order orphans scale tabSize widows zIndex zoom fillOpacity floodOpacity stopOpacity strokeDasharray strokeDashoffset strokeMiterlimit strokeOpacity strokeWidth MozAnimationIterationCount MozBoxFlex MozBoxFlexGroup MozLineClamp msAnimationIterationCount msFlex msZoom msFlexGrow msFlexNegative msFlexOrder msFlexPositive msFlexShrink msGridColumn msGridColumnSpan msGridRow msGridRowSpan WebkitAnimationIterationCount WebkitBoxFlex WebKitBoxFlexGroup WebkitBoxOrdinalGroup WebkitColumnCount WebkitColumns WebkitFlex WebkitFlexGrow WebkitFlexPositive WebkitFlexShrink WebkitLineClamp".split(" ")), aliases = /* @__PURE__ */ new Map([
 		["acceptCharset", "accept-charset"],
 		["htmlFor", "for"],
 		["httpEquiv", "http-equiv"],
@@ -7566,8 +7857,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 		["writingMode", "writing-mode"],
 		["xmlnsXlink", "xmlns:xlink"],
 		["xHeight", "x-height"]
-	]);
-	var matchHtmlRegExp = /["'&<>]/;
+	]), matchHtmlRegExp = /["'&<>]/;
 	function escapeTextForBrowser(text) {
 		if ("boolean" === typeof text || "number" === typeof text || "bigint" === typeof text) return "" + text;
 		text = "" + text;
@@ -7601,21 +7891,16 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 		}
 		return text;
 	}
-	var uppercasePattern = /([A-Z])/g;
-	var msPattern = /^ms-/;
-	var isJavaScriptProtocol = /^[\u0000-\u001F ]*j[\r\n\t]*a[\r\n\t]*v[\r\n\t]*a[\r\n\t]*s[\r\n\t]*c[\r\n\t]*r[\r\n\t]*i[\r\n\t]*p[\r\n\t]*t[\r\n\t]*:/i;
+	var uppercasePattern = /([A-Z])/g, msPattern = /^ms-/, isJavaScriptProtocol = /^[\u0000-\u001F ]*j[\r\n\t]*a[\r\n\t]*v[\r\n\t]*a[\r\n\t]*s[\r\n\t]*c[\r\n\t]*r[\r\n\t]*i[\r\n\t]*p[\r\n\t]*t[\r\n\t]*:/i;
 	function sanitizeURL(url) {
 		return isJavaScriptProtocol.test("" + url) ? "javascript:throw new Error('React has blocked a javascript: URL as a security precaution.')" : url;
 	}
-	var ReactSharedInternals = React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
-	var ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
-	var sharedNotPendingObject = {
+	var ReactSharedInternals = React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, sharedNotPendingObject = {
 		pending: !1,
 		data: null,
 		method: null,
 		action: null
-	};
-	var previousDispatcher = ReactDOMSharedInternals.d;
+	}, previousDispatcher = ReactDOMSharedInternals.d;
 	ReactDOMSharedInternals.d = {
 		f: previousDispatcher.f,
 		r: previousDispatcher.r,
@@ -7627,9 +7912,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 		S: preinitStyle,
 		M: preinitModuleScript
 	};
-	var PRELOAD_NO_CREDS = [];
-	var currentlyFlushingRenderState = null;
-	var scriptRegex = /(<\/|<)(s)(cript)/gi;
+	var PRELOAD_NO_CREDS = [], currentlyFlushingRenderState = null, scriptRegex = /(<\/|<)(s)(cript)/gi;
 	function scriptReplacer(match, prefix, s, suffix) {
 		return "" + prefix + ("s" === s ? "\\u0073" : "\\u0053") + suffix;
 	}
@@ -8049,8 +8332,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 		pushInnerHTML(target, innerHTML, tag);
 		return "string" === typeof tag ? (target.push(escapeTextForBrowser(tag)), null) : tag;
 	}
-	var VALID_TAG_REGEX = /^[a-zA-Z][a-zA-Z:_\.\-\d]*$/;
-	var validatedTagCache = /* @__PURE__ */ new Map();
+	var VALID_TAG_REGEX = /^[a-zA-Z][a-zA-Z:_\.\-\d]*$/, validatedTagCache = /* @__PURE__ */ new Map();
 	function startChunkForTag(tag) {
 		var tagStartChunk = validatedTagCache.get(tag);
 		if (void 0 === tagStartChunk) {
@@ -8707,8 +8989,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 			}
 		});
 	}
-	var currentlyRenderingBoundaryHasStylesToHoist = !1;
-	var destinationHasCapacity = !0;
+	var currentlyRenderingBoundaryHasStylesToHoist = !1, destinationHasCapacity = !0;
 	function flushStyleTagsLateForBoundary(styleQueue) {
 		var rules = styleQueue.rules, hrefs = styleQueue.hrefs, i = 0;
 		if (hrefs.length) {
@@ -9201,8 +9482,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 	function pushSegmentFinale(target, renderState, lastPushedText, textEmbedded) {
 		renderState.generateStaticMarkup || lastPushedText && textEmbedded && target.push("<!-- -->");
 	}
-	var bind = Function.prototype.bind;
-	var REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference");
+	var bind = Function.prototype.bind, REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference");
 	function getComponentNameFromType(type) {
 		if (null == type) return null;
 		if ("function" === typeof type) return type.$$typeof === REACT_CLIENT_REFERENCE ? null : type.displayName || type.name || null;
@@ -9235,8 +9515,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 		}
 		return null;
 	}
-	var emptyContextObject = {};
-	var currentActiveSnapshot = null;
+	var emptyContextObject = {}, currentActiveSnapshot = null;
 	function popToNearestCommonAncestor(prev, next) {
 		if (prev !== next) {
 			prev.context._currentValue2 = prev.parentValue;
@@ -9288,8 +9567,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 			inst.queue = [payload];
 		},
 		enqueueForceUpdate: function() {}
-	};
-	var emptyTreeContext = {
+	}, emptyTreeContext = {
 		id: 1,
 		overflow: ""
 	};
@@ -9320,9 +9598,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 			overflow: baseContext
 		};
 	}
-	var clz32 = Math.clz32 ? Math.clz32 : clz32Fallback;
-	var log = Math.log;
-	var LN2 = Math.LN2;
+	var clz32 = Math.clz32 ? Math.clz32 : clz32Fallback, log = Math.log, LN2 = Math.LN2;
 	function clz32Fallback(x) {
 		x >>>= 0;
 		return 0 === x ? 32 : 31 - (log(x) / LN2 | 0) | 0;
@@ -9370,20 +9646,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 	function is(x, y) {
 		return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
 	}
-	var objectIs = "function" === typeof Object.is ? Object.is : is;
-	var currentlyRenderingComponent = null;
-	var currentlyRenderingTask = null;
-	var currentlyRenderingRequest = null;
-	var currentlyRenderingKeyPath = null;
-	var firstWorkInProgressHook = null;
-	var workInProgressHook = null;
-	var isReRender = !1;
-	var didScheduleRenderPhaseUpdate = !1;
-	var localIdCounter = 0;
-	var actionStateCounter = 0;
-	var actionStateMatchingIndex = -1;
-	var thenableIndexCounter = 0;
-	var thenableState = null;
+	var objectIs = "function" === typeof Object.is ? Object.is : is, currentlyRenderingComponent = null, currentlyRenderingTask = null, currentlyRenderingRequest = null, currentlyRenderingKeyPath = null, firstWorkInProgressHook = null, workInProgressHook = null, isReRender = !1, didScheduleRenderPhaseUpdate = !1, localIdCounter = 0, actionStateCounter = 0, actionStateMatchingIndex = -1, thenableIndexCounter = 0, thenableState = null;
 	function createRecoverableError(recoverable) {
 		recoverable = recoverable._reason;
 		if ("function" === typeof recoverable) try {
@@ -9408,8 +9671,7 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 		} else fatalRecoverableError.stack = void 0;
 		return fatalRecoverableError;
 	}
-	var renderPhaseUpdates = null;
-	var numberOfReRenders = 0;
+	var renderPhaseUpdates = null, numberOfReRenders = 0;
 	function resolveCurrentlyRenderingComponent() {
 		if (null === currentlyRenderingComponent) throw Error("Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:\n1. You might have mismatching versions of React and the renderer (such as React DOM)\n2. You might be breaking the Rules of Hooks\n3. You might have more than one copy of React in the same app\nSee https://react.dev/link/invalid-hook-call for tips about how to debug and fix this problem.");
 		return currentlyRenderingComponent;
@@ -9638,18 +9900,14 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 		useEffectEvent: function() {
 			return throwOnUseEffectEventCall;
 		}
-	};
-	var currentResumableState = null;
-	var DefaultAsyncDispatcher = {
+	}, currentResumableState = null, DefaultAsyncDispatcher = {
 		getCacheForType: function() {
 			throw Error("Not implemented.");
 		},
 		cacheSignal: function() {
 			throw Error("Not implemented.");
 		}
-	};
-	var prefix;
-	var suffix;
+	}, prefix, suffix;
 	function describeBuiltInComponentFrame(name) {
 		if (void 0 === prefix) try {
 			throw Error();
@@ -11509,47 +11767,17 @@ var require_react_dom_server_legacy_node_production = /* @__PURE__ */ __commonJS
 * LICENSE file in the root directory of this source tree.
 */
 var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var util = (/* @__PURE__ */ __require())("util");
-	var crypto = (/* @__PURE__ */ __require())("crypto");
-	var async_hooks = (/* @__PURE__ */ __require())("async_hooks");
-	var React = require_react();
-	var ReactDOM = require_react_dom();
-	var stream = (/* @__PURE__ */ __require())("stream");
-	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
-	var REACT_PORTAL_TYPE = Symbol.for("react.portal");
-	var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
-	var REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode");
-	var REACT_PROFILER_TYPE = Symbol.for("react.profiler");
-	var REACT_CONSUMER_TYPE = Symbol.for("react.consumer");
-	var REACT_CONTEXT_TYPE = Symbol.for("react.context");
-	var REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
-	var REACT_SUSPENSE_TYPE = Symbol.for("react.suspense");
-	var REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list");
-	var REACT_MEMO_TYPE = Symbol.for("react.memo");
-	var REACT_LAZY_TYPE = Symbol.for("react.lazy");
-	var REACT_SCOPE_TYPE = Symbol.for("react.scope");
-	var REACT_ACTIVITY_TYPE = Symbol.for("react.activity");
-	var REACT_LEGACY_HIDDEN_TYPE = Symbol.for("react.legacy_hidden");
-	var REACT_MEMO_CACHE_SENTINEL = Symbol.for("react.memo_cache_sentinel");
-	var REACT_VIEW_TRANSITION_TYPE = Symbol.for("react.view_transition");
-	var REACT_RECOVERABLE_TYPE = Symbol.for("react.recoverable");
-	var MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
+	var util = (/* @__PURE__ */ __require())("util"), crypto = (/* @__PURE__ */ __require())("crypto"), async_hooks = (/* @__PURE__ */ __require())("async_hooks"), React = require_react(), ReactDOM = require_react_dom(), stream = (/* @__PURE__ */ __require())("stream"), REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy"), REACT_SCOPE_TYPE = Symbol.for("react.scope"), REACT_ACTIVITY_TYPE = Symbol.for("react.activity"), REACT_LEGACY_HIDDEN_TYPE = Symbol.for("react.legacy_hidden"), REACT_MEMO_CACHE_SENTINEL = Symbol.for("react.memo_cache_sentinel"), REACT_VIEW_TRANSITION_TYPE = Symbol.for("react.view_transition"), REACT_RECOVERABLE_TYPE = Symbol.for("react.recoverable"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
 	function getIteratorFn(maybeIterable) {
 		if (null === maybeIterable || "object" !== typeof maybeIterable) return null;
 		maybeIterable = MAYBE_ITERATOR_SYMBOL && maybeIterable[MAYBE_ITERATOR_SYMBOL] || maybeIterable["@@iterator"];
 		return "function" === typeof maybeIterable ? maybeIterable : null;
 	}
-	var REACT_OPTIMISTIC_KEY = Symbol.for("react.optimistic_key");
-	var isArrayImpl = Array.isArray;
-	var hasOwnProperty = Object.prototype.hasOwnProperty;
-	var supportsArrayBufferDetached = hasOwnProperty.call(ArrayBuffer.prototype, "detached");
-	var scheduleMicrotask = queueMicrotask;
+	var REACT_OPTIMISTIC_KEY = Symbol.for("react.optimistic_key"), isArrayImpl = Array.isArray, hasOwnProperty = Object.prototype.hasOwnProperty, supportsArrayBufferDetached = hasOwnProperty.call(ArrayBuffer.prototype, "detached"), scheduleMicrotask = queueMicrotask;
 	function flushBuffered(destination) {
 		"function" === typeof destination.flush && destination.flush();
 	}
-	var currentView = null;
-	var writtenBytes = 0;
-	var destinationHasCapacity$1 = !0;
+	var currentView = null, writtenBytes = 0, destinationHasCapacity$1 = !0;
 	function writeChunk(destination, chunk) {
 		if ("string" === typeof chunk) {
 			if (0 !== chunk.length) if (4096 < 3 * chunk.length) 0 < writtenBytes && (writeToDestination(destination, currentView.subarray(0, writtenBytes)), currentView = /* @__PURE__ */ new Uint8Array(4096), writtenBytes = 0), writeToDestination(destination, chunk);
@@ -11587,10 +11815,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 	function byteLengthOfChunk(chunk) {
 		return "string" === typeof chunk ? Buffer.byteLength(chunk, "utf8") : chunk.byteLength;
 	}
-	var assign = Object.assign;
-	var VALID_ATTRIBUTE_NAME_REGEX = RegExp("^[:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD][:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$");
-	var illegalAttributeNameCache = {};
-	var validatedAttributeNameCache = {};
+	var assign = Object.assign, VALID_ATTRIBUTE_NAME_REGEX = RegExp("^[:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD][:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$"), illegalAttributeNameCache = {}, validatedAttributeNameCache = {};
 	function isAttributeNameSafe(attributeName) {
 		if (hasOwnProperty.call(validatedAttributeNameCache, attributeName)) return !0;
 		if (hasOwnProperty.call(illegalAttributeNameCache, attributeName)) return !1;
@@ -11598,8 +11823,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		illegalAttributeNameCache[attributeName] = !0;
 		return !1;
 	}
-	var unitlessNumbers = new Set("animationIterationCount aspectRatio borderImageOutset borderImageSlice borderImageWidth boxFlex boxFlexGroup boxOrdinalGroup columnCount columns flex flexGrow flexPositive flexShrink flexNegative flexOrder gridArea gridRow gridRowEnd gridRowSpan gridRowStart gridColumn gridColumnEnd gridColumnSpan gridColumnStart fontWeight lineClamp lineHeight opacity order orphans scale tabSize widows zIndex zoom fillOpacity floodOpacity stopOpacity strokeDasharray strokeDashoffset strokeMiterlimit strokeOpacity strokeWidth MozAnimationIterationCount MozBoxFlex MozBoxFlexGroup MozLineClamp msAnimationIterationCount msFlex msZoom msFlexGrow msFlexNegative msFlexOrder msFlexPositive msFlexShrink msGridColumn msGridColumnSpan msGridRow msGridRowSpan WebkitAnimationIterationCount WebkitBoxFlex WebKitBoxFlexGroup WebkitBoxOrdinalGroup WebkitColumnCount WebkitColumns WebkitFlex WebkitFlexGrow WebkitFlexPositive WebkitFlexShrink WebkitLineClamp".split(" "));
-	var aliases = /* @__PURE__ */ new Map([
+	var unitlessNumbers = new Set("animationIterationCount aspectRatio borderImageOutset borderImageSlice borderImageWidth boxFlex boxFlexGroup boxOrdinalGroup columnCount columns flex flexGrow flexPositive flexShrink flexNegative flexOrder gridArea gridRow gridRowEnd gridRowSpan gridRowStart gridColumn gridColumnEnd gridColumnSpan gridColumnStart fontWeight lineClamp lineHeight opacity order orphans scale tabSize widows zIndex zoom fillOpacity floodOpacity stopOpacity strokeDasharray strokeDashoffset strokeMiterlimit strokeOpacity strokeWidth MozAnimationIterationCount MozBoxFlex MozBoxFlexGroup MozLineClamp msAnimationIterationCount msFlex msZoom msFlexGrow msFlexNegative msFlexOrder msFlexPositive msFlexShrink msGridColumn msGridColumnSpan msGridRow msGridRowSpan WebkitAnimationIterationCount WebkitBoxFlex WebKitBoxFlexGroup WebkitBoxOrdinalGroup WebkitColumnCount WebkitColumns WebkitFlex WebkitFlexGrow WebkitFlexPositive WebkitFlexShrink WebkitLineClamp".split(" ")), aliases = /* @__PURE__ */ new Map([
 		["acceptCharset", "accept-charset"],
 		["htmlFor", "for"],
 		["httpEquiv", "http-equiv"],
@@ -11679,8 +11903,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		["writingMode", "writing-mode"],
 		["xmlnsXlink", "xmlns:xlink"],
 		["xHeight", "x-height"]
-	]);
-	var matchHtmlRegExp = /["'&<>]/;
+	]), matchHtmlRegExp = /["'&<>]/;
 	function escapeTextForBrowser(text) {
 		if ("boolean" === typeof text || "number" === typeof text || "bigint" === typeof text) return "" + text;
 		text = "" + text;
@@ -11714,21 +11937,16 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		}
 		return text;
 	}
-	var uppercasePattern = /([A-Z])/g;
-	var msPattern = /^ms-/;
-	var isJavaScriptProtocol = /^[\u0000-\u001F ]*j[\r\n\t]*a[\r\n\t]*v[\r\n\t]*a[\r\n\t]*s[\r\n\t]*c[\r\n\t]*r[\r\n\t]*i[\r\n\t]*p[\r\n\t]*t[\r\n\t]*:/i;
+	var uppercasePattern = /([A-Z])/g, msPattern = /^ms-/, isJavaScriptProtocol = /^[\u0000-\u001F ]*j[\r\n\t]*a[\r\n\t]*v[\r\n\t]*a[\r\n\t]*s[\r\n\t]*c[\r\n\t]*r[\r\n\t]*i[\r\n\t]*p[\r\n\t]*t[\r\n\t]*:/i;
 	function sanitizeURL(url) {
 		return isJavaScriptProtocol.test("" + url) ? "javascript:throw new Error('React has blocked a javascript: URL as a security precaution.')" : url;
 	}
-	var ReactSharedInternals = React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
-	var ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
-	var sharedNotPendingObject = {
+	var ReactSharedInternals = React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, sharedNotPendingObject = {
 		pending: !1,
 		data: null,
 		method: null,
 		action: null
-	};
-	var previousDispatcher = ReactDOMSharedInternals.d;
+	}, previousDispatcher = ReactDOMSharedInternals.d;
 	ReactDOMSharedInternals.d = {
 		f: previousDispatcher.f,
 		r: previousDispatcher.r,
@@ -11740,24 +11958,13 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		S: preinitStyle,
 		M: preinitModuleScript
 	};
-	var PRELOAD_NO_CREDS = [];
-	var currentlyFlushingRenderState = null;
+	var PRELOAD_NO_CREDS = [], currentlyFlushingRenderState = null;
 	stringToPrecomputedChunk("\"></template>");
-	var startInlineScript = stringToPrecomputedChunk("<script");
-	var endInlineScript = stringToPrecomputedChunk("<\/script>");
-	var startScriptSrc = stringToPrecomputedChunk("<script src=\"");
-	var startModuleSrc = stringToPrecomputedChunk("<script type=\"module\" src=\"");
-	var scriptNonce = stringToPrecomputedChunk(" nonce=\"");
-	var scriptIntegirty = stringToPrecomputedChunk(" integrity=\"");
-	var scriptCrossOrigin = stringToPrecomputedChunk(" crossorigin=\"");
-	var endAsyncScript = stringToPrecomputedChunk(" async=\"\"><\/script>");
-	var startInlineStyle = stringToPrecomputedChunk("<style");
-	var scriptRegex = /(<\/|<)(s)(cript)/gi;
+	var startInlineScript = stringToPrecomputedChunk("<script"), endInlineScript = stringToPrecomputedChunk("<\/script>"), startScriptSrc = stringToPrecomputedChunk("<script src=\""), startModuleSrc = stringToPrecomputedChunk("<script type=\"module\" src=\""), scriptNonce = stringToPrecomputedChunk(" nonce=\""), scriptIntegirty = stringToPrecomputedChunk(" integrity=\""), scriptCrossOrigin = stringToPrecomputedChunk(" crossorigin=\""), endAsyncScript = stringToPrecomputedChunk(" async=\"\"><\/script>"), startInlineStyle = stringToPrecomputedChunk("<style"), scriptRegex = /(<\/|<)(s)(cript)/gi;
 	function scriptReplacer(match, prefix, s, suffix) {
 		return "" + prefix + ("s" === s ? "\\u0073" : "\\u0053") + suffix;
 	}
-	var importMapScriptStart = stringToPrecomputedChunk("<script type=\"importmap\">");
-	var importMapScriptEnd = stringToPrecomputedChunk("<\/script>");
+	var importMapScriptStart = stringToPrecomputedChunk("<script type=\"importmap\">"), importMapScriptEnd = stringToPrecomputedChunk("<\/script>");
 	function createRenderState(resumableState, nonce, externalRuntimeConfig, importMap, onHeaders, maxHeadersLength) {
 		externalRuntimeConfig = "string" === typeof nonce ? nonce : nonce && nonce.script;
 		var inlineScriptWithNonce = void 0 === externalRuntimeConfig ? startInlineScript : stringToPrecomputedChunk("<script nonce=\"" + escapeTextForBrowser(externalRuntimeConfig) + "\""), nonceStyle = "string" === typeof nonce ? void 0 : nonce && nonce.style, inlineStyleWithNonce = void 0 === nonceStyle ? startInlineStyle : stringToPrecomputedChunk("<style nonce=\"" + escapeTextForBrowser(nonceStyle) + "\""), idPrefix = resumableState.idPrefix, bootstrapChunks = [], bootstrapScriptContent = resumableState.bootstrapScriptContent, bootstrapScripts = resumableState.bootstrapScripts, bootstrapModules = resumableState.bootstrapModules;
@@ -11933,10 +12140,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		formatContext = formatContext.viewTransition;
 		null !== formatContext && ("auto" !== formatContext.name && (pushStringAttribute(target, "vt-name", 0 === formatContext.nameIdx ? formatContext.name : formatContext.name + "_" + formatContext.nameIdx), formatContext.nameIdx++), pushStringAttribute(target, "vt-update", formatContext.update), "none" !== formatContext.enter && pushStringAttribute(target, "vt-enter", formatContext.enter), "none" !== formatContext.exit && pushStringAttribute(target, "vt-exit", formatContext.exit), "none" !== formatContext.share && pushStringAttribute(target, "vt-share", formatContext.share));
 	}
-	var styleNameCache = /* @__PURE__ */ new Map();
-	var styleAttributeStart = stringToPrecomputedChunk(" style=\"");
-	var styleAssign = stringToPrecomputedChunk(":");
-	var styleSeparator = stringToPrecomputedChunk(";");
+	var styleNameCache = /* @__PURE__ */ new Map(), styleAttributeStart = stringToPrecomputedChunk(" style=\""), styleAssign = stringToPrecomputedChunk(":"), styleSeparator = stringToPrecomputedChunk(";");
 	function pushStyleAttribute(target, style) {
 		if ("object" !== typeof style) throw Error("The `style` prop expects a mapping from style properties to values, not a string. For example, style={{marginRight: spacing + 'em'}} when using JSX.");
 		var isFirst = !0, styleName;
@@ -11952,18 +12156,14 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		}
 		isFirst || target.push(attributeEnd);
 	}
-	var attributeSeparator = stringToPrecomputedChunk(" ");
-	var attributeAssign = stringToPrecomputedChunk("=\"");
-	var attributeEnd = stringToPrecomputedChunk("\"");
-	var attributeEmptyString = stringToPrecomputedChunk("=\"\"");
+	var attributeSeparator = stringToPrecomputedChunk(" "), attributeAssign = stringToPrecomputedChunk("=\""), attributeEnd = stringToPrecomputedChunk("\""), attributeEmptyString = stringToPrecomputedChunk("=\"\"");
 	function pushBooleanAttribute(target, name, value) {
 		value && "function" !== typeof value && "symbol" !== typeof value && target.push(attributeSeparator, name, attributeEmptyString);
 	}
 	function pushStringAttribute(target, name, value) {
 		"function" !== typeof value && "symbol" !== typeof value && "boolean" !== typeof value && target.push(attributeSeparator, name, attributeAssign, escapeTextForBrowser(value), attributeEnd);
 	}
-	var actionJavaScriptURL = stringToPrecomputedChunk(escapeTextForBrowser("javascript:throw new Error('React form unexpectedly submitted.')"));
-	var startHiddenInputChunk = stringToPrecomputedChunk("<input type=\"hidden\"");
+	var actionJavaScriptURL = stringToPrecomputedChunk(escapeTextForBrowser("javascript:throw new Error('React form unexpectedly submitted.')")), startHiddenInputChunk = stringToPrecomputedChunk("<input type=\"hidden\"");
 	function pushAdditionalFormField(value, key) {
 		this.push(startHiddenInputChunk);
 		validateAdditionalFormField(value);
@@ -12134,8 +12334,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 			}
 		}
 	}
-	var endOfStartTag = stringToPrecomputedChunk(">");
-	var endOfStartTagSelfClosing = stringToPrecomputedChunk("/>");
+	var endOfStartTag = stringToPrecomputedChunk(">"), endOfStartTagSelfClosing = stringToPrecomputedChunk("/>");
 	function pushInnerHTML(target, innerHTML, children) {
 		if (null != innerHTML) {
 			if (null != children) throw Error("Can only set one of `children` or `props.dangerouslySetInnerHTML`.");
@@ -12151,8 +12350,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		});
 		return content;
 	}
-	var selectedMarkerAttribute = stringToPrecomputedChunk(" selected=\"\"");
-	var formReplayingRuntimeScript = stringToPrecomputedChunk("addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});");
+	var selectedMarkerAttribute = stringToPrecomputedChunk(" selected=\"\""), formReplayingRuntimeScript = stringToPrecomputedChunk("addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});");
 	function injectFormReplayingRuntime(resumableState, renderState) {
 		if (0 === (resumableState.instructions & 16)) {
 			resumableState.instructions |= 16;
@@ -12160,8 +12358,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 			(preamble.htmlChunks || preamble.headChunks) && 0 === bootstrapChunks.length ? (bootstrapChunks.push(renderState.startInlineScript), pushCompletedShellIdAttribute(bootstrapChunks, resumableState), bootstrapChunks.push(endOfStartTag, formReplayingRuntimeScript, endInlineScript)) : bootstrapChunks.unshift(renderState.startInlineScript, endOfStartTag, formReplayingRuntimeScript, endInlineScript);
 		}
 	}
-	var formStateMarkerIsMatching = stringToPrecomputedChunk("<!--F!-->");
-	var formStateMarkerIsNotMatching = stringToPrecomputedChunk("<!--F-->");
+	var formStateMarkerIsMatching = stringToPrecomputedChunk("<!--F!-->"), formStateMarkerIsNotMatching = stringToPrecomputedChunk("<!--F-->");
 	function pushLinkImpl(target, props) {
 		target.push(startChunkForTag("link"));
 		for (var propKey in props) if (hasOwnProperty.call(props, propKey)) {
@@ -12215,9 +12412,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		target.push(endChunkForTag("title"));
 		return null;
 	}
-	var headPreambleContributionChunk = stringToPrecomputedChunk("<!--head-->");
-	var bodyPreambleContributionChunk = stringToPrecomputedChunk("<!--body-->");
-	var htmlPreambleContributionChunk = stringToPrecomputedChunk("<!--html-->");
+	var headPreambleContributionChunk = stringToPrecomputedChunk("<!--head-->"), bodyPreambleContributionChunk = stringToPrecomputedChunk("<!--body-->"), htmlPreambleContributionChunk = stringToPrecomputedChunk("<!--html-->");
 	function pushScriptImpl(target, props) {
 		target.push(startChunkForTag("script"));
 		var children = null, innerHTML = null, propKey;
@@ -12279,9 +12474,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		pushInnerHTML(target, innerHTML, tag);
 		return "string" === typeof tag ? (target.push(escapeTextForBrowser(tag)), null) : tag;
 	}
-	var leadingNewline = stringToPrecomputedChunk("\n");
-	var VALID_TAG_REGEX = /^[a-zA-Z][a-zA-Z:_\.\-\d]*$/;
-	var validatedTagCache = /* @__PURE__ */ new Map();
+	var leadingNewline = stringToPrecomputedChunk("\n"), VALID_TAG_REGEX = /^[a-zA-Z][a-zA-Z:_\.\-\d]*$/, validatedTagCache = /* @__PURE__ */ new Map();
 	function startChunkForTag(tag) {
 		var tagStartChunk = validatedTagCache.get(tag);
 		if (void 0 === tagStartChunk) {
@@ -12877,19 +13070,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		for (var i = 0; i < renderState.length - 1; i++) writeChunk(destination, renderState[i]);
 		return i < renderState.length ? (i = renderState[i], renderState.length = 0, writeChunkAndReturn(destination, i)) : !0;
 	}
-	var shellTimeRuntimeScript = stringToPrecomputedChunk("requestAnimationFrame(function(){$RT=performance.now()});");
-	var placeholder1 = stringToPrecomputedChunk("<template id=\"");
-	var placeholder2 = stringToPrecomputedChunk("\"></template>");
-	var startActivityBoundary = stringToPrecomputedChunk("<!--&-->");
-	var endActivityBoundary = stringToPrecomputedChunk("<!--/&-->");
-	var startCompletedSuspenseBoundary = stringToPrecomputedChunk("<!--$-->");
-	var startPendingSuspenseBoundary1 = stringToPrecomputedChunk("<!--$?--><template id=\"");
-	var startPendingSuspenseBoundary2 = stringToPrecomputedChunk("\"></template>");
-	var startClientRenderedSuspenseBoundary = stringToPrecomputedChunk("<!--$!-->");
-	var endSuspenseBoundary = stringToPrecomputedChunk("<!--/$-->");
-	var clientRenderedSuspenseBoundaryError1 = stringToPrecomputedChunk("<template");
-	var clientRenderedSuspenseBoundaryErrorAttrInterstitial = stringToPrecomputedChunk("\"");
-	var clientRenderedSuspenseBoundaryError1A = stringToPrecomputedChunk(" data-dgst=\"");
+	var shellTimeRuntimeScript = stringToPrecomputedChunk("requestAnimationFrame(function(){$RT=performance.now()});"), placeholder1 = stringToPrecomputedChunk("<template id=\""), placeholder2 = stringToPrecomputedChunk("\"></template>"), startActivityBoundary = stringToPrecomputedChunk("<!--&-->"), endActivityBoundary = stringToPrecomputedChunk("<!--/&-->"), startCompletedSuspenseBoundary = stringToPrecomputedChunk("<!--$-->"), startPendingSuspenseBoundary1 = stringToPrecomputedChunk("<!--$?--><template id=\""), startPendingSuspenseBoundary2 = stringToPrecomputedChunk("\"></template>"), startClientRenderedSuspenseBoundary = stringToPrecomputedChunk("<!--$!-->"), endSuspenseBoundary = stringToPrecomputedChunk("<!--/$-->"), clientRenderedSuspenseBoundaryError1 = stringToPrecomputedChunk("<template"), clientRenderedSuspenseBoundaryErrorAttrInterstitial = stringToPrecomputedChunk("\""), clientRenderedSuspenseBoundaryError1A = stringToPrecomputedChunk(" data-dgst=\"");
 	stringToPrecomputedChunk(" data-msg=\"");
 	stringToPrecomputedChunk(" data-stck=\"");
 	stringToPrecomputedChunk(" data-cstck=\"");
@@ -12901,27 +13082,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		writeChunk(destination, id.toString(16));
 		return writeChunkAndReturn(destination, startPendingSuspenseBoundary2);
 	}
-	var startSegmentHTML = stringToPrecomputedChunk("<div hidden id=\"");
-	var startSegmentHTML2 = stringToPrecomputedChunk("\">");
-	var endSegmentHTML = stringToPrecomputedChunk("</div>");
-	var startSegmentSVG = stringToPrecomputedChunk("<svg aria-hidden=\"true\" style=\"display:none\" id=\"");
-	var startSegmentSVG2 = stringToPrecomputedChunk("\">");
-	var endSegmentSVG = stringToPrecomputedChunk("</svg>");
-	var startSegmentMathML = stringToPrecomputedChunk("<math aria-hidden=\"true\" style=\"display:none\" id=\"");
-	var startSegmentMathML2 = stringToPrecomputedChunk("\">");
-	var endSegmentMathML = stringToPrecomputedChunk("</math>");
-	var startSegmentTable = stringToPrecomputedChunk("<table hidden id=\"");
-	var startSegmentTable2 = stringToPrecomputedChunk("\">");
-	var endSegmentTable = stringToPrecomputedChunk("</table>");
-	var startSegmentTableBody = stringToPrecomputedChunk("<table hidden><tbody id=\"");
-	var startSegmentTableBody2 = stringToPrecomputedChunk("\">");
-	var endSegmentTableBody = stringToPrecomputedChunk("</tbody></table>");
-	var startSegmentTableRow = stringToPrecomputedChunk("<table hidden><tr id=\"");
-	var startSegmentTableRow2 = stringToPrecomputedChunk("\">");
-	var endSegmentTableRow = stringToPrecomputedChunk("</tr></table>");
-	var startSegmentColGroup = stringToPrecomputedChunk("<table hidden><colgroup id=\"");
-	var startSegmentColGroup2 = stringToPrecomputedChunk("\">");
-	var endSegmentColGroup = stringToPrecomputedChunk("</colgroup></table>");
+	var startSegmentHTML = stringToPrecomputedChunk("<div hidden id=\""), startSegmentHTML2 = stringToPrecomputedChunk("\">"), endSegmentHTML = stringToPrecomputedChunk("</div>"), startSegmentSVG = stringToPrecomputedChunk("<svg aria-hidden=\"true\" style=\"display:none\" id=\""), startSegmentSVG2 = stringToPrecomputedChunk("\">"), endSegmentSVG = stringToPrecomputedChunk("</svg>"), startSegmentMathML = stringToPrecomputedChunk("<math aria-hidden=\"true\" style=\"display:none\" id=\""), startSegmentMathML2 = stringToPrecomputedChunk("\">"), endSegmentMathML = stringToPrecomputedChunk("</math>"), startSegmentTable = stringToPrecomputedChunk("<table hidden id=\""), startSegmentTable2 = stringToPrecomputedChunk("\">"), endSegmentTable = stringToPrecomputedChunk("</table>"), startSegmentTableBody = stringToPrecomputedChunk("<table hidden><tbody id=\""), startSegmentTableBody2 = stringToPrecomputedChunk("\">"), endSegmentTableBody = stringToPrecomputedChunk("</tbody></table>"), startSegmentTableRow = stringToPrecomputedChunk("<table hidden><tr id=\""), startSegmentTableRow2 = stringToPrecomputedChunk("\">"), endSegmentTableRow = stringToPrecomputedChunk("</tr></table>"), startSegmentColGroup = stringToPrecomputedChunk("<table hidden><colgroup id=\""), startSegmentColGroup2 = stringToPrecomputedChunk("\">"), endSegmentColGroup = stringToPrecomputedChunk("</colgroup></table>");
 	function writeStartSegment(destination, renderState, formatContext, id) {
 		switch (formatContext.insertionMode) {
 			case 0:
@@ -12952,31 +13113,15 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 			default: throw Error("Unknown insertion mode. This is a bug in React.");
 		}
 	}
-	var completeSegmentScript1Full = stringToPrecomputedChunk("$RS=function(a,b){a=document.getElementById(a);b=document.getElementById(b);for(a.parentNode.removeChild(a);a.firstChild;)b.parentNode.insertBefore(a.firstChild,b);b.parentNode.removeChild(b)};$RS(\"");
-	var completeSegmentScript1Partial = stringToPrecomputedChunk("$RS(\"");
-	var completeSegmentScript2 = stringToPrecomputedChunk("\",\"");
-	var completeSegmentScriptEnd = stringToPrecomputedChunk("\")<\/script>");
+	var completeSegmentScript1Full = stringToPrecomputedChunk("$RS=function(a,b){a=document.getElementById(a);b=document.getElementById(b);for(a.parentNode.removeChild(a);a.firstChild;)b.parentNode.insertBefore(a.firstChild,b);b.parentNode.removeChild(b)};$RS(\""), completeSegmentScript1Partial = stringToPrecomputedChunk("$RS(\""), completeSegmentScript2 = stringToPrecomputedChunk("\",\""), completeSegmentScriptEnd = stringToPrecomputedChunk("\")<\/script>");
 	stringToPrecomputedChunk("<template data-rsi=\"\" data-sid=\"");
 	stringToPrecomputedChunk("\" data-pid=\"");
-	var completeBoundaryScriptFunctionOnly = stringToPrecomputedChunk("$RB=[];$RV=function(a){$RT=performance.now();for(var b=0;b<a.length;b+=2){var c=a[b],e=a[b+1];null!==e.parentNode&&e.parentNode.removeChild(e);var f=c.parentNode;if(f){var g=c.previousSibling,h=0;do{if(c&&8===c.nodeType){var d=c.data;if(\"/$\"===d||\"/&\"===d)if(0===h)break;else h--;else\"$\"!==d&&\"$?\"!==d&&\"$~\"!==d&&\"$!\"!==d&&\"&\"!==d||h++}d=c.nextSibling;f.removeChild(c);c=d}while(c);for(;e.firstChild;)f.insertBefore(e.firstChild,c);g.data=\"$\";g._reactRetry&&requestAnimationFrame(g._reactRetry)}}a.length=0};\n$RC=function(a,b){if(b=document.getElementById(b))(a=document.getElementById(a))?(a.previousSibling.data=\"$~\",$RB.push(a,b),2===$RB.length&&(\"number\"!==typeof $RT?requestAnimationFrame($RV.bind(null,$RB)):(a=performance.now(),setTimeout($RV.bind(null,$RB),2300>a&&2E3<a?2300-a:$RT+300-a)))):b.parentNode.removeChild(b)};");
-	var completeBoundaryScript1Partial = stringToPrecomputedChunk("$RC(\"");
-	var completeBoundaryWithStylesScript1FullPartial = stringToPrecomputedChunk("$RM=new Map;$RR=function(n,w,p){function u(q){this._p=null;q()}for(var r=new Map,t=document,h,b,e=t.querySelectorAll(\"link[data-precedence],style[data-precedence]\"),v=[],k=0;b=e[k++];)\"not all\"===b.getAttribute(\"media\")?v.push(b):(\"LINK\"===b.tagName&&$RM.set(b.getAttribute(\"href\"),b),r.set(b.dataset.precedence,h=b));e=0;b=[];var l,a;for(k=!0;;){if(k){var f=p[e++];if(!f){k=!1;e=0;continue}var c=!1,m=0;var d=f[m++];if(a=$RM.get(d)){var g=a._p;c=!0}else{a=t.createElement(\"link\");a.href=d;a.rel=\n\"stylesheet\";for(a.dataset.precedence=l=f[m++];g=f[m++];)a.setAttribute(g,f[m++]);g=a._p=new Promise(function(q,x){a.onload=u.bind(a,q);a.onerror=u.bind(a,x)});$RM.set(d,a)}d=a.getAttribute(\"media\");!g||d&&!matchMedia(d).matches||b.push(g);if(c)continue}else{a=v[e++];if(!a)break;l=a.getAttribute(\"data-precedence\");a.removeAttribute(\"media\")}c=r.get(l)||h;c===h&&(h=a);r.set(l,a);c?c.parentNode.insertBefore(a,c.nextSibling):(c=t.head,c.insertBefore(a,c.firstChild))}if(p=document.getElementById(n))p.previousSibling.data=\n\"$~\";Promise.all(b).then($RC.bind(null,n,w),$RX.bind(null,n,\"CSS failed to load\"))};$RR(\"");
-	var completeBoundaryWithStylesScript1Partial = stringToPrecomputedChunk("$RR(\"");
-	var completeBoundaryScript2 = stringToPrecomputedChunk("\",\"");
-	var completeBoundaryScript3a = stringToPrecomputedChunk("\",");
-	var completeBoundaryScript3b = stringToPrecomputedChunk("\"");
-	var completeBoundaryScriptEnd = stringToPrecomputedChunk(")<\/script>");
+	var completeBoundaryScriptFunctionOnly = stringToPrecomputedChunk("$RB=[];$RV=function(a){$RT=performance.now();for(var b=0;b<a.length;b+=2){var c=a[b],e=a[b+1];null!==e.parentNode&&e.parentNode.removeChild(e);var f=c.parentNode;if(f){var g=c.previousSibling,h=0;do{if(c&&8===c.nodeType){var d=c.data;if(\"/$\"===d||\"/&\"===d)if(0===h)break;else h--;else\"$\"!==d&&\"$?\"!==d&&\"$~\"!==d&&\"$!\"!==d&&\"&\"!==d||h++}d=c.nextSibling;f.removeChild(c);c=d}while(c);for(;e.firstChild;)f.insertBefore(e.firstChild,c);g.data=\"$\";g._reactRetry&&requestAnimationFrame(g._reactRetry)}}a.length=0};\n$RC=function(a,b){if(b=document.getElementById(b))(a=document.getElementById(a))?(a.previousSibling.data=\"$~\",$RB.push(a,b),2===$RB.length&&(\"number\"!==typeof $RT?requestAnimationFrame($RV.bind(null,$RB)):(a=performance.now(),setTimeout($RV.bind(null,$RB),2300>a&&2E3<a?2300-a:$RT+300-a)))):b.parentNode.removeChild(b)};"), completeBoundaryScript1Partial = stringToPrecomputedChunk("$RC(\""), completeBoundaryWithStylesScript1FullPartial = stringToPrecomputedChunk("$RM=new Map;$RR=function(n,w,p){function u(q){this._p=null;q()}for(var r=new Map,t=document,h,b,e=t.querySelectorAll(\"link[data-precedence],style[data-precedence]\"),v=[],k=0;b=e[k++];)\"not all\"===b.getAttribute(\"media\")?v.push(b):(\"LINK\"===b.tagName&&$RM.set(b.getAttribute(\"href\"),b),r.set(b.dataset.precedence,h=b));e=0;b=[];var l,a;for(k=!0;;){if(k){var f=p[e++];if(!f){k=!1;e=0;continue}var c=!1,m=0;var d=f[m++];if(a=$RM.get(d)){var g=a._p;c=!0}else{a=t.createElement(\"link\");a.href=d;a.rel=\n\"stylesheet\";for(a.dataset.precedence=l=f[m++];g=f[m++];)a.setAttribute(g,f[m++]);g=a._p=new Promise(function(q,x){a.onload=u.bind(a,q);a.onerror=u.bind(a,x)});$RM.set(d,a)}d=a.getAttribute(\"media\");!g||d&&!matchMedia(d).matches||b.push(g);if(c)continue}else{a=v[e++];if(!a)break;l=a.getAttribute(\"data-precedence\");a.removeAttribute(\"media\")}c=r.get(l)||h;c===h&&(h=a);r.set(l,a);c?c.parentNode.insertBefore(a,c.nextSibling):(c=t.head,c.insertBefore(a,c.firstChild))}if(p=document.getElementById(n))p.previousSibling.data=\n\"$~\";Promise.all(b).then($RC.bind(null,n,w),$RX.bind(null,n,\"CSS failed to load\"))};$RR(\""), completeBoundaryWithStylesScript1Partial = stringToPrecomputedChunk("$RR(\""), completeBoundaryScript2 = stringToPrecomputedChunk("\",\""), completeBoundaryScript3a = stringToPrecomputedChunk("\","), completeBoundaryScript3b = stringToPrecomputedChunk("\""), completeBoundaryScriptEnd = stringToPrecomputedChunk(")<\/script>");
 	stringToPrecomputedChunk("<template data-rci=\"\" data-bid=\"");
 	stringToPrecomputedChunk("<template data-rri=\"\" data-bid=\"");
 	stringToPrecomputedChunk("\" data-sid=\"");
 	stringToPrecomputedChunk("\" data-sty=\"");
-	var clientRenderScriptFunctionOnly = stringToPrecomputedChunk("$RX=function(b,c,d,e,f){var a=document.getElementById(b);a&&(b=a.previousSibling,b.data=\"$!\",a=a.dataset,null!=c&&(a.dgst=c),d&&(a.msg=d),e&&(a.stck=e),f&&(a.cstck=f),b._reactRetry&&b._reactRetry())};");
-	var clientRenderScript1Full = stringToPrecomputedChunk("$RX=function(b,c,d,e,f){var a=document.getElementById(b);a&&(b=a.previousSibling,b.data=\"$!\",a=a.dataset,null!=c&&(a.dgst=c),d&&(a.msg=d),e&&(a.stck=e),f&&(a.cstck=f),b._reactRetry&&b._reactRetry())};;$RX(\"");
-	var clientRenderScript1Partial = stringToPrecomputedChunk("$RX(\"");
-	var clientRenderScript1A = stringToPrecomputedChunk("\"");
-	var clientRenderErrorScriptArgInterstitial = stringToPrecomputedChunk(",");
-	var clientRenderErrorScriptNull = stringToPrecomputedChunk("null");
-	var clientRenderScriptEnd = stringToPrecomputedChunk(")<\/script>");
+	var clientRenderScriptFunctionOnly = stringToPrecomputedChunk("$RX=function(b,c,d,e,f){var a=document.getElementById(b);a&&(b=a.previousSibling,b.data=\"$!\",a=a.dataset,null!=c&&(a.dgst=c),d&&(a.msg=d),e&&(a.stck=e),f&&(a.cstck=f),b._reactRetry&&b._reactRetry())};"), clientRenderScript1Full = stringToPrecomputedChunk("$RX=function(b,c,d,e,f){var a=document.getElementById(b);a&&(b=a.previousSibling,b.data=\"$!\",a=a.dataset,null!=c&&(a.dgst=c),d&&(a.msg=d),e&&(a.stck=e),f&&(a.cstck=f),b._reactRetry&&b._reactRetry())};;$RX(\""), clientRenderScript1Partial = stringToPrecomputedChunk("$RX(\""), clientRenderScript1A = stringToPrecomputedChunk("\""), clientRenderErrorScriptArgInterstitial = stringToPrecomputedChunk(","), clientRenderErrorScriptNull = stringToPrecomputedChunk("null"), clientRenderScriptEnd = stringToPrecomputedChunk(")<\/script>");
 	stringToPrecomputedChunk("<template data-rxi=\"\" data-bid=\"");
 	stringToPrecomputedChunk("\" data-dgst=\"");
 	stringToPrecomputedChunk("\" data-msg=\"");
@@ -13006,12 +13151,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 			}
 		});
 	}
-	var lateStyleTagResourceOpen1 = stringToPrecomputedChunk(" media=\"not all\" data-precedence=\"");
-	var lateStyleTagResourceOpen2 = stringToPrecomputedChunk("\" data-href=\"");
-	var lateStyleTagResourceOpen3 = stringToPrecomputedChunk("\">");
-	var lateStyleTagTemplateClose = stringToPrecomputedChunk("</style>");
-	var currentlyRenderingBoundaryHasStylesToHoist = !1;
-	var destinationHasCapacity = !0;
+	var lateStyleTagResourceOpen1 = stringToPrecomputedChunk(" media=\"not all\" data-precedence=\""), lateStyleTagResourceOpen2 = stringToPrecomputedChunk("\" data-href=\""), lateStyleTagResourceOpen3 = stringToPrecomputedChunk("\">"), lateStyleTagTemplateClose = stringToPrecomputedChunk("</style>"), currentlyRenderingBoundaryHasStylesToHoist = !1, destinationHasCapacity = !0;
 	function flushStyleTagsLateForBoundary(styleQueue) {
 		var rules = styleQueue.rules, hrefs = styleQueue.hrefs, i = 0;
 		if (hrefs.length) {
@@ -13052,11 +13192,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		stylesheetFlushingQueue.length = 0;
 		stylesheet.state = 2;
 	}
-	var styleTagResourceOpen1 = stringToPrecomputedChunk(" data-precedence=\"");
-	var styleTagResourceOpen2 = stringToPrecomputedChunk("\" data-href=\"");
-	var spaceSeparator = stringToPrecomputedChunk(" ");
-	var styleTagResourceOpen3 = stringToPrecomputedChunk("\">");
-	var styleTagResourceClose = stringToPrecomputedChunk("</style>");
+	var styleTagResourceOpen1 = stringToPrecomputedChunk(" data-precedence=\""), styleTagResourceOpen2 = stringToPrecomputedChunk("\" data-href=\""), spaceSeparator = stringToPrecomputedChunk(" "), styleTagResourceOpen3 = stringToPrecomputedChunk("\">"), styleTagResourceClose = stringToPrecomputedChunk("</style>");
 	function flushStylesInPreamble(styleQueue) {
 		var hasStylesheets = 0 < styleQueue.sheets.size;
 		styleQueue.sheets.forEach(flushStyleInPreamble, this);
@@ -13107,10 +13243,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 	function pushCompletedShellIdAttribute(target, resumableState) {
 		0 === (resumableState.instructions & 32) && (resumableState.instructions |= 32, target.push(completedShellIdAttributeStart, escapeTextForBrowser("_" + resumableState.idPrefix + "R_"), attributeEnd));
 	}
-	var arrayFirstOpenBracket = stringToPrecomputedChunk("[");
-	var arraySubsequentOpenBracket = stringToPrecomputedChunk(",[");
-	var arrayInterstitial = stringToPrecomputedChunk(",");
-	var arrayCloseBracket = stringToPrecomputedChunk("]");
+	var arrayFirstOpenBracket = stringToPrecomputedChunk("["), arraySubsequentOpenBracket = stringToPrecomputedChunk(",["), arrayInterstitial = stringToPrecomputedChunk(","), arrayCloseBracket = stringToPrecomputedChunk("]");
 	function writeStyleResourceDependenciesInJS(destination, hoistableState) {
 		writeChunk(destination, arrayFirstOpenBracket);
 		var nextArrayOpenBrackChunk = arrayFirstOpenBracket;
@@ -13423,9 +13556,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 	function hasSuspenseyContent(hoistableState, flushingInShell) {
 		return flushingInShell ? hoistableState.suspenseyImages : 0 < hoistableState.stylesheets.size || hoistableState.suspenseyImages;
 	}
-	var bind = Function.prototype.bind;
-	var requestStorage = new async_hooks.AsyncLocalStorage();
-	var REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference");
+	var bind = Function.prototype.bind, requestStorage = new async_hooks.AsyncLocalStorage(), REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference");
 	function getComponentNameFromType(type) {
 		if (null == type) return null;
 		if ("function" === typeof type) return type.$$typeof === REACT_CLIENT_REFERENCE ? null : type.displayName || type.name || null;
@@ -13458,8 +13589,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		}
 		return null;
 	}
-	var emptyContextObject = {};
-	var currentActiveSnapshot = null;
+	var emptyContextObject = {}, currentActiveSnapshot = null;
 	function popToNearestCommonAncestor(prev, next) {
 		if (prev !== next) {
 			prev.context._currentValue = prev.parentValue;
@@ -13511,8 +13641,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 			inst.queue = [payload];
 		},
 		enqueueForceUpdate: function() {}
-	};
-	var emptyTreeContext = {
+	}, emptyTreeContext = {
 		id: 1,
 		overflow: ""
 	};
@@ -13543,9 +13672,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 			overflow: baseContext
 		};
 	}
-	var clz32 = Math.clz32 ? Math.clz32 : clz32Fallback;
-	var log = Math.log;
-	var LN2 = Math.LN2;
+	var clz32 = Math.clz32 ? Math.clz32 : clz32Fallback, log = Math.log, LN2 = Math.LN2;
 	function clz32Fallback(x) {
 		x >>>= 0;
 		return 0 === x ? 32 : 31 - (log(x) / LN2 | 0) | 0;
@@ -13593,20 +13720,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 	function is(x, y) {
 		return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
 	}
-	var objectIs = "function" === typeof Object.is ? Object.is : is;
-	var currentlyRenderingComponent = null;
-	var currentlyRenderingTask = null;
-	var currentlyRenderingRequest = null;
-	var currentlyRenderingKeyPath = null;
-	var firstWorkInProgressHook = null;
-	var workInProgressHook = null;
-	var isReRender = !1;
-	var didScheduleRenderPhaseUpdate = !1;
-	var localIdCounter = 0;
-	var actionStateCounter = 0;
-	var actionStateMatchingIndex = -1;
-	var thenableIndexCounter = 0;
-	var thenableState = null;
+	var objectIs = "function" === typeof Object.is ? Object.is : is, currentlyRenderingComponent = null, currentlyRenderingTask = null, currentlyRenderingRequest = null, currentlyRenderingKeyPath = null, firstWorkInProgressHook = null, workInProgressHook = null, isReRender = !1, didScheduleRenderPhaseUpdate = !1, localIdCounter = 0, actionStateCounter = 0, actionStateMatchingIndex = -1, thenableIndexCounter = 0, thenableState = null;
 	function createRecoverableError(recoverable) {
 		recoverable = recoverable._reason;
 		if ("function" === typeof recoverable) try {
@@ -13631,8 +13745,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		} else fatalRecoverableError.stack = void 0;
 		return fatalRecoverableError;
 	}
-	var renderPhaseUpdates = null;
-	var numberOfReRenders = 0;
+	var renderPhaseUpdates = null, numberOfReRenders = 0;
 	function resolveCurrentlyRenderingComponent() {
 		if (null === currentlyRenderingComponent) throw Error("Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:\n1. You might have mismatching versions of React and the renderer (such as React DOM)\n2. You might be breaking the Rules of Hooks\n3. You might have more than one copy of React in the same app\nSee https://react.dev/link/invalid-hook-call for tips about how to debug and fix this problem.");
 		return currentlyRenderingComponent;
@@ -13864,9 +13977,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		useEffectEvent: function() {
 			return throwOnUseEffectEventCall;
 		}
-	};
-	var currentResumableState = null;
-	var DefaultAsyncDispatcher = {
+	}, currentResumableState = null, DefaultAsyncDispatcher = {
 		getCacheForType: function() {
 			throw Error("Not implemented.");
 		},
@@ -13879,8 +13990,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		for (var i = 0; i < structuredStackTrace.length; i++) error += "\n    at " + structuredStackTrace[i].toString();
 		return error;
 	}
-	var prefix;
-	var suffix;
+	var prefix, suffix;
 	function describeBuiltInComponentFrame(name) {
 		if (void 0 === prefix) try {
 			throw Error();
@@ -15541,8 +15651,7 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 		destination = writeChunkAndReturn(destination, completeSegmentScriptEnd);
 		return destination;
 	}
-	var flushingPartialBoundaries = !1;
-	var flushingShell = !1;
+	var flushingPartialBoundaries = !1, flushingShell = !1;
 	function flushCompletedQueues(request, destination) {
 		currentView = /* @__PURE__ */ new Uint8Array(4096);
 		writtenBytes = 0;
@@ -16095,10 +16204,9 @@ var require_react_dom_server_node_production = /* @__PURE__ */ __commonJSMin(((e
 	};
 	exports.version = "19.3.1";
 }));
-// node_modules/isbot/index.mjs
+// node_modules/@tanstack/react-router/dist/esm/ssr/renderRouterToStream.js
 var import_server_node = /* @__PURE__ */ __toESM((/* @__PURE__ */ __commonJSMin(((exports) => {
-	var l = require_react_dom_server_legacy_node_production();
-	var s = require_react_dom_server_node_production();
+	var l = require_react_dom_server_legacy_node_production(), s = require_react_dom_server_node_production();
 	exports.version = l.version;
 	exports.renderToString = l.renderToString;
 	exports.renderToStaticMarkup = l.renderToStaticMarkup;
@@ -16107,36 +16215,28 @@ var import_server_node = /* @__PURE__ */ __toESM((/* @__PURE__ */ __commonJSMin(
 	exports.resumeToPipeableStream = s.resumeToPipeableStream;
 	exports.resume = s.resume;
 })))(), 1);
-var fullPattern = " daum[ /]| deusu/|(?:^|[^g])news(?!sapphire)|(?<! channel/|google/)google(?!(?:wv|app|/google| pixel))|(?<! cu)bots?(?:\\b|_)|(?<!cam)scan|(?<!lib)http|-user/|24x7|;\\s\\w+;$|@[a-z][\\w-]+\\.|\\(\\)|\\.com\\b|\\b\\w+/1\\.0;|\\bbw/|\\bdlc\\b|\\bort/|\\bperl\\b|\\btime/|\\||^[<\\(;]|^[\\w \\.\\-\\(?:\\):%]+(?:/v?\\d+(?:\\.\\d+)?(?:\\.\\d{1,10})*?)?(?:,|$)|^[\\w\\-]+/[\\w]+$|^[^ ]{50,}$|^\\d+\\b|^\\w*search\\b|^\\w+/[\\w\\(\\)]*$|^\\w+/\\d\\.\\d\\s\\([\\w@]+\\)$|^active|^ad muncher|^amaya|^apache/|^avsdevicesdk/|^azure|^biglotron|^blackbox exporter|^bot|^clamav[ /]|^claude-code/|^client/|^cobweb/|^codex|^custom|^ddg[_-]android|^discourse|^dispatch/\\d|^downcast/|^duckduckgo|^email|^exodusmovement|^facebook|^getright/|^gozilla/|^hobbit|^hotzonu|^hwcdn/|^igetter/|^jeode/|^jetty/|^jigsaw|^microsoft bits|^movabletype|^mozilla/\\d\\.\\d\\s[\\w\\.-]+$|^mozilla/\\d\\.\\d\\s\\((?:compatible;)?(?:\\s?[\\w\\d-.]+[\\s/]\\d+\\.\\d+)?\\)$|^navermailapp|^netsurf|^offline|^openai|^owler|^php|^postman|^ps_daily/|^python|^rank|^read|^reed|^remove\\.bg/|^rest|^rss|^snapchat|^sora |^space bison|^stape/|^svn|^swcd |^taringa|^thumbor/|^track|^w3c|^webbandit/|^webcopier|^wget|^whatsapp|^wordpress|^xenu link sleuth|^yahoo|^yandex|^zdm/\\d|^zoom marketplace/|abuse|advisor|agent\\b|analyzer|archive|ask jeeves/teoma|attracta|audit|bluecoat drtr|browsex|burpcollaborator|capture|catch|check\\b|checker|chrome-lighthouse|chromeframe|classifier|cloudflare|collapsify\\b|convertify|cookiehubverify/|crawl|cursor/|cypress/|dareboost|datanyze|dejaclick|detect|discovery|dmbrowser|download|exaleadcloudview|feed|firephp|foregenix|functionize|grab|hardenize\\b|headless|hotjar|httrack|hubspot marketing grader|ibisbrowser|infrawatch|insight|inspect|iplabel|java(?!;)|library|linkcheck|linktiger|mail\\.ru/|marketgoo/|measure|monitor\\b|neustar wpm|node\\b|nutch|offbyone|openvas|optimize|pageburst|pagespeed|parser|phantomjs|pingdom|playwright|powermarks|preview|productfinder|prospectingstudio|proxy|ptst[ /]\\d|radar|readable/|retriever|rexx;|rigor|rss\\b|scrape|securityheaders|selenium|server|silktide|sindup/|sogou|sparkler/|speedcurve|spider|splash|statuscake|supercleaner|synapse|synthetic|testlocally|tools|torrent|transcoder|url|validator|virtuoso|wappalyzer|watchtowr|webglance|webkit2png|whatcms/|xtate/";
-var naivePattern = /bot|crawl|http|lighthouse|scan|search|spider/i;
-var pattern;
-function getPattern() {
-	if (pattern instanceof RegExp) return pattern;
-	try {
-		pattern = new RegExp(fullPattern, "i");
-	} catch (error) {
-		pattern = naivePattern;
-	}
-	return pattern;
+var documentCloseAtEnd = import_server_node.version?.startsWith("19.");
+var noop = () => {};
+function createCleanupAbortError() {
+	const error = /* @__PURE__ */ new Error("SSR stream transform aborted by router SSR cleanup");
+	error.name = "AbortError";
+	return error;
 }
-var isNonEmptyString = (value) => typeof value === "string" && value !== "";
-function isBot(userAgent) {
-	return isNonEmptyString(userAgent) && getPattern().test(userAgent);
-}
-var isbot = isBot;
-// node_modules/@tanstack/react-router/dist/esm/ssr/renderRouterToStream.js
 var renderRouterToStream = async ({ request, router, responseHeaders, children }) => {
 	const signal = request.signal;
 	if (signal.aborted) {
 		router.serverSsr?.cleanup();
 		throw signal.reason;
 	}
+	if (!router.serverSsr) throw new Error("Invariant failed: router.serverSsr is required");
 	let rendererTeardown = false;
-	const bot = isbot(request.headers.get("User-Agent"));
+	let installingTransform = false;
+	const progressive = shouldStreamRender(router, request);
 	const onError = (renderer) => (error, info) => {
-		if (!rendererTeardown && !signal.aborted) console.error(`Error in ${renderer}:`, error, info);
+		if (!rendererTeardown && !installingTransform && !signal.aborted) console.error(`Error in ${renderer}:`, error, info);
 	};
 	try {
+		let responseStream;
 		if (typeof import_server_node.renderToReadableStream === "function") {
 			const stream = await import_server_node.renderToReadableStream(children, {
 				signal,
@@ -16144,22 +16244,36 @@ var renderRouterToStream = async ({ request, router, responseHeaders, children }
 				progressiveChunkSize: Number.POSITIVE_INFINITY,
 				onError: onError("renderToReadableStream")
 			});
-			const rendererAbort = bot ? new AbortController() : void 0;
-			const responseStream = transformReadableStreamWithRouter(router, stream, {
-				rendererSafePoint: "script-close",
-				signal,
-				onAbort: (reason) => {
-					rendererTeardown = true;
-					rendererAbort?.abort(reason);
-				}
-			});
-			if (rendererAbort) await waitForReason(stream.allReady, rendererAbort.signal);
-			return createSsrStreamResponse(router, new Response(responseStream, {
-				status: getSsrStatus(router),
-				headers: responseHeaders
-			}));
-		}
-		if (typeof import_server_node.renderToPipeableStream === "function") {
+			const rendererAbort = progressive ? void 0 : new AbortController();
+			const ready = rendererAbort && waitForReason(stream.allReady, rendererAbort.signal);
+			try {
+				signal.throwIfAborted();
+				if (!router.serverSsr) throw createCleanupAbortError();
+				installingTransform = true;
+				responseStream = transformReadableStreamWithRouter(router, stream, {
+					rendererSafePoint: "script-close",
+					_documentCloseAtEnd: documentCloseAtEnd,
+					signal,
+					_rendererReady: ready,
+					onAbort(reason) {
+						rendererTeardown = true;
+						rendererAbort?.abort(reason);
+					}
+				});
+			} catch (error) {
+				rendererTeardown = true;
+				rendererAbort?.abort(error);
+				ready?.catch(noop);
+				if (!stream.locked) stream.cancel(error).catch(noop);
+				throw error;
+			} finally {
+				installingTransform = false;
+			}
+			if (rendererAbort) {
+				await ready;
+				rendererAbort.signal.throwIfAborted();
+			}
+		} else if (typeof import_server_node.renderToPipeableStream === "function") {
 			const reactAppPassthrough = new PassThrough();
 			let pipeable;
 			let resolveReady;
@@ -16179,30 +16293,31 @@ var renderRouterToStream = async ({ request, router, responseHeaders, children }
 				pipeable = import_server_node.renderToPipeableStream(children, {
 					nonce: router.options.ssr?.nonce,
 					progressiveChunkSize: Number.POSITIVE_INFINITY,
-					...bot ? { onAllReady: resolveReady } : { onShellReady: resolveReady },
+					...progressive ? { onShellReady: resolveReady } : { onAllReady: resolveReady },
 					onError: onError("renderToPipeableStream"),
 					onShellError: (error) => rendererAbort.abort(error)
 				});
-				const responseStream = transformReadableStreamWithRouter(router, Readable.toWeb(reactAppPassthrough), {
+				responseStream = transformReadableStreamWithRouter(router, Readable.toWeb(reactAppPassthrough), {
 					rendererSafePoint: "script-close",
+					_documentCloseAtEnd: documentCloseAtEnd,
 					signal,
 					onAbort: abortPipeable
 				});
 				await waitForReason(ready, rendererAbort.signal);
+				rendererAbort.signal.throwIfAborted();
 				pipeable.pipe(reactAppPassthrough);
-				return createSsrStreamResponse(router, new Response(responseStream, {
-					status: getSsrStatus(router),
-					headers: responseHeaders
-				}));
 			} catch (error) {
 				abortPipeable(error);
 				throw error;
 			}
-		}
-		throw new Error("No renderToReadableStream or renderToPipeableStream found in react-dom/server. Ensure you are using a version of react-dom that supports streaming.");
+		} else throw new Error("No renderToReadableStream or renderToPipeableStream found in react-dom/server. Ensure you are using a version of react-dom that supports streaming.");
+		return createSsrStreamResponse(router, new Response(responseStream, {
+			status: getSsrStatus(router),
+			headers: responseHeaders
+		}));
 	} catch (error) {
 		router.serverSsr?.cleanup();
 		throw error;
 	}
 };
-export { SerovalPluginValidationError as $, OpaqueReference as A, getStylesheetHref as At, SYMBOL_REF as B, isPromise as Bt, require_jsx_runtime as C, number as Ct, ERROR_CONSTRUCTOR as D, createInlineCssPlaceholderAsset as Dt, CONSTANT_VAL as E, string as Et, SERIALIZED_ITERATOR_CONSTRUCTOR as F, dehydrateSsrMatchId as Ft, SYM_TO_STRING_TAG as G, require_react as Gt, SYM_ASYNC_ITERATOR as H, isRedirect as Ht, SERIALIZED_PROMISE_CONSTRUCTOR as I, createSieveCache as It, SerovalDeserializationError as J, SerovalConflictedNodeIdError as K, SERIALIZED_PROMISE_FAILURE as L, invariant as Lt, REFERENCES_KEY as M, resolveManifestCssLink as Mt, SERIALIZED_ARRAY_BUFFER_CONSTRUCTOR as N, waitForReason as Nt, ERROR_CONSTRUCTOR_STRING as O, createInlineCssStyleAsset as Ot, SERIALIZED_ASYNC_ITERATOR_CONSTRUCTOR as P, _getRenderedMatches as Pt, SerovalParserError as Q, SERIALIZED_PROMISE_SUCCESS as R, decodePath as Rt, useRouter as S, instanceOf as St, CONSTANT_STRING as T, optional as Tt, SYM_IS_CONCAT_SPREADABLE as U, parseRedirect as Ut, SYMBOL_STRING as V, rootRouteId as Vt, SYM_ITERATOR as W, isNotFound as Wt, SerovalMissingInstanceError as X, SerovalMalformedNodeError as Y, SerovalMissingPluginError as Z, lazyRouteComponent as _, resolvePlugins as _t, isSsrResponse as a, TEMPORAL_TYPE_NAME as at, Link as b, streamToAsyncIterable as bt, createHydrationScripts as c, createSequenceFromIterable as ct, Scripts as d, getPlainObjectPlugins as dt, SerovalSerializationError as et, HeadContent as f, getReference as ft, Outlet as g, isStream as gt, createRouter as h, isSequence as ht, disposeSsrResponse as i, Stream as it, PROMISE_CONSTRUCTOR as j, resolveManifestAssetLink as jt, INV_SYMBOL_REF as k, getScriptPreloadAttrs as kt, GLOBAL_TSR as l, createStream as lt, RouterProvider as m, isLiveStream as mt, bindSsrResponseToRequest as n, SerovalUnsupportedNodeError as nt, normalizeSsrResponse as o, createPlugin as ot, useRouterState as p, getReferenceID as pt, SerovalDepthLimitError as q, defineHandlerCallback as r, SerovalUnsupportedTypeError as rt, stripSsrResponseBody as s, createSequence as st, renderRouterToStream as t, SerovalUnknownTypedArrayError as tt, require_react_dom as u, deserializeString as ut, createFileRoute as v, sequenceToIterator as vt, ARRAY_BUFFER_CONSTRUCTOR as w, object as wt, Navigate as x, boolean as xt, createRootRoute as y, serializeString as yt, SERIALIZED_STREAM_CONSTRUCTOR as z, isDangerousProtocol as zt };
+export { SerovalDeserializationError as $, require_react as $t, CONSTANT_VAL as A, sequenceToIterator as At, SERIALIZED_PROMISE_CONSTRUCTOR as B, invariant as Bt, useNavigate as C, getReferenceID as Ct, BIG_INT_TYPED_ARRAY_CONSTRUCTOR as D, isStream as Dt, ARRAY_BUFFER_CONSTRUCTOR as E, isSequence as Et, PROMISE_CONSTRUCTOR as F, getScriptPreloadAttrs as Ft, SYMBOL_STRING as G, decodePath as Gt, SERIALIZED_PROMISE_SUCCESS as H, isProjectionBoundary as Ht, REFERENCES_KEY as I, getStylesheetHref as It, SYM_ITERATOR as J, dehydrateSsrMatchId as Jt, SYM_ASYNC_ITERATOR as K, isDangerousProtocol as Kt, SERIALIZED_ARRAY_BUFFER_CONSTRUCTOR as L, resolveManifestAssetLink as Lt, ERROR_CONSTRUCTOR_STRING as M, streamToAsyncIterable as Mt, INV_SYMBOL_REF as N, createInlineCssPlaceholderAsset as Nt, BIG_INT_TYPED_ARRAY_CONSTRUCTOR_STRING as O, isWellKnownSymbol as Ot, OpaqueReference as P, createInlineCssStyleAsset as Pt, SerovalDepthLimitError as Q, isNotFound as Qt, SERIALIZED_ASYNC_ITERATOR_CONSTRUCTOR as R, resolveManifestCssLink as Rt, Navigate as S, getReference as St, require_jsx_runtime as T, isLiveStream as Tt, SERIALIZED_STREAM_CONSTRUCTOR as U, waitForReason as Ut, SERIALIZED_PROMISE_FAILURE as V, MATCH_SETTLED_ABORT_REASON as Vt, SYMBOL_REF as W, _getRenderedMatches as Wt, SerovalBase64LimitError as X, isRedirect as Xt, SYM_TO_STRING_TAG as Y, rootRouteId as Yt, SerovalConflictedNodeIdError as Z, parseRedirect as Zt, Outlet as _, createStream as _t, disposeSsrResponse as a, SerovalPluginValidationError as at, createRootRoute as b, getPlainObjectPlugins as bt, stripSsrResponseBody as c, SerovalUnsupportedNodeError as ct, require_react_dom as d, TEMPORAL_TYPE_NAME as dt, SerovalError as et, Scripts as f, TYPED_ARRAY_CONSTRUCTOR as ft, createRouter as g, createSequenceFromIterable as gt, RouterProvider as h, createSequence as ht, defineHandlerCallback as i, SerovalParserError as it, ERROR_CONSTRUCTOR as j, serializeString as jt, CONSTANT_STRING as k, resolvePlugins as kt, createHydrationScripts as l, SerovalUnsupportedTypeError as lt, useRouterState as m, createPlugin as mt, defaultStreaming as n, SerovalMissingInstanceError as nt, isSsrResponse as o, SerovalSerializationError as ot, HeadContent as p, TYPED_ARRAY_CONSTRUCTOR_STRING as pt, SYM_IS_CONCAT_SPREADABLE as q, isPromise as qt, bindSsrResponseToRequest as r, SerovalMissingPluginError as rt, normalizeSsrResponse as s, SerovalStreamOutputError as st, renderRouterToStream as t, SerovalMalformedNodeError as tt, GLOBAL_TSR as u, Stream as ut, lazyRouteComponent as v, deserializeString as vt, useRouter as w, getTypedArrayTag as wt, Link as x, getProdMessage as xt, createFileRoute as y, getBigIntTypedArrayTag as yt, SERIALIZED_ITERATOR_CONSTRUCTOR as z, createSieveCache as zt };

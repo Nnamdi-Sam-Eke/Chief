@@ -20,13 +20,18 @@ import type {
   Insight,
   MemoryItem,
   Mission,
+  ModelRoutingConfig,
   MutationPayload,
   PermissionPolicy,
+  PilotAction,
+  PilotSettings,
   PresenceState,
   Project,
   ResearchWatch,
+  SpeakerLockProfile,
   UserProfile,
 } from "./types";
+import { MODEL_PROVIDERS } from "./types";
 import { MAX_SAVED_MISSIONS, normalizeMissions } from "./mission-validation";
 
 // `presence` lives alongside `_hasHydrated` here: both are transient session
@@ -77,6 +82,13 @@ type Actions = {
   capture: (kind: "idea" | "commitment" | "decision" | "memory", payload: Record<string, string>) => void;
   touchProject: (id: string) => void;
   setFocus: (focus: string) => void;
+  setModelRouting: (patch: Partial<ModelRoutingConfig>) => void;
+  setPilotSettings: (patch: Partial<PilotSettings>) => void;
+  proposePilotAction: (action: PilotAction) => void;
+  resolvePilotAction: (id: string, status: PilotAction["status"], result?: string) => void;
+  clearPilotHistory: () => void;
+  setSpeakerLock: (patch: Partial<SpeakerLockProfile>) => void;
+  setFullDuplexEnabled: (v: boolean) => void;
 };
 
 export type CompanionStore = CompanionWorld & Hydrated & Actions;
@@ -120,6 +132,13 @@ export function toPersistedWorld(s: CompanionStore): CompanionWorld {
     capture: _t,
     touchProject: _u,
     setFocus: _v,
+    setModelRouting: _smr,
+    setPilotSettings: _sps,
+    proposePilotAction: _ppa,
+    resolvePilotAction: _rpa,
+    clearPilotHistory: _cph,
+    setSpeakerLock: _ssl,
+    setFullDuplexEnabled: _sfd,
     ...world
   } = s;
   return world;
@@ -171,6 +190,47 @@ function normalizeWorld(seed?: Partial<CompanionWorld> | null): CompanionWorld {
     researchWatches: normalizeResearchWatches(value.researchWatches),
     createdAt: value.createdAt ?? base.createdAt,
     dailyBrief: value.dailyBrief,
+    modelRouting: {
+      provider:
+        value.modelRouting?.provider && MODEL_PROVIDERS.includes(value.modelRouting.provider)
+          ? value.modelRouting.provider
+          : base.modelRouting.provider,
+      allowLocalFallback:
+        typeof value.modelRouting?.allowLocalFallback === "boolean"
+          ? value.modelRouting.allowLocalFallback
+          : base.modelRouting.allowLocalFallback,
+    },
+    pilotActions: Array.isArray(value.pilotActions) ? value.pilotActions.slice(0, 40) : [],
+    pilotSettings: {
+      enabled:
+        typeof value.pilotSettings?.enabled === "boolean"
+          ? value.pilotSettings.enabled
+          : base.pilotSettings.enabled,
+      confirmThreshold:
+        value.pilotSettings?.confirmThreshold === "low" ||
+        value.pilotSettings?.confirmThreshold === "medium" ||
+        value.pilotSettings?.confirmThreshold === "high"
+          ? value.pilotSettings.confirmThreshold
+          : base.pilotSettings.confirmThreshold,
+    },
+    speakerLock: {
+      enabled: Boolean(value.speakerLock?.enabled),
+      threshold:
+        typeof value.speakerLock?.threshold === "number" &&
+        value.speakerLock.threshold >= 0.5 &&
+        value.speakerLock.threshold <= 0.98
+          ? value.speakerLock.threshold
+          : 0.8,
+      enrolledSamples:
+        typeof value.speakerLock?.enrolledSamples === "number"
+          ? value.speakerLock.enrolledSamples
+          : 0,
+      vector: Array.isArray(value.speakerLock?.vector)
+        ? value.speakerLock.vector.filter((n): n is number => typeof n === "number")
+        : [],
+      enrolledAt: value.speakerLock?.enrolledAt,
+    },
+    fullDuplexEnabled: Boolean(value.fullDuplexEnabled),
   };
 }
 
@@ -461,6 +521,27 @@ export const useCompanion = create<CompanionStore>()(
         })),
       setFocus: (focus) =>
         set((s) => ({ profile: { ...s.profile, currentFocus: focus } })),
+      setModelRouting: (patch) =>
+        set((s) => ({ modelRouting: { ...s.modelRouting, ...patch } })),
+      setPilotSettings: (patch) =>
+        set((s) => ({ pilotSettings: { ...s.pilotSettings, ...patch } })),
+      proposePilotAction: (action) =>
+        set((s) => ({ pilotActions: [action, ...(s.pilotActions ?? [])].slice(0, 40) })),
+      resolvePilotAction: (id, status, result) =>
+        set((s) => ({
+          pilotActions: (s.pilotActions ?? []).map((item) =>
+            item.id === id
+              ? { ...item, status, result, resolvedAt: new Date().toISOString() }
+              : item,
+          ),
+        })),
+      clearPilotHistory: () =>
+        set((s) => ({
+          pilotActions: (s.pilotActions ?? []).filter((item) => item.status === "pending"),
+        })),
+      setSpeakerLock: (patch) =>
+        set((s) => ({ speakerLock: { ...s.speakerLock, ...patch } })),
+      setFullDuplexEnabled: (v) => set({ fullDuplexEnabled: v }),
     }),
     {
       name: "chief-world-v1",

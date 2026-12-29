@@ -5,13 +5,13 @@ var _0002_companion_world_default = "-- Durable storage for the Chief companion 
 // migrations/0003_push_subscriptions.sql?raw
 var _0003_push_subscriptions_default = "-- Web Push subscriptions. A person can have more than one (phone browser +\n-- desktop browser both subscribed), so this is NOT a singleton like\n-- companion_world — one row per subscribed browser/device.\ncreate table if not exists \"push_subscriptions\" (\n  \"endpoint\" text primary key,\n  \"keys\" jsonb not null,\n  \"created_at\" timestamptz not null default current_timestamp\n);\n";
 // migrations/0004_oauth_tokens.sql?raw
-var _0004_oauth_tokens_default = "-- OAuth tokens for third-party integrations (currently: Google Calendar,\r\n-- read-only). Migration 0005 adds per-account ownership.\r\ncreate table if not exists \"oauth_tokens\" (\r\n  \"provider\" text primary key,\r\n  \"access_token\" text not null,\r\n  \"refresh_token\" text not null,\r\n  \"expires_at\" timestamptz not null,\r\n  \"connected_at\" timestamptz not null default current_timestamp\r\n);\r\n";
+var _0004_oauth_tokens_default = "-- OAuth tokens for third-party integrations (currently: Google Calendar,\n-- read-only). Migration 0005 adds per-account ownership.\ncreate table if not exists \"oauth_tokens\" (\n  \"provider\" text primary key,\n  \"access_token\" text not null,\n  \"refresh_token\" text not null,\n  \"expires_at\" timestamptz not null,\n  \"connected_at\" timestamptz not null default current_timestamp\n);\n";
 // migrations/0005_account_scoped_data.sql?raw
-var _0005_account_scoped_data_default = "-- Move personal data and integrations onto authenticated accounts.\r\n-- Existing Chief data stays unowned until the first authenticated load claims\r\n-- the legacy world row and its associated integrations together.\r\nalter table \"companion_world\"\r\n  add column if not exists \"user_id\" text references \"user\" (\"id\") on delete cascade;\r\n\r\ncreate unique index if not exists \"companion_world_user_id_idx\"\r\n  on \"companion_world\" (\"user_id\")\r\n  where \"user_id\" is not null;\r\n\r\nalter table \"push_subscriptions\"\r\n  add column if not exists \"user_id\" text references \"user\" (\"id\") on delete cascade;\r\n\r\nalter table \"oauth_tokens\"\r\n  drop constraint if exists \"oauth_tokens_pkey\";\r\n\r\nalter table \"oauth_tokens\"\r\n  add column if not exists \"user_id\" text references \"user\" (\"id\") on delete cascade;\r\n\r\ncreate unique index if not exists \"oauth_tokens_user_provider_idx\"\r\n  on \"oauth_tokens\" (\"user_id\", \"provider\")\r\n  where \"user_id\" is not null;\r\n";
+var _0005_account_scoped_data_default = "-- Move personal data and integrations onto authenticated accounts.\n-- Existing Chief data stays unowned until the first authenticated load claims\n-- the legacy world row and its associated integrations together.\nalter table \"companion_world\"\n  add column if not exists \"user_id\" text references \"user\" (\"id\") on delete cascade;\n\ncreate unique index if not exists \"companion_world_user_id_idx\"\n  on \"companion_world\" (\"user_id\")\n  where \"user_id\" is not null;\n\nalter table \"push_subscriptions\"\n  add column if not exists \"user_id\" text references \"user\" (\"id\") on delete cascade;\n\nalter table \"oauth_tokens\"\n  drop constraint if exists \"oauth_tokens_pkey\";\n\nalter table \"oauth_tokens\"\n  add column if not exists \"user_id\" text references \"user\" (\"id\") on delete cascade;\n\ncreate unique index if not exists \"oauth_tokens_user_provider_idx\"\n  on \"oauth_tokens\" (\"user_id\", \"provider\")\n  where \"user_id\" is not null;\n";
 // migrations/0006_email_send_attempts.sql?raw
-var _0006_email_send_attempts_default = "create table if not exists \"email_send_attempts\" (\r\n  \"user_id\" text not null references \"user\" (\"id\") on delete cascade,\r\n  \"draft_id\" text not null,\r\n  \"status\" text not null check (\"status\" in ('sending', 'sent', 'failed', 'uncertain')),\r\n  \"created_at\" timestamptz not null default current_timestamp,\r\n  \"updated_at\" timestamptz not null default current_timestamp,\r\n  primary key (\"user_id\", \"draft_id\")\r\n);\r\n";
+var _0006_email_send_attempts_default = "create table if not exists \"email_send_attempts\" (\n  \"user_id\" text not null references \"user\" (\"id\") on delete cascade,\n  \"draft_id\" text not null,\n  \"status\" text not null check (\"status\" in ('sending', 'sent', 'failed', 'uncertain')),\n  \"created_at\" timestamptz not null default current_timestamp,\n  \"updated_at\" timestamptz not null default current_timestamp,\n  primary key (\"user_id\", \"draft_id\")\n);\n";
 // migrations/0007_mission_request_limits.sql?raw
-var _0007_mission_request_limits_default = "create table if not exists \"mission_request_limits\" (\r\n  \"user_id\" text primary key references \"user\" (\"id\") on delete cascade,\r\n  \"window_started_at\" timestamptz not null default current_timestamp,\r\n  \"request_count\" integer not null default 0\r\n    check (\"request_count\" between 0 and 20),\r\n  \"updated_at\" timestamptz not null default current_timestamp\r\n);\r\n";
+var _0007_mission_request_limits_default = "create table if not exists \"mission_request_limits\" (\n  \"user_id\" text primary key references \"user\" (\"id\") on delete cascade,\n  \"window_started_at\" timestamptz not null default current_timestamp,\n  \"request_count\" integer not null default 0\n    check (\"request_count\" between 0 and 20),\n  \"updated_at\" timestamptz not null default current_timestamp\n);\n";
 // scripts/migration-plan.mjs
 /**
 * Migration bookkeeping shared by the two appliers — `scripts/migrate.mjs`
@@ -156,7 +156,8 @@ async function createPgliteSql() {
 var sqlPromise = null;
 async function createSql() {
 	if (typeof window !== "undefined") throw new Error("@/lib/db is server-only — call getSql() from a createServerFn handler or a server route loader, never from client code.");
-	return dbSource === "neon" ? createNeonSql() : createPgliteSql();
+	if (!databaseUrl) return createPgliteSql();
+	return createNeonSql();
 }
 /**
 * Get the shared, **server-only** SQL client. Neon when `DATABASE_URL` is set,
@@ -195,13 +196,7 @@ async function getPglite() {
 * module kick it off immediately (see bottom of file).
 */
 function ensureDbReady() {
-	if (dbSource !== "pglite") return Promise.resolve();
+	if (typeof window !== "undefined" || dbSource !== "pglite") return Promise.resolve();
 	return getSql().then(() => void 0);
 }
-var globalBoot = globalThis;
-if (typeof window === "undefined" && dbSource === "pglite") globalBoot.__pgBootstrapPromise__ ??= ensureDbReady().catch((err) => {
-	globalBoot.__pgBootstrapPromise__ = void 0;
-	console.error("[db] PGLite bootstrap failed:", err);
-	throw err;
-});
 export { getPglite as n, getSql as r, ensureDbReady as t };

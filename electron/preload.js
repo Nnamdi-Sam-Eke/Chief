@@ -5,6 +5,9 @@ const { contextBridge, ipcRenderer } = require("electron");
 // desktop privacy settings/context.
 contextBridge.exposeInMainWorld("chief", {
   openMain: () => ipcRenderer.send("open-main"),
+  closeToOrb: () => ipcRenderer.send("close-to-orb"),
+  quitApp: () => ipcRenderer.send("quit-app"),
+  showOrbMenu: () => ipcRenderer.send("orb-show-menu"),
   // OAuth providers block sign-in inside embedded app windows, so open the
   // flow in the user's real default browser instead.
   openExternal: (url) => ipcRenderer.send("open-external", url),

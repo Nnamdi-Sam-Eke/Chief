@@ -441,8 +441,11 @@ var grokClientSecret = env("GROK_AUTH_CLIENT_SECRET") ?? "8bcdb7fc5a33874ad933ca
 /** True when federated sign-in is active (real auth is enforced). */
 var authConfigured = !authDisabled && Boolean(grokClientId && grokClientSecret);
 var explicitBaseURL = env("BETTER_AUTH_URL");
-var previewAllowedHosts = [...PREVIEW_ALLOWED_HOSTS];
+var previewAllowedHosts = [...PREVIEW_ALLOWED_HOSTS, "*.run.app"];
 var LOCAL_DEV_ORIGINS = [
+	"http://localhost:3000",
+	"http://127.0.0.1:3000",
+	"http://[::1]:3000",
 	"http://localhost:8080",
 	"http://127.0.0.1:8080",
 	"http://[::1]:8080"
@@ -455,11 +458,16 @@ var baseURL = explicitBaseURL ?? {
 		"[::1]"
 	],
 	protocol: "auto",
-	fallback: "http://localhost:8080"
+	fallback: "http://localhost:3000"
 };
-var trustedOrigins = explicitBaseURL ? [explicitBaseURL, ...LOCAL_DEV_ORIGINS] : [
-	...previewAllowedHosts,
-	...previewAllowedHosts.flatMap((host) => [`https://${host}`, `http://${host}`]),
+var vercelOrigins = [
+	env("VERCEL_URL"),
+	env("VERCEL_BRANCH_URL"),
+	env("VERCEL_PROJECT_PRODUCTION_URL")
+].filter((host) => Boolean(host)).map((host) => `https://${host}`);
+var trustedOrigins = [
+	...explicitBaseURL ? [explicitBaseURL] : [...previewAllowedHosts, ...previewAllowedHosts.flatMap((host) => [`https://${host}`, `http://${host}`])],
+	...vercelOrigins,
 	...LOCAL_DEV_ORIGINS
 ];
 var databaseUrl = env("DATABASE_URL");

@@ -48,6 +48,11 @@ test("world brief carries the selected response style into the assistant context
     tabIdlePromptsEnabled: false,
     researchWatches: [],
     createdAt: "2026-01-01",
+    modelRouting: { provider: "auto", allowLocalFallback: true },
+    pilotActions: [],
+    pilotSettings: { enabled: true, confirmThreshold: "low" },
+    speakerLock: { enabled: false, threshold: 0.8, enrolledSamples: 0, vector: [] },
+    fullDuplexEnabled: true,
   };
 
   assert.match(buildWorldBrief(world), /RESPONSE STYLE: concise/);

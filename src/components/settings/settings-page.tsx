@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ResearchWatchlist } from "@/components/ambient/research-watchlist";
+import { ModelRouterPanel } from "@/components/settings/model-router-panel";
+import { SpeakerLockPanel } from "@/components/settings/speaker-lock-panel";
 import { toast } from "sonner";
 import {
   applyThemePreference,
@@ -405,6 +407,8 @@ export function SettingsPage() {
         ))}
       </section>
 
+      <ModelRouterPanel />
+
       <section className="flex items-center justify-between gap-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
         <div>
           <div className="text-sm font-medium">Voice replies</div>
@@ -509,6 +513,37 @@ export function SettingsPage() {
           />
         </div>
 
+        {isElectronRuntime() && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] bg-surface-2 p-3">
+            <div>
+              <div className="text-sm font-medium">Desktop window controls</div>
+              <p className="mt-0.5 text-xs text-subtle">
+                Shortcut: Ctrl+Shift+C (Cmd+Shift+C on macOS). Close to orb frees the main window;
+                Quit Chief stops everything until your next sign-in or restart.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => window.chief?.closeToOrb()}
+              >
+                Close to orb
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="border-danger/40 text-danger hover:bg-danger/10"
+                onClick={() => window.chief?.quitApp()}
+              >
+                Quit Chief
+              </Button>
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-4">
           <div>
             <div className="text-sm font-medium">Screen context</div>
@@ -594,6 +629,8 @@ export function SettingsPage() {
           )}
         </div>
       </section>
+
+      <SpeakerLockPanel />
 
       <section className="flex items-center justify-between gap-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
         <div>

@@ -35,12 +35,12 @@ const savedMissionSchema = z
     objective: z.string().trim().min(1).max(1200),
     context: z.string().max(4000),
     summary: z.string().trim().min(1).max(600),
-    status: z.enum(["ready", "paused", "completed", "cancelled"]),
+    status: z.enum(["ready", "running", "paused", "completed", "cancelled"]),
     steps: z
       .array(
         missionPlanStepSchema.extend({
           id: z.string().trim().min(1).max(80),
-          status: z.enum(["pending", "completed"]),
+          status: z.enum(["pending", "running", "completed", "failed"]),
           result: z.string().max(5000).optional(),
         }),
       )
@@ -61,6 +61,7 @@ export function normalizeMissions(value: unknown): Mission[] {
 
     const steps = parsed.data.steps.map((step) => {
       if (step.status === "completed" && step.result?.trim()) return step;
+      if (step.status === "failed" || step.status === "running") return step;
       return { ...step, status: "pending" as const, result: undefined };
     });
     const allStepsComplete = steps.every((step) => step.status === "completed");

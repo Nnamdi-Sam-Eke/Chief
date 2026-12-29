@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PresenceOrb } from "@/components/presence/orb";
 import { WakeWordListener } from "@/components/companion/wake-word-listener";
@@ -11,24 +11,25 @@ export const Route = createFileRoute("/orb")({
 
 function OrbPage() {
   const presence = useCompanion((s) => s.presence);
+  const [browserOffset, setBrowserOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{
     startScreenX: number;
     startScreenY: number;
-    startWindowX: number;
-    startWindowY: number;
+    startX: number;
+    startY: number;
     moved: boolean;
+    electron: boolean;
   } | null>(null);
   const suppressClickRef = useRef(false);
   const orbRef = useRef<HTMLButtonElement>(null);
-
-  <div style={{ color: "red", fontSize: 24 }}>ORB TEST</div>
 
   const setPassthroughForPosition = (clientX: number, clientY: number) => {
     if (!window.chief || dragRef.current) return;
     const orb = orbRef.current;
     if (!orb) return;
     const bounds = orb.getBoundingClientRect();
-    const radius = Math.min(bounds.width, bounds.height) / 2;
+    // Include outer rotating HUD rings so dragging and clicking feel generous
+    const radius = (Math.min(bounds.width, bounds.height) / 2) * 1.18;
     const centerX = bounds.left + bounds.width / 2;
     const centerY = bounds.top + bounds.height / 2;
     const overOrb =
@@ -38,8 +39,7 @@ function OrbPage() {
 
   // This route is the entire contents of a frameless, transparent Electron
   // window (see electron/main.js) — only the orb itself should be visible,
-  // not a page background. Also relevant if someone just opens /orb in a
-  // normal browser tab to test it.
+  // not a page background. Also works cleanly when opened in a normal browser tab.
   useLayoutEffect(() => {
     const { style } = document.documentElement;
     const bodyStyle = document.body.style;
@@ -52,11 +52,10 @@ function OrbPage() {
       bodyStyle.background = prevBody;
     };
   }, []);
-  
 
   return (
     <div
-      className="flex h-dvh w-dvw items-center justify-center bg-transparent"
+      className="flex h-dvh w-dvw items-center justify-center overflow-hidden bg-transparent select-none"
       onMouseMove={(event) => {
         setPassthroughForPosition(event.clientX, event.clientY);
       }}
@@ -65,6 +64,11 @@ function OrbPage() {
       <button
         ref={orbRef}
         type="button"
+        style={
+          browserOffset.x !== 0 || browserOffset.y !== 0
+            ? { transform: `translate3d(${browserOffset.x}px, ${browserOffset.y}px, 0)` }
+            : undefined
+        }
         onClick={() => {
           if (suppressClickRef.current) {
             suppressClickRef.current = false;
@@ -76,54 +80,89 @@ function OrbPage() {
             window.location.href = "/";
           }
         }}
-        onPointerDown={(event) => {
+        onContextMenu={(event) => {
           if (!window.chief) return;
-          suppressClickRef.current = false;
-          const bounds = window.chief.getBounds();
-          dragRef.current = {
-            startScreenX: event.screenX,
-            startScreenY: event.screenY,
-            startWindowX: bounds.x,
-            startWindowY: bounds.y,
-            moved: false,
-          };
+          event.preventDefault();
           window.chief.setMousePassthrough(false);
+          window.chief.showOrbMenu();
+        }}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          suppressClickRef.current = false;
+          if (window.chief) {
+            const bounds = window.chief.getBounds();
+            dragRef.current = {
+              startScreenX: event.screenX,
+              startScreenY: event.screenY,
+              startX: bounds.x,
+              startY: bounds.y,
+              moved: false,
+              electron: true,
+            };
+            window.chief.setMousePassthrough(false);
+          } else {
+            dragRef.current = {
+              startScreenX: event.screenX,
+              startScreenY: event.screenY,
+              startX: browserOffset.x,
+              startY: browserOffset.y,
+              moved: false,
+              electron: false,
+            };
+          }
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerMove={(event) => {
           const drag = dragRef.current;
-          if (!drag || !window.chief) return;
+          if (!drag) return;
           const deltaX = event.screenX - drag.startScreenX;
           const deltaY = event.screenY - drag.startScreenY;
-          if (Math.abs(deltaX) > 2 || Math.abs(deltaY) > 2) {
+          if (Math.hypot(deltaX, deltaY) > 4) {
             drag.moved = true;
           }
-          window.chief.moveTo(
-            drag.startWindowX + deltaX,
-            drag.startWindowY + deltaY,
-          );
+          if (drag.electron && window.chief) {
+            window.chief.moveTo(drag.startX + deltaX, drag.startY + deltaY);
+          } else {
+            setBrowserOffset({
+              x: drag.startX + deltaX,
+              y: drag.startY + deltaY,
+            });
+          }
         }}
         onPointerUp={(event) => {
           const drag = dragRef.current;
-          if (!drag || !window.chief) return;
+          if (!drag) return;
           suppressClickRef.current = drag.moved;
-          event.currentTarget.releasePointerCapture(event.pointerId);
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+          }
           dragRef.current = null;
-          setPassthroughForPosition(event.clientX, event.clientY);
+          if (drag.electron) {
+            setPassthroughForPosition(event.clientX, event.clientY);
+          }
         }}
         onPointerCancel={() => {
-          if (!dragRef.current || !window.chief) return;
-          window.chief.setMousePassthrough(true);
+          const drag = dragRef.current;
+          if (!drag) return;
+          if (drag.electron && window.chief) {
+            window.chief.setMousePassthrough(true);
+          }
           dragRef.current = null;
           suppressClickRef.current = false;
         }}
-        className="cursor-grab border-none bg-transparent p-0 active:cursor-grabbing"
-        aria-label="Open Chief"
+        className="cursor-grab touch-none border-none bg-transparent p-2 active:cursor-grabbing focus:outline-none"
+        aria-label="Open Chief (drag to move, right-click for menu)"
+        title="Drag to move · Click to open Chief (Ctrl+Shift+C) · Right-click for menu"
       >
-        <PresenceOrb state={presence} className="size-16" />
+        {/* Autonomous ambient WebGL2 neural orb (ignores microphone/speech audio) */}
+        <PresenceOrb
+          state={presence}
+          size="lg"
+          showHudRings
+          audioReactive={false}
+          className="size-24"
+        />
       </button>
     </div>
-  
   );
-
 }

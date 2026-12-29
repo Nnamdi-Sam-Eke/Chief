@@ -1410,7 +1410,7 @@ function hide(inst, key, value) {
 	return own(inst, key, value, false);
 }
 /** Adds members a table derives from the instance: each builds on first read and shadows as own data, and assignment shadows the same way, as when these were own properties. */
-/* @__NO_SIDE_EFFECTS__ */
+/*@__NO_SIDE_EFFECTS__*/
 function derived(computes, table) {
 	for (const key in computes) {
 		const compute = computes[key];
@@ -1561,15 +1561,16 @@ function newError(Definition) {
 	}
 	return new Definition();
 }
-/* @__NO_SIDE_EFFECTS__ */
-function $constructor(name, initializer, proto, params) {
-	const zodProto = {};
+/*@__NO_SIDE_EFFECTS__*/
+function $constructor(name, initializer, 
+/** This trait's members, installed once on every prototype that composes it. They cannot be declared in the initializer above: that runs per instance, and the prototype is shared. */
+proto, params) {
 	function Internals(def) {
 		this.def = def;
 		this.constr = _;
 		this.traits = /* @__PURE__ */ new Set();
 	}
-	Internals.prototype = zodProto;
+	Internals.prototype = {};
 	const protoMembers = proto;
 	const initialized = protoMembers && /* @__PURE__ */ new WeakSet();
 	function init(inst, def) {
@@ -5033,7 +5034,7 @@ function finalize(ctx, schema) {
 	if (ctx.target === "draft-2020-12") result.$schema = "https://json-schema.org/draft/2020-12/schema";
 	else if (ctx.target === "draft-07") result.$schema = "http://json-schema.org/draft-07/schema#";
 	else if (ctx.target === "draft-04") result.$schema = "http://json-schema.org/draft-04/schema#";
-	else if (ctx.target === "openapi-3.0") {}
+	else ctx.target;
 	if (ctx.external?.uri) {
 		const id = ctx.external.registry.get(schema)?.id;
 		if (!id) throw new Error("Schema is missing an `id` property");
@@ -10262,7 +10263,7 @@ var getHTML = (apiReference, config) => `<!doctype html>
 	  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"><\/script>
   </body>
 </html>`;
-// node_modules/rou3/dist/index.mjs
+// node_modules/better-call/node_modules/rou3/dist/index.mjs
 var NullProtoObj = /* @__PURE__ */ (() => {
 	const e = function() {};
 	return e.prototype = Object.create(null), Object.freeze(e.prototype), e;

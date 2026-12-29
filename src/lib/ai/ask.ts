@@ -169,6 +169,8 @@ async function runAskChief(
         message: trimmed.slice(0, CHAT_LIMITS.messageChars),
         contextText: opts.contextText?.slice(0, CHAT_LIMITS.contextChars),
         imageDataUrl: opts.imageDataUrl,
+        preferredProvider: fresh.modelRouting.provider,
+        allowLocalFallback: fresh.modelRouting.allowLocalFallback,
       },
       {
         signal: opts.signal ?? new AbortController().signal,

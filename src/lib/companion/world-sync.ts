@@ -10,6 +10,8 @@ export function toSyncedWorldData(world: Partial<CompanionWorld>): Partial<Compa
     alwaysListening: _alwaysListening,
     ambientNudgesEnabled: _ambientNudgesEnabled,
     tabIdlePromptsEnabled: _tabIdlePromptsEnabled,
+    speakerLock: _speakerLock,
+    fullDuplexEnabled: _fullDuplexEnabled,
     ...syncedWorld
   } = world;
   return syncedWorld;

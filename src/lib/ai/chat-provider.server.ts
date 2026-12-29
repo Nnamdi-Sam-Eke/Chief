@@ -2,16 +2,21 @@ import { CHAT_LIMITS } from "@/lib/ai/chat-limits";
 import { CHIEF_SYSTEM } from "@/lib/companion/world-brief";
 import { getUpcomingEvents } from "@/lib/integrations/google-calendar.server";
 
+import { executeRoutedChatCompletion, type ConcreteProviderId } from "@/lib/ai/model-router.server";
+import { MODEL_PROVIDERS, type ModelProviderPreference } from "@/lib/companion/types";
+
 export type ChatInput = {
   worldBrief: string;
   history: Array<{ role: "user" | "assistant"; content: string }>;
   message: string;
   contextText?: string;
   imageDataUrl?: string;
+  preferredProvider?: ModelProviderPreference;
+  allowLocalFallback?: boolean;
 };
 
 type ChatRequestResult =
-  | { ok: true; response: Response }
+  | { ok: true; response: Response; provider: ConcreteProviderId; model: string }
   | { ok: false; error: string; status: number; detail?: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -46,12 +51,22 @@ export function parseChatInput(value: unknown): ChatInput {
     content: entry.content,
   }));
 
+  const preferredProvider =
+    typeof value.preferredProvider === "string" &&
+    MODEL_PROVIDERS.includes(value.preferredProvider as ModelProviderPreference)
+      ? (value.preferredProvider as ModelProviderPreference)
+      : "auto";
+  const allowLocalFallback =
+    typeof value.allowLocalFallback === "boolean" ? value.allowLocalFallback : true;
+
   return {
     worldBrief: value.worldBrief,
     history,
     message: value.message,
     contextText: typeof value.contextText === "string" ? value.contextText : undefined,
     imageDataUrl: typeof value.imageDataUrl === "string" ? value.imageDataUrl : undefined,
+    preferredProvider,
+    allowLocalFallback,
   };
 }
 
@@ -79,15 +94,6 @@ export async function createChatCompletionResponse(
   data: ChatInput,
   options: { stream: boolean; signal?: AbortSignal },
 ): Promise<ChatRequestResult> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    return {
-      ok: false,
-      status: 503,
-      error: "Chief is not connected in this environment.",
-    };
-  }
-
   const history = data.history
     .slice(-CHAT_LIMITS.historyMessages)
     .map((message) => ({
@@ -142,41 +148,26 @@ export async function createChatCompletionResponse(
     { role: "user", content: userContent },
   ];
 
-  const model = imageDataUrl
-    ? process.env.GROQ_VISION_MODEL || "meta-llama/llama-4-scout-17b-16e-instruct"
-    : process.env.GROQ_MODEL || "openai/gpt-oss-20b";
-
-  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      messages,
-      temperature: 0.6,
-      max_tokens: 1400,
-      response_format: { type: "json_object" },
-      stream: options.stream,
-    }),
+  const routed = await executeRoutedChatCompletion({
+    messages,
+    temperature: 0.6,
+    maxTokens: 1400,
+    stream: options.stream,
+    jsonMode: true,
+    vision: Boolean(imageDataUrl),
+    preferred: data.preferredProvider,
+    allowLocalFallback: data.allowLocalFallback,
     signal: options.signal,
   });
 
-  if (!response.ok) {
-    let detail: string;
-    try {
-      detail = (await response.text()).slice(0, 240);
-    } catch (error) {
-      detail = `Could not read the provider error: ${error instanceof Error ? error.message : "unknown error"}`;
-    }
-    return {
-      ok: false,
-      status: response.status,
-      error: `Chief couldn't reach the reasoning layer (${response.status}).`,
-      detail,
-    };
+  if (!routed.ok) {
+    return routed;
   }
 
-  return { ok: true, response };
+  return {
+    ok: true,
+    response: routed.response,
+    provider: routed.provider,
+    model: routed.model,
+  };
 }

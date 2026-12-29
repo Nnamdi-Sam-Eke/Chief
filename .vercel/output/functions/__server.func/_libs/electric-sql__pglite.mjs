@@ -6,8 +6,7 @@ var p$3 = Object.create;
 var i = Object.defineProperty;
 var c$2 = Object.getOwnPropertyDescriptor;
 var f$3 = Object.getOwnPropertyNames;
-var l = Object.getPrototypeOf;
-var s$2 = Object.prototype.hasOwnProperty;
+var l = Object.getPrototypeOf, s$2 = Object.prototype.hasOwnProperty;
 var a$1 = (t) => {
 	throw TypeError(t);
 };
@@ -18,14 +17,12 @@ var _$1 = (t, e, o) => e in t ? i(t, e, {
 	value: o
 }) : t[e] = o;
 var d$3 = (t, e) => () => (t && (e = t(t = 0)), e);
-var D$6 = (t, e) => () => (e || t((e = { exports: {} }).exports, e), e.exports);
-var F$4 = (t, e) => {
+var D$6 = (t, e) => () => (e || t((e = { exports: {} }).exports, e), e.exports), F$4 = (t, e) => {
 	for (var o in e) i(t, o, {
 		get: e[o],
 		enumerable: !0
 	});
-};
-var g$5 = (t, e, o, m) => {
+}, g$5 = (t, e, o, m) => {
 	if (e && typeof e == "object" || typeof e == "function") for (let r of f$3(e)) !s$2.call(t, r) && r !== o && i(t, r, {
 		get: () => e[r],
 		enumerable: !(m = c$2(e, r)) || m.enumerable
@@ -36,12 +33,8 @@ var L$3 = (t, e, o) => (o = t != null ? p$3(l(t)) : {}, g$5(e || !t || !t.__esMo
 	value: t,
 	enumerable: !0
 }) : o, t));
-var P$4 = (t, e, o) => _$1(t, typeof e != "symbol" ? e + "" : e, o);
-var n$1 = (t, e, o) => e.has(t) || a$1("Cannot " + o);
-var h$1 = (t, e, o) => (n$1(t, e, "read from private field"), o ? o.call(t) : e.get(t));
-var R$2 = (t, e, o) => e.has(t) ? a$1("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, o);
-var x$6 = (t, e, o, m) => (n$1(t, e, "write to private field"), m ? m.call(t, o) : e.set(t, o), o);
-var T$4 = (t, e, o) => (n$1(t, e, "access private method"), o);
+var P$4 = (t, e, o) => _$1(t, typeof e != "symbol" ? e + "" : e, o), n$1 = (t, e, o) => e.has(t) || a$1("Cannot " + o);
+var h$1 = (t, e, o) => (n$1(t, e, "read from private field"), o ? o.call(t) : e.get(t)), R$2 = (t, e, o) => e.has(t) ? a$1("Cannot add the same private member more than once") : e instanceof WeakSet ? e.add(t) : e.set(t, o), x$6 = (t, e, o, m) => (n$1(t, e, "write to private field"), m ? m.call(t, o) : e.set(t, o), o), T$4 = (t, e, o) => (n$1(t, e, "access private method"), o);
 var U$5 = (t, e, o, m) => ({
 	set _(r) {
 		x$6(t, e, r, o);
@@ -55,14 +48,12 @@ var u$1 = d$3(() => {
 });
 // node_modules/@electric-sql/pglite/dist/chunk-BD5WXLQO.js
 u$1();
-var f$2 = Object.defineProperty;
-var d$2 = (t, e) => {
+var f$2 = Object.defineProperty, d$2 = (t, e) => {
 	for (var r in e) f$2(t, r, {
 		get: e[r],
 		enumerable: !0
 	});
-};
-var p$2 = {};
+}, p$2 = {};
 d$2(p$2, {
 	IN_NODE: () => s$1,
 	WASM_PREFIX: () => y$4,
@@ -78,10 +69,7 @@ function m$5() {
 	let t = process.type;
 	return t === "renderer" || t === "worker" || t === "service-worker";
 }
-var s$1 = typeof process == "object" && typeof process.versions == "object" && typeof process.versions.node == "string" && !m$5();
-var y$4 = "/pglite";
-var h = globalThis && typeof globalThis.process < "u" ? globalThis.process : { exitCode: void 0 };
-var a = /* @__PURE__ */ new Map();
+var s$1 = typeof process == "object" && typeof process.versions == "object" && typeof process.versions.node == "string" && !m$5(), y$4 = "/pglite", h = globalThis && typeof globalThis.process < "u" ? globalThis.process : { exitCode: void 0 }, a = /* @__PURE__ */ new Map();
 async function c$1(t) {
 	s$1 || a.has(t.toString()) || a.set(t.toString(), fetch(t));
 }
@@ -3723,17 +3711,7 @@ var Re$1 = "(?:" + [
 	">\\&",
 	"<\\&",
 	"[&;()|<>]"
-].join("|") + ")";
-var Me$2 = new RegExp("^" + Re$1 + "$");
-var Oe$1 = "|&;()<> \\t";
-var Tr = "\"((\\\\\"|[^\"])*?)\"";
-var Pr = "'((\\\\'|[^'])*?)'";
-var kr = /^#$/;
-var De$1 = "'";
-var Ne$2 = "\"";
-var oe$2 = "$";
-var C$3 = "";
-var Mr = 4294967296;
+].join("|") + ")", Me$2 = new RegExp("^" + Re$1 + "$"), Oe$1 = "|&;()<> \\t", Tr = "\"((\\\\\"|[^\"])*?)\"", Pr = "'((\\\\'|[^'])*?)'", kr = /^#$/, De$1 = "'", Ne$2 = "\"", oe$2 = "$", C$3 = "", Mr = 4294967296;
 for (let e = 0; e < 4; e++) C$3 += (Mr * Math.random()).toString(16);
 var Or = new RegExp("^" + C$3);
 function Dr(e, r) {
@@ -3805,13 +3783,7 @@ function ae$2(e, r, t) {
 function Ur(e, r) {
 	if (!e) throw new Error(r ?? "Assertion failed");
 }
-var U$4 = "/pglite";
-var I$2 = U$4 + "/data";
-var Hr = U$4 + "/icu";
-var Lr = U$4 + "/bin/initdb";
-var pt$1 = U$4 + "/bin/postgres";
-var Ue$2 = U$4 + "/pgstdout";
-var He$2 = U$4 + "/pgstdin";
+var U$4 = "/pglite", I$2 = U$4 + "/data", Hr = U$4 + "/icu", Lr = U$4 + "/bin/initdb", pt$1 = U$4 + "/bin/postgres", Ue$2 = U$4 + "/pgstdout", He$2 = U$4 + "/pgstdin";
 function B$3(e, ...r) {
 	e && e > 0 && console.log("initdb: ", ...r);
 }
@@ -3919,8 +3891,7 @@ var Ce$2 = class {
 	async dumpTar(r, t) {
 		return ie$2(this.pg.Module.FS, I$2, r, t);
 	}
-};
-var Ie$1 = class {
+}, Ie$1 = class {
 	constructor(r, { debug: t = !1 } = {}) {
 		this.dataDir = r, this.debug = t;
 	}
@@ -3939,8 +3910,7 @@ var Ie$1 = class {
 			}]
 		} };
 	}
-};
-var xe$2 = {
+}, xe$2 = {
 	EBADF: 8,
 	EBADFD: 127,
 	EEXIST: 20,
@@ -3950,8 +3920,7 @@ var xe$2 = {
 	ENOENT: 44,
 	ENOTDIR: 54,
 	ENOTEMPTY: 55
-};
-var Ir = (e, r) => {
+}, Ir = (e, r) => {
 	let t = e.FS, n = r.debug ? console.log : null, i = {
 		tryFSOperation(o) {
 			try {
@@ -4097,30 +4066,7 @@ var Ir = (e, r) => {
 };
 // node_modules/@electric-sql/pglite/dist/chunk-UCFNZJLR.js
 u$1();
-var K$1 = 1024;
-var A$3;
-var F$3;
-var g$3;
-var m$4;
-var y$3;
-var E$3;
-var v$1;
-var n;
-var J$2;
-var H$2;
-var j$2;
-var z$4;
-var B$2;
-var U$3;
-var x$5;
-var D$5;
-var q$2;
-var I$1;
-var L$2;
-var C$2;
-var w$3;
-var T$3;
-var $$3 = class extends Ce$2 {
+var K$1 = 1024, A$3, F$3, g$3, m$4, y$3, E$3, v$1, n, J$2, H$2, j$2, z$4, B$2, U$3, x$5, D$5, q$2, I$1, L$2, C$2, w$3, T$3, $$3 = class extends Ce$2 {
 	constructor(e, { debug: t = !1 } = {}) {
 		super();
 		R$2(this, n);
@@ -4344,15 +4290,7 @@ var memfs2opfs_exports = /* @__PURE__ */ __exportAll({
 	OpfsBackend: () => p$1
 });
 u$1();
-var B$1 = 2;
-var N$3 = /^\/pg_wal\/[0-9A-F]{24}$/;
-var m$3;
-var y$2;
-var d$1;
-var P$3;
-var w$2;
-var x$4;
-var p$1 = class {
+var B$1 = 2, N$3 = /^\/pg_wal\/[0-9A-F]{24}$/, m$3, y$2, d$1, P$3, w$2, x$4, p$1 = class {
 	constructor(t, { maxConcurrentWrites: r = 16 } = {}) {
 		R$2(this, d$1);
 		R$2(this, m$3);
@@ -4519,32 +4457,10 @@ var m$2 = class extends Ce$2 {
 // node_modules/@electric-sql/pglite/dist/fs/opfs-ahp.js
 var opfs_ahp_exports = /* @__PURE__ */ __exportAll({ OpfsAhpFS: () => z$3 });
 u$1();
-var U$2 = "state.txt";
-var $$2 = "data";
-var M = {
+var U$2 = "state.txt", $$2 = "data", M = {
 	DIR: 16384,
 	FILE: 32768
-};
-var I;
-var k$1;
-var N$2;
-var H$1;
-var y$1;
-var f$1;
-var x$3;
-var F$2;
-var P$2;
-var S$2;
-var r;
-var L$1;
-var D$3;
-var E$1;
-var w$1;
-var m$1;
-var A$2;
-var C;
-var T$2;
-var z$3 = class extends Ie$1 {
+}, I, k$1, N$2, H$1, y$1, f$1, x$3, F$2, P$2, S$2, r, L$1, D$3, E$1, w$1, m$1, A$2, C, T$2, z$3 = class extends Ie$1 {
 	constructor(e, { initialPoolSize: t = 1e3, maintainedPoolSize: s = 100, debug: i = !1 } = {}) {
 		super(e, { debug: i });
 		R$2(this, r);
@@ -4980,69 +4896,7 @@ F$4(yn, {
 	types: () => je$1
 });
 u$1();
-var yt = globalThis.JSON.parse;
-var ht = globalThis.JSON.stringify;
-var ye$1 = 16;
-var he = 17;
-var bt = 18;
-var be = 20;
-var Ve$1 = 21;
-var Fe$1 = 23;
-var gt = 24;
-var ge$1 = 25;
-var Ge$1 = 26;
-var wt = 27;
-var At = 28;
-var St = 29;
-var we = 114;
-var Bt = 142;
-var Dt = 194;
-var It = 210;
-var xt = 602;
-var Mt = 604;
-var Rt = 650;
-var Qe$1 = 700;
-var _e$1 = 701;
-var Et = 702;
-var Ct = 703;
-var Tt = 704;
-var Nt = 718;
-var Pt = 774;
-var Ut = 790;
-var Lt = 829;
-var kt = 869;
-var Ot = 1033;
-var ve$1 = 1042;
-var He$1 = 1043;
-var ze = 1082;
-var Vt = 1083;
-var qe = 1114;
-var Ae = 1184;
-var Ft = 1186;
-var Gt = 1266;
-var Qt = 1560;
-var _t$1 = 1562;
-var vt = 1700;
-var Ht = 1790;
-var zt = 2202;
-var qt = 2203;
-var Yt = 2204;
-var jt = 2205;
-var Wt = 2206;
-var Kt = 2950;
-var Jt = 2970;
-var $t = 3220;
-var Xt = 3361;
-var Zt = 3402;
-var en = 3614;
-var tn = 3615;
-var nn = 3642;
-var rn = 3734;
-var sn = 3769;
-var Ye$1 = 3802;
-var an = 4089;
-var on = 4096;
-var je$1 = {
+var yt = globalThis.JSON.parse, ht = globalThis.JSON.stringify, ye$1 = 16, he = 17, bt = 18, be = 20, Ve$1 = 21, Fe$1 = 23, gt = 24, ge$1 = 25, Ge$1 = 26, wt = 27, At = 28, St = 29, we = 114, Bt = 142, Dt = 194, It = 210, xt = 602, Mt = 604, Rt = 650, Qe$1 = 700, _e$1 = 701, Et = 702, Ct = 703, Tt = 704, Nt = 718, Pt = 774, Ut = 790, Lt = 829, kt = 869, Ot = 1033, ve$1 = 1042, He$1 = 1043, ze = 1082, Vt = 1083, qe = 1114, Ae = 1184, Ft = 1186, Gt = 1266, Qt = 1560, _t$1 = 1562, vt = 1700, Ht = 1790, zt = 2202, qt = 2203, Yt = 2204, jt = 2205, Wt = 2206, Kt = 2950, Jt = 2970, $t = 3220, Xt = 3361, Zt = 3402, en = 3614, tn = 3615, nn = 3642, rn = 3734, sn = 3769, Ye$1 = 3802, an = 4089, on = 4096, je$1 = {
 	string: {
 		to: ge$1,
 		from: [
@@ -5140,10 +4994,7 @@ var je$1 = {
 			return Uint8Array.from({ length: t.length / 2 }, (n, s) => parseInt(t.substring(s * 2, (s + 1) * 2), 16));
 		}
 	}
-};
-var Se = ln(je$1);
-var un = Se.parsers;
-var cn = Se.serializers;
+}, Se = ln(je$1), un = Se.parsers, cn = Se.serializers;
 function se$1(e, t, n) {
 	if (e === null) return null;
 	let s = n?.[t] ?? Se.parsers[t];
@@ -5163,8 +5014,7 @@ function ln(e) {
 		serializers: {}
 	});
 }
-var pn = /\\/g;
-var dn = /"/g;
+var pn = /\\/g, dn = /"/g;
 function fn(e) {
 	return e.replace(pn, "\\\\").replace(dn, "\\\"");
 }
@@ -5276,16 +5126,7 @@ function U$1(e) {
 	}
 	return t;
 }
-var g$1;
-var b;
-var N$1;
-var ae$1;
-var L;
-var A$1;
-var ie$1;
-var T$1;
-var Je$1;
-var P$1 = class {
+var g$1, b, N$1, ae$1, L, A$1, ie$1, T$1, Je$1, P$1 = class {
 	constructor(t = 256) {
 		this.size = t;
 		R$2(this, A$1);
@@ -5321,7 +5162,7 @@ var P$1 = class {
 	}
 };
 g$1 = /* @__PURE__ */ new WeakMap(), b = /* @__PURE__ */ new WeakMap(), N$1 = /* @__PURE__ */ new WeakMap(), ae$1 = /* @__PURE__ */ new WeakMap(), L = /* @__PURE__ */ new WeakMap(), A$1 = /* @__PURE__ */ new WeakSet(), ie$1 = function(t) {
-	return new DataView(new ArrayBuffer(t));
+	return /* @__PURE__ */ new DataView(new ArrayBuffer(t));
 }, T$1 = function(t) {
 	if (h$1(this, g$1).byteLength - h$1(this, b) < t) {
 		let s = h$1(this, g$1).buffer, i = s.byteLength + (s.byteLength >> 1) + t;
@@ -5335,30 +5176,21 @@ g$1 = /* @__PURE__ */ new WeakMap(), b = /* @__PURE__ */ new WeakMap(), N$1 = /*
 	}
 	return h$1(this, g$1).buffer.slice(t ? 0 : 5, h$1(this, b));
 };
-var f = new P$1();
-var wn = (e) => {
+var f = new P$1(), wn = (e) => {
 	f.addInt16(3).addInt16(0);
 	for (let s of Object.keys(e)) f.addCString(s).addCString(e[s]);
 	f.addCString("client_encoding").addCString("UTF8");
 	let t = f.addCString("").flush(), n = t.byteLength + 4;
 	return new P$1().addInt32(n).add(t).flush();
-};
-var An = () => {
+}, An = () => {
 	let e = /* @__PURE__ */ new DataView(/* @__PURE__ */ new ArrayBuffer(8));
 	return e.setInt32(0, 8, !1), e.setInt32(4, 80877103, !1), new Uint8Array(e.buffer);
-};
-var Sn = (e) => f.addCString(e).flush(112);
-var Bn = (e, t) => (f.addCString(e).addInt32(U$1(t)).addString(t), f.flush(112));
-var Dn = (e) => f.addString(e).flush(112);
-var In = (e) => f.addCString(e).flush(81);
-var xn = [];
-var Mn = (e) => {
+}, Sn = (e) => f.addCString(e).flush(112), Bn = (e, t) => (f.addCString(e).addInt32(U$1(t)).addString(t), f.flush(112)), Dn = (e) => f.addString(e).flush(112), In = (e) => f.addCString(e).flush(81), xn = [], Mn = (e) => {
 	let t = e.name ?? "";
 	t.length > 63 && (console.error("Warning! Postgres only supports 63 characters for query names."), console.error("You supplied %s (%s)", t, t.length), console.error("This can cause conflicts and silent errors executing queries"));
 	let n = f.addCString(t).addCString(e.text).addInt16(e.types?.length ?? 0);
 	return e.types?.forEach((s) => n.addInt32(s)), f.flush(80);
-};
-var k = new P$1();
+}, k = new P$1();
 var Rn = (e, t) => {
 	for (let n = 0; n < e.length; n++) {
 		let s = t ? t(e[n], n) : e[n];
@@ -5368,12 +5200,10 @@ var Rn = (e, t) => {
 			f.addInt16(1), k.addInt32(i.byteLength), k.add(i);
 		} else f.addInt16(0), k.addInt32(U$1(s)), k.addString(s);
 	}
-};
-var En = (e = {}) => {
+}, En = (e = {}) => {
 	let t = e.portal ?? "", n = e.statement ?? "", s = e.binary ?? !1, i = e.values ?? xn, a = i.length;
 	return f.addCString(t).addCString(n), f.addUint16(a), Rn(i, e.valueMapper), f.addUint16(a), f.add(k.flush()), f.addInt16(s ? 1 : 0), f.flush(66);
-};
-var Cn = new Uint8Array([
+}, Cn = new Uint8Array([
 	69,
 	0,
 	0,
@@ -5384,40 +5214,25 @@ var Cn = new Uint8Array([
 	0,
 	0,
 	0
-]);
-var Tn = (e) => {
+]), Tn = (e) => {
 	if (!e || !e.portal && !e.rows) return Cn;
-	let t = e.portal ?? "", n = e.rows ?? 0, s = U$1(t), i = 4 + s + 1 + 4, a = new DataView(new ArrayBuffer(1 + i));
+	let t = e.portal ?? "", n = e.rows ?? 0, s = U$1(t), i = 4 + s + 1 + 4, a = /* @__PURE__ */ new DataView(new ArrayBuffer(1 + i));
 	return a.setUint8(0, 69), a.setInt32(1, i, !1), new TextEncoder().encodeInto(t, new Uint8Array(a.buffer, 5)), a.setUint8(s + 5, 0), a.setUint32(a.byteLength - 4, n, !1), new Uint8Array(a.buffer);
-};
-var Nn = (e, t) => {
+}, Nn = (e, t) => {
 	let n = /* @__PURE__ */ new DataView(/* @__PURE__ */ new ArrayBuffer(16));
 	return n.setInt32(0, 16, !1), n.setInt16(4, 1234, !1), n.setInt16(6, 5678, !1), n.setInt32(8, e, !1), n.setInt32(12, t, !1), new Uint8Array(n.buffer);
-};
-var Be$1 = (e, t) => {
+}, Be$1 = (e, t) => {
 	let n = new P$1();
 	return n.addCString(t), n.flush(e);
-};
-var Pn = f.addCString("P").flush(68);
-var Un = f.addCString("S").flush(68);
-var Ln = (e) => e.name ? Be$1(68, `${e.type}${e.name ?? ""}`) : e.type === "P" ? Pn : Un;
-var kn = (e) => {
+}, Pn = f.addCString("P").flush(68), Un = f.addCString("S").flush(68), Ln = (e) => e.name ? Be$1(68, `${e.type}${e.name ?? ""}`) : e.type === "P" ? Pn : Un, kn = (e) => {
 	return Be$1(67, `${e.type}${e.name ?? ""}`);
-};
-var On = (e) => f.add(e).flush(100);
-var Vn = (e) => Be$1(102, e);
-var oe$1 = (e) => new Uint8Array([
+}, On = (e) => f.add(e).flush(100), Vn = (e) => Be$1(102, e), oe$1 = (e) => new Uint8Array([
 	e,
 	0,
 	0,
 	0,
 	4
-]);
-var Fn = oe$1(72);
-var Gn = oe$1(83);
-var Qn = oe$1(88);
-var _n = oe$1(99);
-var $e$1 = {
+]), Fn = oe$1(72), Gn = oe$1(83), Qn = oe$1(88), _n = oe$1(99), $e$1 = {
 	startup: wn,
 	password: Sn,
 	requestSsl: An,
@@ -5471,98 +5286,81 @@ u$1();
 var De = {
 	name: "parseComplete",
 	length: 5
-};
-var Ie = {
+}, Ie = {
 	name: "bindComplete",
 	length: 5
-};
-var xe$1 = {
+}, xe$1 = {
 	name: "closeComplete",
 	length: 5
-};
-var Me$1 = {
+}, Me$1 = {
 	name: "noData",
 	length: 5
-};
-var Re = {
+}, Re = {
 	name: "portalSuspended",
 	length: 5
-};
-var Ee$1 = {
+}, Ee$1 = {
 	name: "replicationStart",
 	length: 4
-};
-var Ce$1 = {
+}, Ce$1 = {
 	name: "emptyQuery",
 	length: 4
-};
-var Te$1 = {
+}, Te$1 = {
 	name: "copyDone",
 	length: 4
-};
-var F$1 = class {
+}, F$1 = class {
 	constructor(t) {
 		this.length = t;
 		this.name = "authenticationOk";
 	}
-};
-var G$1 = class {
+}, G$1 = class {
 	constructor(t) {
 		this.length = t;
 		this.name = "authenticationCleartextPassword";
 	}
-};
-var Q$1 = class {
+}, Q$1 = class {
 	constructor(t, n) {
 		this.length = t;
 		this.salt = n;
 		this.name = "authenticationMD5Password";
 	}
-};
-var _ = class {
+}, _ = class {
 	constructor(t, n) {
 		this.length = t;
 		this.mechanisms = n;
 		this.name = "authenticationSASL";
 	}
-};
-var v = class {
+}, v = class {
 	constructor(t, n) {
 		this.length = t;
 		this.data = n;
 		this.name = "authenticationSASLContinue";
 	}
-};
-var H = class {
+}, H = class {
 	constructor(t, n) {
 		this.length = t;
 		this.data = n;
 		this.name = "authenticationSASLFinal";
 	}
-};
-var O$1 = class extends Error {
+}, O$1 = class extends Error {
 	constructor(n, s, i) {
 		super(n);
 		this.length = s;
 		this.name = i;
 	}
-};
-var z$2 = class {
+}, z$2 = class {
 	constructor(t, n) {
 		this.length = t;
 		this.chunk = n;
 		this.name = "copyData";
 	}
-};
-var q$1 = class {
+}, q$1 = class {
 	constructor(t, n, s, i) {
 		this.length = t;
 		this.name = n;
 		this.binary = s;
 		this.columnTypes = new Array(i);
 	}
-};
-var Y$1 = class {
+}, Y$1 = class {
 	constructor(t, n, s, i, a, u, m) {
 		this.name = t;
 		this.tableID = n;
@@ -5572,40 +5370,35 @@ var Y$1 = class {
 		this.dataTypeModifier = u;
 		this.format = m;
 	}
-};
-var j$1 = class {
+}, j$1 = class {
 	constructor(t, n) {
 		this.length = t;
 		this.fieldCount = n;
 		this.name = "rowDescription";
 		this.fields = new Array(this.fieldCount);
 	}
-};
-var W = class {
+}, W = class {
 	constructor(t, n) {
 		this.length = t;
 		this.parameterCount = n;
 		this.name = "parameterDescription";
 		this.dataTypeIDs = new Array(this.parameterCount);
 	}
-};
-var K = class {
+}, K = class {
 	constructor(t, n, s) {
 		this.length = t;
 		this.parameterName = n;
 		this.parameterValue = s;
 		this.name = "parameterStatus";
 	}
-};
-var J$1 = class {
+}, J$1 = class {
 	constructor(t, n, s) {
 		this.length = t;
 		this.processID = n;
 		this.secretKey = s;
 		this.name = "backendKeyData";
 	}
-};
-var $$1 = class {
+}, $$1 = class {
 	constructor(t, n, s, i) {
 		this.length = t;
 		this.processId = n;
@@ -5613,30 +5406,26 @@ var $$1 = class {
 		this.payload = i;
 		this.name = "notification";
 	}
-};
-var X = class {
+}, X = class {
 	constructor(t, n) {
 		this.length = t;
 		this.status = n;
 		this.name = "readyForQuery";
 	}
-};
-var Z$1 = class {
+}, Z$1 = class {
 	constructor(t, n) {
 		this.length = t;
 		this.text = n;
 		this.name = "commandComplete";
 	}
-};
-var ee$1 = class {
+}, ee$1 = class {
 	constructor(t, n) {
 		this.length = t;
 		this.fields = n;
 		this.name = "dataRow";
 		this.fieldCount = n.length;
 	}
-};
-var te$1 = class {
+}, te$1 = class {
 	constructor(t, n) {
 		this.length = t;
 		this.message = n;
@@ -5657,13 +5446,7 @@ var Pe$1 = {
 	binary: 1
 };
 u$1();
-var vn = /* @__PURE__ */ new ArrayBuffer(0);
-var x$2;
-var w;
-var ce$1;
-var le$1;
-var V$1;
-var ue$1 = class {
+var vn = /* @__PURE__ */ new ArrayBuffer(0), x$2, w, ce$1, le$1, V$1, ue$1 = class {
 	constructor(t = 0) {
 		R$2(this, x$2, new DataView(vn));
 		R$2(this, w);
@@ -5706,33 +5489,8 @@ var ue$1 = class {
 	}
 };
 x$2 = /* @__PURE__ */ new WeakMap(), w = /* @__PURE__ */ new WeakMap(), ce$1 = /* @__PURE__ */ new WeakMap(), le$1 = /* @__PURE__ */ new WeakMap(), V$1 = /* @__PURE__ */ new WeakMap();
-var Ue$1 = 1;
-var Xe$1 = Ue$1 + 4;
-var Ze$1 = /* @__PURE__ */ new ArrayBuffer(0);
-var S$1;
-var B;
-var D$2;
-var o$1;
-var c;
-var Le$1;
-var et;
-var tt$1;
-var nt$1;
-var rt$1;
-var st;
-var it$1;
-var at$1;
-var ke$1;
-var ot$1;
-var ut;
-var ct;
-var lt$1;
-var pt;
-var dt;
-var ft;
-var mt;
-var Oe;
-var pe$1 = class {
+var Ue$1 = 1, Xe$1 = Ue$1 + 4, Ze$1 = /* @__PURE__ */ new ArrayBuffer(0);
+var S$1, B, D$2, o$1, c, Le$1, et, tt$1, nt$1, rt$1, st, it$1, at$1, ke$1, ot$1, ut, ct, lt$1, pt, dt, ft, mt, Oe, pe$1 = class {
 	constructor() {
 		R$2(this, c);
 		R$2(this, S$1, new DataView(Ze$1));
@@ -5931,15 +5689,7 @@ function P(h) {
 	return s.query = h.query, s.params = h.params, s.queryOptions = h.options, s;
 }
 u$1();
-var T;
-var p;
-var t;
-var u;
-var R;
-var m;
-var F;
-var D$1;
-var z$1 = class {
+var T, p, t, u, R, m, F, D$1, z$1 = class {
 	constructor() {
 		R$2(this, t);
 		this.serializers = { ...cn };
@@ -6112,10 +5862,7 @@ T = /* @__PURE__ */ new WeakMap(), p = /* @__PURE__ */ new WeakMap(), t = /* @__
 };
 // node_modules/@electric-sql/pglite/dist/chunk-CTPU3OXM.js
 u$1();
-var lt = /* @__PURE__ */ new Error("timeout while waiting for mutex to become available");
-var ot = /* @__PURE__ */ new Error("mutex already locked");
-var tt = /* @__PURE__ */ new Error("request for lock canceled");
-var rt = function(e, t, r, _) {
+var lt = /* @__PURE__ */ new Error("timeout while waiting for mutex to become available"), ot = /* @__PURE__ */ new Error("mutex already locked"), tt = /* @__PURE__ */ new Error("request for lock canceled"), rt = function(e, t, r, _) {
 	function n(a) {
 		return a instanceof r ? a : new r(function(i) {
 			i(a);
@@ -6141,8 +5888,7 @@ var rt = function(e, t, r, _) {
 		}
 		s((_ = _.apply(e, t || [])).next());
 	});
-};
-var ke = class {
+}, ke = class {
 	constructor(t, r = tt) {
 		this._value = t, this._cancelError = r, this._weightedQueues = [], this._weightedWaiters = [];
 	}
@@ -6206,8 +5952,7 @@ var ke = class {
 	_drainUnlockWaiters() {
 		for (let t = this._value; t > 0; t--) this._weightedWaiters[t - 1] && (this._weightedWaiters[t - 1].forEach((r) => r()), this._weightedWaiters[t - 1] = []);
 	}
-};
-var _t = function(e, t, r, _) {
+}, _t = function(e, t, r, _) {
 	function n(a) {
 		return a instanceof r ? a : new r(function(i) {
 			i(a);
@@ -6233,8 +5978,7 @@ var _t = function(e, t, r, _) {
 		}
 		s((_ = _.apply(e, t || [])).next());
 	});
-};
-var V = class {
+}, V = class {
 	constructor(t) {
 		this._semaphore = new ke(1, t);
 	}
@@ -14874,52 +14618,7 @@ var Y = class {
 		this.databaseError = null;
 		this.results = t.results || [], this.throwOnError = t.throwOnError || !1, this.onNotice = t.onNotice, this.databaseError = t.databaseError === void 0 ? null : t.databaseError;
 	}
-};
-var G;
-var $;
-var Q;
-var J;
-var te;
-var re;
-var de;
-var Me;
-var ve;
-var _e;
-var ne;
-var ce;
-var ae;
-var Z;
-var E;
-var D;
-var x;
-var ie;
-var A;
-var le;
-var j;
-var U;
-var z;
-var O;
-var ue;
-var pe;
-var ge;
-var oe;
-var S;
-var Te;
-var Pe;
-var Ee;
-var We;
-var Ve;
-var Xe;
-var Ke;
-var Ce;
-var Ye;
-var N;
-var $e;
-var Qe;
-var Je;
-var Ze;
-var xe;
-var q = class q extends z$1 {
+}, G, $, Q, J, te, re, de, Me, ve, _e, ne, ce, ae, Z, E, D, x, ie, A, le, j, U, z, O, ue, pe, ge, oe, S, Te, Pe, Ee, We, Ve, Xe, Ke, Ce, Ye, N, $e, Qe, Je, Ze, xe, q = class q extends z$1 {
 	constructor(r = {}, _ = {}) {
 		super();
 		R$2(this, S);

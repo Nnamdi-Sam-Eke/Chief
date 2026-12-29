@@ -183,7 +183,8 @@ Return ONLY valid JSON matching:
     "insights": [{"title":string,"body":string,"severity":"info|attention|urgent"}],
     "profileUpdates": {"currentFocus":string,"addPrinciple":string},
     "draft": {"title":string,"body":string,"kind":"message|plan|tasklist"},
-    "emailDrafts": [{"to":string,"subject":string,"body":string}]
+    "emailDrafts": [{"to":string,"subject":string,"body":string}],
+    "pilotActions": [{"kind":"world.create_task|world.update_project_status|world.capture_note|world.schedule_decision_review|draft.prepare_email|mission.launch|browser.open_url|system.copy_snippet|desktop.launch_app","title":string,"summary":string,"params":{}}]
   }
 }
 

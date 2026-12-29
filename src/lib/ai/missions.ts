@@ -1,17 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "@/lib/auth/middleware";
-import { MISSION_SPECIALIST_ROLES } from "@/lib/companion/types";
+import { MISSION_SPECIALIST_ROLES, MODEL_PROVIDERS } from "@/lib/companion/types";
 import { missionPlanSchema, missionStepResultSchema } from "@/lib/companion/mission-validation";
 import { consumeMissionRequest } from "./mission-budget.server";
+import { executeRoutedChatCompletion, hasAnyConfiguredProvider } from "./model-router.server";
 
 const PLAN_TIMEOUT_MS = 25_000;
-const MODEL_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 const planInputSchema = z
   .object({
     objective: z.string().trim().min(3).max(1200),
     context: z.string().max(4000).default(""),
+    preferredProvider: z.enum(MODEL_PROVIDERS).optional(),
+    allowLocalFallback: z.boolean().optional(),
   })
   .strict();
 
@@ -39,6 +41,9 @@ const stepInputSchema = z
       )
       .max(3)
       .default([]),
+    parallelMode: z.boolean().optional(),
+    preferredProvider: z.enum(MODEL_PROVIDERS).optional(),
+    allowLocalFallback: z.boolean().optional(),
   })
   .strict();
 
@@ -61,27 +66,18 @@ async function checkMissionRequestBudget(userId: string): Promise<string | null>
 async function requestStructuredOutput(
   messages: Array<{ role: "system" | "user"; content: string }>,
   maxTokens: number,
+  routing?: { preferredProvider?: (typeof MODEL_PROVIDERS)[number]; allowLocalFallback?: boolean },
 ): Promise<ModelResult> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    return { ok: false, error: "Mission Desk is not connected to its AI provider." };
-  }
-
-  let response: Response;
+  let routed;
   try {
-    response = await fetch(MODEL_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
-        messages,
-        temperature: 0.3,
-        max_tokens: maxTokens,
-        response_format: { type: "json_object" },
-      }),
+    routed = await executeRoutedChatCompletion({
+      messages,
+      temperature: 0.3,
+      maxTokens,
+      stream: false,
+      jsonMode: true,
+      preferred: routing?.preferredProvider,
+      allowLocalFallback: routing?.allowLocalFallback,
       signal: AbortSignal.timeout(PLAN_TIMEOUT_MS),
     });
   } catch (error) {
@@ -90,13 +86,14 @@ async function requestStructuredOutput(
       error:
         error instanceof Error && error.name === "TimeoutError"
           ? "The mission step timed out. It is safe to retry."
-          : "Could not reach the mission AI provider. Please retry.",
+          : "Could not reach any configured AI provider. Please retry.",
     };
   }
 
-  if (!response.ok) {
-    return { ok: false, error: `The mission AI provider returned an error (${response.status}).` };
+  if (!routed.ok) {
+    return { ok: false, error: routed.error };
   }
+  const response = routed.response;
 
   let providerBody: unknown;
   try {
@@ -123,8 +120,8 @@ export const createMissionPlan = createServerFn({ method: "POST" })
   .validator((input) => planInputSchema.parse(input))
   .middleware([authMiddleware])
   .handler(async ({ context, data }) => {
-    if (!process.env.GROQ_API_KEY) {
-      return { ok: false as const, error: "Mission Desk is not connected to its AI provider." };
+    if (!hasAnyConfiguredProvider()) {
+      return { ok: false as const, error: "Mission Desk is not connected to any AI provider." };
     }
     const limitError = await checkMissionRequestBudget(context.userId);
     if (limitError) return { ok: false as const, error: limitError };
@@ -152,6 +149,7 @@ export const createMissionPlan = createServerFn({ method: "POST" })
         },
       ],
       1000,
+      { preferredProvider: data.preferredProvider, allowLocalFallback: data.allowLocalFallback },
     );
     if (!response.ok) return response;
 
@@ -169,11 +167,11 @@ export const runMissionStep = createServerFn({ method: "POST" })
   .validator((input) => stepInputSchema.parse(input))
   .middleware([authMiddleware])
   .handler(async ({ context, data }) => {
-    if (data.stepNumber !== data.previousResults.length + 1) {
+    if (!data.parallelMode && data.stepNumber !== data.previousResults.length + 1) {
       return { ok: false as const, error: "Run mission steps in order." };
     }
-    if (!process.env.GROQ_API_KEY) {
-      return { ok: false as const, error: "Mission Desk is not connected to its AI provider." };
+    if (!hasAnyConfiguredProvider()) {
+      return { ok: false as const, error: "Mission Desk is not connected to any AI provider." };
     }
     const limitError = await checkMissionRequestBudget(context.userId);
     if (limitError) return { ok: false as const, error: limitError };
@@ -208,6 +206,7 @@ export const runMissionStep = createServerFn({ method: "POST" })
         },
       ],
       900,
+      { preferredProvider: data.preferredProvider, allowLocalFallback: data.allowLocalFallback },
     );
     if (!response.ok) return response;
 

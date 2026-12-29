@@ -1,5 +1,5 @@
 import { o as __toESM } from "../_runtime.mjs";
-import { Gt as require_react } from "./@tanstack/react-router+[...].mjs";
+import { $t as require_react } from "./@tanstack/react-router+[...].mjs";
 // node_modules/zustand/esm/vanilla.mjs
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var createStoreImpl = (createState) => {
@@ -160,6 +160,7 @@ var persistImpl = (config, baseOptions) => (set, get, api) => {
 	};
 	api.persist = {
 		setOptions: (newOptions) => {
+			if ("name" in newOptions && newOptions.name !== options.name || newOptions.storage && newOptions.storage !== storage) ++hydrationVersion;
 			options = {
 				...options,
 				...newOptions

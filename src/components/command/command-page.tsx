@@ -1,12 +1,27 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
-import { ArrowRight, Check, Circle, Scale, Sparkles, TriangleAlert, X } from "lucide-react";
+import {
+  ArrowRight,
+  Bot,
+  Check,
+  Circle,
+  Cpu,
+  Fingerprint,
+  Scale,
+  ShieldAlert,
+  Sparkles,
+  TriangleAlert,
+  Waves,
+  X,
+} from "lucide-react";
 import { PresenceOrb, PresenceStatus } from "@/components/presence/orb";
 import { FocusSessionCard } from "@/components/ambient/focus-session-card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { LOOP, lifecycleTone, severityTone } from "@/components/status";
+import { getModelRouterStatus } from "@/lib/ai/model-router";
+import type { ProviderStatusInfo } from "@/lib/ai/model-router.server";
 import { detectAmbientContext } from "@/lib/companion/ambient-context";
 import { summarizeAmbientState } from "@/lib/companion/ambient-summary";
 import { buildDailyBrief } from "@/lib/companion/daily-brief";
@@ -79,6 +94,7 @@ export function CommandPage() {
   const [calendarConnected, setCalendarConnected] = useState(false);
   const [calendarError, setCalendarError] = useState<string | null>(null);
   const [calendarLoading, setCalendarLoading] = useState(true);
+  const [providers, setProviders] = useState<ProviderStatusInfo[]>([]);
   // Insights mid-exit animation (see .insight-exit in styles.css): the
   // actual store mutation is deferred until the animation finishes, so the
   // item stays rendered (and visible sliding away) instead of vanishing the
@@ -165,6 +181,25 @@ export function CommandPage() {
     void refreshCalendar();
   }, [refreshCalendar]);
 
+  useEffect(() => {
+    let active = true;
+    void getModelRouterStatus()
+      .then((res) => {
+        if (active) setProviders(res.providers);
+      })
+      .catch(() => {
+        if (active) setProviders([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const configuredProviders = providers.filter((p) => p.configured).length;
+  const runningMissionsCount = world.missions.filter((m) => m.status === "running").length;
+  const pendingPilotCount = (world.pilotActions ?? []).filter((a) => a.status === "pending").length;
+  const voiceLockActive = world.speakerLock.enabled && world.speakerLock.vector.length === 16;
+
   return (
     <div className="space-y-8">
       <header
@@ -181,7 +216,7 @@ export function CommandPage() {
           </p>
         </div>
         <div className="flex items-center gap-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
-          <PresenceOrb state={world.presence} />
+          <PresenceOrb state={world.presence} showHudRings />
           <div className="max-w-sm">
             <div className="mb-2 flex items-center gap-2">
               <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">Chief</div>
@@ -273,6 +308,92 @@ export function CommandPage() {
       <div className="pop-in" style={popStyle(520)}>
         <FocusSessionCard />
       </div>
+
+      <section
+        className="pop-in rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]"
+        style={popStyle(560)}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">
+              Live systems telemetry
+            </div>
+            <h2 className="mt-1 font-display text-2xl text-fg">Active subsystems</h2>
+          </div>
+          <Badge tone={configuredProviders > 0 ? "ok" : "warn"}>
+            {providers.length > 0 ? `${configuredProviders}/${providers.length} routes ready` : "Checking routes"}
+          </Badge>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Link
+            to="/settings"
+            className="lift-on-hover rounded-[var(--radius-md)] bg-surface-2 p-3.5 transition-colors hover:bg-surface-2/80"
+          >
+            <div className="flex items-center gap-2 text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
+              <Cpu className="size-3.5 text-sky-300" />
+              Model route
+            </div>
+            <div className="mt-2 text-sm font-medium capitalize text-fg">
+              {world.modelRouting.provider}
+            </div>
+            <div className="mt-0.5 text-xs text-muted">
+              {world.modelRouting.allowLocalFallback ? "Ollama fallback on" : "Cloud route only"}
+            </div>
+          </Link>
+
+          <Link
+            to="/missions"
+            className="lift-on-hover rounded-[var(--radius-md)] bg-surface-2 p-3.5 transition-colors hover:bg-surface-2/80"
+          >
+            <div className="flex items-center gap-2 text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
+              <Bot className="size-3.5 text-sky-300" />
+              Parallel missions
+            </div>
+            <div className="mt-2 text-sm font-medium text-fg tabular-nums">
+              {runningMissionsCount} running
+            </div>
+            <div className="mt-0.5 text-xs text-muted tabular-nums">
+              {world.missions.length} saved in workspace
+            </div>
+          </Link>
+
+          <Link
+            to="/pilot"
+            className="lift-on-hover rounded-[var(--radius-md)] bg-surface-2 p-3.5 transition-colors hover:bg-surface-2/80"
+          >
+            <div className="flex items-center gap-2 text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
+              <ShieldAlert className={cn("size-3.5", pendingPilotCount > 0 ? "text-warn" : "text-ok")} />
+              Pilot queue
+            </div>
+            <div className="mt-2 text-sm font-medium text-fg tabular-nums">
+              {pendingPilotCount} pending
+            </div>
+            <div className="mt-0.5 text-xs text-muted">
+              Confirm {world.pilotSettings.confirmThreshold}+ risk
+            </div>
+          </Link>
+
+          <Link
+            to="/companion"
+            className="lift-on-hover rounded-[var(--radius-md)] bg-surface-2 p-3.5 transition-colors hover:bg-surface-2/80"
+          >
+            <div className="flex items-center gap-2 text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
+              {voiceLockActive ? (
+                <Fingerprint className="size-3.5 text-sky-300" />
+              ) : (
+                <Waves className="size-3.5 text-sky-300" />
+              )}
+              Voice & lock
+            </div>
+            <div className="mt-2 text-sm font-medium text-fg">
+              {voiceLockActive ? "Voiceprint locked" : world.alwaysListening ? "Wake-word active" : "Standby"}
+            </div>
+            <div className="mt-0.5 text-xs text-muted">
+              {world.fullDuplexEnabled ? "Full-duplex barge-in on" : "Push-to-interrupt"}
+            </div>
+          </Link>
+        </div>
+      </section>
 
       <section className="pop-in grid gap-4 lg:grid-cols-3" style={popStyle(600)}>
         <Panel title="Today" hint="Commitments and next actions">

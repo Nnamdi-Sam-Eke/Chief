@@ -50,8 +50,60 @@ export const MISSION_SPECIALIST_ROLES = [
   "Synthesizer",
 ] as const;
 export type MissionSpecialistRole = (typeof MISSION_SPECIALIST_ROLES)[number];
-export type MissionStatus = "ready" | "paused" | "completed" | "cancelled";
-export type MissionStepStatus = "pending" | "completed";
+export type MissionStatus = "ready" | "running" | "paused" | "completed" | "cancelled";
+export type MissionStepStatus = "pending" | "running" | "completed" | "failed";
+
+export const MODEL_PROVIDERS = ["auto", "groq", "openrouter", "nvidia", "openai", "ollama"] as const;
+export type ModelProviderPreference = (typeof MODEL_PROVIDERS)[number];
+
+export interface ModelRoutingConfig {
+  provider: ModelProviderPreference;
+  allowLocalFallback: boolean;
+}
+
+export const PILOT_ACTION_KINDS = [
+  "world.create_task",
+  "world.update_project_status",
+  "world.capture_note",
+  "world.schedule_decision_review",
+  "draft.prepare_email",
+  "mission.launch",
+  "browser.open_url",
+  "system.copy_snippet",
+  "desktop.launch_app",
+] as const;
+export type PilotActionKind = (typeof PILOT_ACTION_KINDS)[number];
+export type PilotRiskLevel = "low" | "medium" | "high";
+export type PilotActionStatus = "pending" | "executed" | "rejected" | "failed";
+
+export interface PilotAction {
+  id: string;
+  kind: PilotActionKind;
+  title: string;
+  summary: string;
+  risk: PilotRiskLevel;
+  params: Record<string, string>;
+  status: PilotActionStatus;
+  createdAt: string;
+  resolvedAt?: string;
+  result?: string;
+  source?: "chat" | "pilot" | "mission";
+}
+
+export interface PilotSettings {
+  enabled: boolean;
+  /** Minimum risk level that requires explicit confirmation before execution. */
+  confirmThreshold: PilotRiskLevel;
+}
+
+export interface SpeakerLockProfile {
+  enabled: boolean;
+  threshold: number;
+  enrolledSamples: number;
+  /** 16-band normalized acoustic fingerprint vector (device-local only). */
+  vector: number[];
+  enrolledAt?: string;
+}
 
 export interface MissionPlanStep {
   role: MissionSpecialistRole;
@@ -287,6 +339,15 @@ export interface CompanionWorld {
    * you open the app. Regenerated (not appended to) each day it runs.
    */
   dailyBrief?: DailyBrief;
+  /** Multi-provider model routing preference (API keys stay server-side). */
+  modelRouting: ModelRoutingConfig;
+  /** Permissioned Pilot Mode action queue and execution log. */
+  pilotActions: PilotAction[];
+  pilotSettings: PilotSettings;
+  /** Device-local acoustic voiceprint lock (never synced to server). */
+  speakerLock: SpeakerLockProfile;
+  /** Device-local full-duplex voice barge-in toggle (never synced to server). */
+  fullDuplexEnabled: boolean;
 }
 
 export interface DailyBriefLine {
@@ -424,6 +485,13 @@ export interface MutationPayload {
     to: string;
     subject: string;
     body: string;
+  }>;
+  /** Optional Pilot Mode actions proposed by Chief (always gated through the Pilot queue). */
+  pilotActions?: Array<{
+    kind: PilotActionKind;
+    title: string;
+    summary: string;
+    params?: Record<string, string>;
   }>;
 }
 

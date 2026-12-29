@@ -11,7 +11,6 @@ function __require() {
 var require_data_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var Buffer = require_safe_buffer().Buffer;
 	var Stream = (/* @__PURE__ */ __require())("stream");
-	var util = (/* @__PURE__ */ __require())("util");
 	function DataStream(data) {
 		this.buffer = null;
 		this.writable = true;
@@ -37,7 +36,7 @@ var require_data_stream = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}
 		throw new TypeError("Unexpected data type (" + typeof data + ")");
 	}
-	util.inherits(DataStream, Stream);
+	(/* @__PURE__ */ __require())("util").inherits(DataStream, Stream);
 	DataStream.prototype.write = function write(data) {
 		this.buffer = Buffer.concat([this.buffer, Buffer.from(data)]);
 		this.emit("data", data);

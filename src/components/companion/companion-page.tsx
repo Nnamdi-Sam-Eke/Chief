@@ -19,6 +19,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { askChief, interruptCurrentResponse } from "@/lib/ai/ask";
 import { suggestedPrompts } from "@/lib/companion/insights";
 import { useCompanion } from "@/lib/companion/store";
+import { pushMicFrame } from "@/lib/voice/audio-level";
+import {
+  cosineSimilarity,
+  startMicAnalyser,
+  type LiveMicMonitorHandle,
+} from "@/lib/voice/speaker-lock";
 import { createSpeechInput } from "@/lib/voice/speech-input";
 import type { SpeechInputHandle } from "@/lib/voice/speech-input";
 import type { ChatMessage } from "@/lib/companion/types";
@@ -106,6 +112,7 @@ export function CompanionPage({ preset }: { preset?: string }) {
   const scroller = useRef<HTMLDivElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const speechHandleRef = useRef<SpeechInputHandle | null>(null);
+  const micMonitorRef = useRef<LiveMicMonitorHandle | null>(null);
   const responseAbortRef = useRef<AbortController | null>(null);
   const prompts = suggestedPrompts(world);
   const transcriptMessages = mergePendingTurns(world.messages, pendingTurns);
@@ -379,7 +386,21 @@ export function CompanionPage({ preset }: { preset?: string }) {
       if (cancelled || speechHandleRef.current) return;
       const handle = createSpeechInput({
         onTranscript: (transcript) => {
-          if (transcript) void sendRef.current(transcript);
+          if (!transcript) return;
+          const lock = useCompanion.getState().speakerLock;
+          if (lock.enabled && lock.vector.length === 16) {
+            const latest = micMonitorRef.current?.getLatestVector();
+            if (!latest) {
+              toast("Speaker lock could not sample your voice. Try speaking slightly louder.");
+              return;
+            }
+            const score = cosineSimilarity(lock.vector, latest);
+            if (score < lock.threshold) {
+              toast(`Voiceprint mismatch (${Math.round(score * 100)}%). Ignored.`);
+              return;
+            }
+          }
+          void sendRef.current(transcript);
         },
         onSpeechActivity: (active) => {
           if (!facefulMode) return;
@@ -441,6 +462,39 @@ export function CompanionPage({ preset }: { preset?: string }) {
   }, [conversationMode, conversationPaused, facefulMode]);
 
   useEffect(() => {
+    if (!conversationMode) {
+      micMonitorRef.current?.stop();
+      micMonitorRef.current = null;
+      return;
+    }
+    let cancelled = false;
+    void startMicAnalyser({
+      onLevel: (level, bands) => pushMicFrame(level, bands),
+      bargeInEnabled: () => useCompanion.getState().fullDuplexEnabled,
+      bargeInActive: () => useCompanion.getState().presence === "speaking",
+      onBargeIn: () => {
+        responseAbortRef.current?.abort();
+        responseAbortRef.current = null;
+        interruptCurrentResponse();
+        useCompanion.getState().setPresence("listening");
+      },
+    })
+      .then((monitor) => {
+        if (cancelled) monitor.stop();
+        else micMonitorRef.current = monitor;
+      })
+      .catch(() => {
+        // Optional audio analyser; speech recognition can continue without it
+      });
+
+    return () => {
+      cancelled = true;
+      micMonitorRef.current?.stop();
+      micMonitorRef.current = null;
+    };
+  }, [conversationMode]);
+
+  useEffect(() => {
     if (conversationMode) return;
     if (
       !useCompanion.getState().alwaysListening &&
@@ -460,6 +514,8 @@ export function CompanionPage({ preset }: { preset?: string }) {
         useCompanion.getState().setPresence("idle");
       }
       speechHandleRef.current?.stop();
+      micMonitorRef.current?.stop();
+      micMonitorRef.current = null;
     };
   }, []);
 
@@ -528,7 +584,7 @@ export function CompanionPage({ preset }: { preset?: string }) {
           <X />
         </Button>
         <div className="faceful-center">
-          <PresenceOrb state={world.presence} className="faceful-orb" />
+          <PresenceOrb state={world.presence} size="hud" showHudRings className="faceful-orb" />
           <PresenceStatus state={world.presence} className="faceful-status" />
           <p className="faceful-hint" aria-live="polite">
             {facefulHint}

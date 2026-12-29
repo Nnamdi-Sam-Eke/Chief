@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { pushOutputPulse } from "@/lib/voice/audio-level";
 
 export interface VoiceStream {
   append(text: string): void;
@@ -65,6 +66,7 @@ export function createVoiceStream(onStart?: () => void): VoiceStream {
       closing = true;
       buffer = "";
       pendingUtterances = 0;
+      pushOutputPulse(0);
       synth?.cancel();
       settleIfDone();
     },
@@ -73,6 +75,7 @@ export function createVoiceStream(onStart?: () => void): VoiceStream {
   function settleIfDone() {
     if (!closing || pendingUtterances !== 0 || settled) return;
     settled = true;
+    pushOutputPulse(0);
     if (activeVoiceStream === stream) activeVoiceStream = null;
     resolveFinished();
   }
@@ -88,6 +91,9 @@ export function createVoiceStream(onStart?: () => void): VoiceStream {
       pendingUtterances = Math.max(0, pendingUtterances - 1);
       settleIfDone();
     };
+    utterance.onboundary = () => {
+      if (!cancelled) pushOutputPulse(0.72 + Math.random() * 0.25);
+    };
     utterance.onend = complete;
     utterance.onerror = (event) => {
       if (!cancelled && event.error !== "canceled" && event.error !== "interrupted") {
@@ -97,6 +103,7 @@ export function createVoiceStream(onStart?: () => void): VoiceStream {
     };
     if (!started) {
       started = true;
+      pushOutputPulse(0.68);
       onStart?.();
     }
     synth.speak(utterance);

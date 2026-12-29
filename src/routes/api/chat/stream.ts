@@ -46,6 +46,8 @@ async function POST({ request }: { request: Request }): Promise<Response> {
       "Cache-Control": "no-cache, no-transform",
       "Content-Type": "text/event-stream; charset=utf-8",
       "X-Accel-Buffering": "no",
+      "X-Chief-Provider": result.provider,
+      "X-Chief-Model": result.model,
     },
   });
 }

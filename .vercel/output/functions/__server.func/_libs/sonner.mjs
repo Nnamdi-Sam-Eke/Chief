@@ -1,5 +1,5 @@
 import { o as __toESM } from "../_runtime.mjs";
-import { Gt as require_react, u as require_react_dom } from "./@tanstack/react-router+[...].mjs";
+import { $t as require_react, d as require_react_dom } from "./@tanstack/react-router+[...].mjs";
 // node_modules/sonner/dist/index.mjs
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_react_dom = /* @__PURE__ */ __toESM(require_react_dom(), 1);

@@ -2409,7 +2409,7 @@ var require_bn = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
 			if (num.isZero()) return new BN(1).toRed(this);
 			if (num.cmpn(1) === 0) return a.clone();
 			var windowSize = 4;
-			var wnd = new Array(1 << windowSize);
+			var wnd = new Array(16);
 			wnd[0] = new BN(1).toRed(this);
 			wnd[1] = a;
 			for (var i = 2; i < wnd.length; i++) wnd[i] = this.mul(wnd[i - 1], a);

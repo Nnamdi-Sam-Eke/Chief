@@ -4723,7 +4723,7 @@ async function runPluginInit(context) {
 }
 function getInternalPlugins(options) {
 	const plugins = [];
-	if (options.advanced?.crossSubDomainCookies?.enabled) {}
+	options.advanced?.crossSubDomainCookies?.enabled;
 	return plugins;
 }
 async function getTrustedOrigins(options, request) {

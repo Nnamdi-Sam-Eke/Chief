@@ -1,10 +1,13 @@
 import { uid } from "@/lib/utils";
-import type {
-  AppliedMutation,
-  CompanionWorld,
-  Draft,
-  Insight,
-  MutationPayload,
+import { createPilotAction } from "@/lib/pilot/engine";
+import {
+  PILOT_ACTION_KINDS,
+  type AppliedMutation,
+  type CompanionWorld,
+  type Draft,
+  type Insight,
+  type MutationPayload,
+  type PilotActionKind,
 } from "./types";
 import { permissionAtLeast } from "./policy";
 
@@ -60,6 +63,7 @@ export function applyMutations(
     memories: [...world.memories],
     insights: [...world.insights],
     drafts: [...world.drafts],
+    pilotActions: [...(world.pilotActions ?? [])],
     profile: { ...world.profile },
   };
   const stamp = new Date().toISOString();
@@ -298,9 +302,28 @@ export function applyMutations(
     applied.push({ kind: "draft", label: emailDraft.title });
   }
 
+  for (const proposed of payload.pilotActions ?? []) {
+    if (
+      !proposed?.kind ||
+      !PILOT_ACTION_KINDS.includes(proposed.kind as PilotActionKind) ||
+      !proposed.title?.trim()
+    ) {
+      continue;
+    }
+    const action = createPilotAction({
+      kind: proposed.kind as PilotActionKind,
+      title: proposed.title,
+      summary: proposed.summary || proposed.title,
+      params: proposed.params,
+      source: "chat",
+    });
+    next.pilotActions.unshift(action);
+  }
+
   if (next.memories.length > 80) next.memories = next.memories.slice(-80);
   if (next.insights.length > 24) next.insights = next.insights.slice(0, 24);
   if (next.drafts.length > 12) next.drafts = next.drafts.slice(0, 12);
+  if (next.pilotActions.length > 40) next.pilotActions = next.pilotActions.slice(0, 40);
 
   return { world: next, applied, draft };
 }

@@ -47,6 +47,11 @@ const world = {
   tabIdlePromptsEnabled: false,
   researchWatches: [],
   createdAt: "2026-01-01",
+  modelRouting: { provider: "auto", allowLocalFallback: true },
+  pilotActions: [],
+  pilotSettings: { enabled: true, confirmThreshold: "low" },
+  speakerLock: { enabled: false, threshold: 0.8, enrolledSamples: 0, vector: [] },
+  fullDuplexEnabled: true,
 } satisfies CompanionWorld;
 
 describe("Chief workspace export", () => {

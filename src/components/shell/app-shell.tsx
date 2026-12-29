@@ -1,9 +1,21 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Bot, Brain, Compass, LayoutGrid, MessageSquare, Settings, Waypoints } from "lucide-react";
+import {
+  Bot,
+  Brain,
+  Compass,
+  LayoutGrid,
+  MessageSquare,
+  Minimize2,
+  Power,
+  Settings,
+  Terminal,
+  Waypoints,
+} from "lucide-react";
 import { Onboarding } from "@/components/onboarding/onboarding";
 import { CaptureDialog } from "@/components/capture/capture-dialog";
 import { PresenceOrb, PresenceStatus } from "@/components/presence/orb";
+import { LiveHudStrip } from "@/components/presence/live-hud-strip";
 import { WakeWordListener } from "@/components/companion/wake-word-listener";
 import { AmbientController } from "@/components/ambient/ambient-controller";
 import { ScreenSaver } from "@/components/ambient/screen-saver";
@@ -26,6 +38,7 @@ const NAV = [
   { to: "/world", label: "World", icon: Waypoints },
   { to: "/work", label: "Work", icon: Compass },
   { to: "/missions", label: "Missions", icon: Bot },
+  { to: "/pilot", label: "Pilot", icon: Terminal },
   { to: "/memory", label: "Memory", icon: Brain },
 ];
 
@@ -184,6 +197,27 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
               <Settings className="size-4" />
               Settings
             </Link>
+            {isElectronRuntime() && (
+              <div className="mt-1 space-y-1 border-t border-border pt-2">
+                <button
+                  type="button"
+                  onClick={() => window.chief?.closeToOrb()}
+                  className="flex h-10 w-full items-center gap-3 rounded-[var(--radius-md)] px-3 text-left text-xs text-muted hover:bg-surface hover:text-fg"
+                >
+                  <Minimize2 className="size-3.5" />
+                  Close to orb
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.chief?.quitApp()}
+                  className="flex h-10 w-full items-center gap-3 rounded-[var(--radius-md)] px-3 text-left text-xs text-danger/90 hover:bg-danger/10 hover:text-danger"
+                  title="Closes Chief completely until you restart or sign in again"
+                >
+                  <Power className="size-3.5" />
+                  Quit Chief
+                </button>
+              </div>
+            )}
           </div>
         </aside>
 
@@ -204,6 +238,7 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
               </Link>
             </div>
           </header>
+          <LiveHudStrip />
           <main className="flex-1 px-4 py-5 pb-24 md:px-8 md:py-8 md:pb-8">{children}</main>
         </div>
       </div>
@@ -221,7 +256,7 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
       )}
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/95 md:hidden">
-        <div className="grid grid-cols-6">
+        <div className="grid grid-cols-7">
           {NAV.map((item) => {
             const active =
               item.to === "/"
@@ -232,12 +267,12 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 className={cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-[0.65rem] tracking-wide",
+                  "flex h-16 flex-col items-center justify-center gap-1 px-0.5 text-[0.58rem] tracking-wide",
                   active ? "text-fg" : "text-subtle",
                 )}
               >
                 <item.icon className="size-4" />
-                {item.label}
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}

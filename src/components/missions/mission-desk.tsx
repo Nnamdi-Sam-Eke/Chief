@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Check, LoaderCircle, Pause, Play, ShieldCheck, X } from "lucide-react";
+import { Check, LoaderCircle, Pause, Play, ShieldCheck, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { createMissionPlan, runMissionStep } from "@/lib/ai/missions";
+import { launchParallelMission } from "@/lib/companion/mission-runner";
 import {
   MAX_ACTIVE_MISSIONS,
   MAX_MISSION_REQUESTS_PER_HOUR,
@@ -15,7 +16,7 @@ import type { Mission, MissionStatus, MissionStep } from "@/lib/companion/types"
 import { uid } from "@/lib/utils";
 
 function isActive(status: MissionStatus): boolean {
-  return status === "ready" || status === "paused";
+  return status === "ready" || status === "running" || status === "paused";
 }
 
 function statusTone(status: MissionStatus): "ok" | "warn" | "danger" | "default" {
@@ -28,11 +29,13 @@ function statusTone(status: MissionStatus): "ok" | "warn" | "danger" | "default"
 function statusLabel(status: MissionStatus): string {
   return status === "ready"
     ? "Ready"
-    : status === "paused"
-      ? "Paused"
-      : status === "completed"
-        ? "Completed"
-        : "Cancelled";
+    : status === "running"
+      ? "Running"
+      : status === "paused"
+        ? "Paused"
+        : status === "completed"
+          ? "Completed"
+          : "Cancelled";
 }
 
 export function MissionDesk() {
@@ -53,7 +56,12 @@ export function MissionDesk() {
     setPlanning(true);
     try {
       const response = await createMissionPlan({
-        data: { objective: trimmedObjective, context: context.trim() },
+        data: {
+          objective: trimmedObjective,
+          context: context.trim(),
+          preferredProvider: world.modelRouting.provider,
+          allowLocalFallback: world.modelRouting.allowLocalFallback,
+        },
       });
       if (!response.ok) {
         toast.error(response.error);
@@ -88,7 +96,9 @@ export function MissionDesk() {
   }
 
   async function runNextStep(mission: Mission, stepIndex: number) {
-    const nextIndex = mission.steps.findIndex((step) => step.status === "pending");
+    const nextIndex = mission.steps.findIndex(
+      (step) => step.status === "pending" || step.status === "failed",
+    );
     if (
       busy ||
       mission.status !== "ready" ||
@@ -122,6 +132,8 @@ export function MissionDesk() {
               title: prior.title,
               result: prior.result,
             })),
+          preferredProvider: world.modelRouting.provider,
+          allowLocalFallback: world.modelRouting.allowLocalFallback,
         },
       });
       if (!response.ok) {
@@ -147,6 +159,14 @@ export function MissionDesk() {
     } finally {
       setRunningMissionId(null);
     }
+  }
+
+  function runParallel(mission: Mission) {
+    if (mission.status !== "ready" && mission.status !== "paused") return;
+    toast("Launching independent specialists in parallel…");
+    void launchParallelMission(mission.id).then((res) => {
+      if (!res.ok && res.error) toast.error(res.error);
+    });
   }
 
   function setMissionStatus(mission: Mission, status: "ready" | "paused" | "cancelled") {
@@ -258,8 +278,11 @@ export function MissionDesk() {
             </div>
           ) : (
             world.missions.map((mission) => {
-              const nextStepIndex = mission.steps.findIndex((step) => step.status === "pending");
-              const running = runningMissionId === mission.id;
+              const nextStepIndex = mission.steps.findIndex(
+                (step) => step.status === "pending" || step.status === "failed",
+              );
+              const missionRunning = mission.status === "running" || runningMissionId === mission.id;
+              const hasIncomplete = mission.steps.some((step) => step.status !== "completed");
               return (
                 <article
                   key={mission.id}
@@ -268,7 +291,12 @@ export function MissionDesk() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone={statusTone(mission.status)}>{statusLabel(mission.status)}</Badge>
+                        <Badge tone={statusTone(mission.status)}>
+                          {mission.status === "running" ? (
+                            <LoaderCircle className="mr-1 size-3 animate-spin" />
+                          ) : null}
+                          {statusLabel(mission.status)}
+                        </Badge>
                         <span className="text-xs text-subtle">
                           {mission.steps.length} specialist steps
                         </span>
@@ -277,7 +305,17 @@ export function MissionDesk() {
                       <p className="mt-1 text-sm leading-relaxed text-muted">{mission.summary}</p>
                     </div>
                     {isActive(mission.status) && (
-                      <div className="flex shrink-0 gap-2">
+                      <div className="flex flex-wrap shrink-0 gap-2">
+                        {mission.status !== "running" && hasIncomplete && (
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => runParallel(mission)}
+                          >
+                            <Zap className="size-3.5" />
+                            Run in parallel
+                          </Button>
+                        )}
                         {mission.status === "ready" ? (
                           <Button
                             variant="outline"
@@ -288,7 +326,7 @@ export function MissionDesk() {
                             <Pause />
                             Pause
                           </Button>
-                        ) : (
+                        ) : mission.status === "paused" ? (
                           <Button
                             variant="outline"
                             size="sm"
@@ -298,12 +336,12 @@ export function MissionDesk() {
                             <Play />
                             Resume
                           </Button>
-                        )}
+                        ) : null}
                         <Button
                           variant="ghost"
                           size="icon-sm"
                           aria-label={`Cancel ${mission.title}`}
-                          disabled={busy}
+                          disabled={busy || mission.status === "running"}
                           onClick={() => setMissionStatus(mission, "cancelled")}
                         >
                           <X />
@@ -321,7 +359,8 @@ export function MissionDesk() {
 
                   <ol className="space-y-3">
                     {mission.steps.map((step, index) => {
-                      const stepRunning = running && index === nextStepIndex;
+                      const stepRunning =
+                        step.status === "running" || (missionRunning && index === nextStepIndex);
                       return (
                         <li
                           key={step.id}
@@ -330,12 +369,22 @@ export function MissionDesk() {
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="flex min-w-0 gap-3">
                               <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs tabular-nums text-muted">
-                                {step.status === "completed" ? <Check className="size-4" /> : index + 1}
+                                {step.status === "completed" ? (
+                                  <Check className="size-4" />
+                                ) : stepRunning ? (
+                                  <LoaderCircle className="size-3.5 animate-spin text-sky-300" />
+                                ) : (
+                                  index + 1
+                                )}
                               </span>
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <Badge>{step.role}</Badge>
                                   {step.status === "completed" && <Badge tone="ok">Done</Badge>}
+                                  {step.status === "running" && (
+                                    <Badge tone="default">Running</Badge>
+                                  )}
+                                  {step.status === "failed" && <Badge tone="danger">Failed</Badge>}
                                 </div>
                                 <h4 className="mt-2 text-sm font-medium">{step.title}</h4>
                                 <p className="mt-1 text-xs leading-relaxed text-muted">
@@ -344,10 +393,11 @@ export function MissionDesk() {
                               </div>
                             </div>
                             {mission.status === "ready" &&
-                              step.status === "pending" &&
+                              (step.status === "pending" || step.status === "failed") &&
                               index === nextStepIndex && (
                                 <Button
                                   size="sm"
+                                  variant="outline"
                                   disabled={busy}
                                   onClick={() => void runNextStep(mission, index)}
                                 >
@@ -356,12 +406,22 @@ export function MissionDesk() {
                                   ) : (
                                     <Play />
                                   )}
-                                  {stepRunning ? "Running…" : "Run this step"}
+                                  {stepRunning
+                                    ? "Running…"
+                                    : step.status === "failed"
+                                      ? "Retry step"
+                                      : "Run this step"}
                                 </Button>
                               )}
                           </div>
                           {step.result && (
-                            <div className="mt-4 whitespace-pre-wrap rounded-[var(--radius-md)] bg-surface p-3 text-sm leading-relaxed text-muted">
+                            <div
+                              className={`mt-4 whitespace-pre-wrap rounded-[var(--radius-md)] p-3 text-sm leading-relaxed ${
+                                step.status === "failed"
+                                  ? "bg-danger/10 text-danger"
+                                  : "bg-surface text-muted"
+                              }`}
+                            >
                               {step.result}
                             </div>
                           )}
@@ -369,6 +429,11 @@ export function MissionDesk() {
                       );
                     })}
                   </ol>
+                  {mission.status === "running" && (
+                    <p className="text-xs text-sky-300">
+                      Specialists are working in parallel — you can browse other tabs while this finishes.
+                    </p>
+                  )}
                   {mission.status === "paused" && (
                     <p className="text-xs text-warn">
                       Paused between steps. No specialist is running in the background.

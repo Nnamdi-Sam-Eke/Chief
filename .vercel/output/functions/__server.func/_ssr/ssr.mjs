@@ -1,32 +1,21 @@
-import { r as __exportAll } from "../_runtime.mjs";
-import { t as __exportAll$1 } from "./rolldown-runtime-D3KUYPsf.mjs";
-import { i as splitSetCookieString, n as parseSetCookie, r as serialize } from "../_libs/@tanstack/react-start+[...].mjs";
-import { At as getStylesheetHref, Bt as isPromise, C as require_jsx_runtime, Gt as require_react, Ht as isRedirect, Lt as invariant, Mt as resolveManifestCssLink, Nt as waitForReason, Pt as _getRenderedMatches, Ut as parseRedirect, Vt as rootRouteId, Wt as isNotFound, a as isSsrResponse, i as disposeSsrResponse, jt as resolveManifestAssetLink, kt as getScriptPreloadAttrs, m as RouterProvider, n as bindSsrResponseToRequest, o as normalizeSsrResponse, r as defineHandlerCallback, s as stripSsrResponseBody, t as renderRouterToStream, zt as isDangerousProtocol } from "../_libs/@tanstack/react-router+[...].mjs";
-import { a as mergeHeaders, c as toCrossJSONStream, d as createSerializationAdapter, i as defaultSerovalDeserializerPlugins, n as getNormalizedURL, o as makeSerovalPlugin, r as createRawStreamRPCPlugin, s as toCrossJSONAsync, t as attachRouterServerSsrUtils } from "../_libs/@tanstack/router-core+[...].mjs";
-import { AsyncLocalStorage } from "node:async_hooks";
-import { t as fromJSON } from "../_libs/seroval.mjs";
+import "../_runtime.mjs";
+import { t as __exportAll } from "./rolldown-runtime-D3KUYPsf.mjs";
 import { n as createServerHistory } from "../_libs/tanstack__history.mjs";
-// node_modules/.nitro/vite/services/ssr/index.js
-var ssr_exports = /* @__PURE__ */ __exportAll({
-	a: () => getServerFnById,
-	createServerEntry: () => createServerEntry,
-	default: () => server_default,
-	i: () => TSS_SERVER_FUNCTION,
-	n: () => createMiddleware,
-	o: () => getRequest,
-	r: () => createServerFn,
-	t: () => server_exports
-});
+import { $t as require_react, Bt as invariant, Ft as getScriptPreloadAttrs, Kt as isDangerousProtocol, Lt as resolveManifestAssetLink, Qt as isNotFound, Rt as resolveManifestCssLink, T as require_jsx_runtime, Ut as waitForReason, Wt as _getRenderedMatches, Xt as isRedirect, Yt as rootRouteId, Zt as parseRedirect, a as disposeSsrResponse, c as stripSsrResponseBody, h as RouterProvider, i as defineHandlerCallback, o as isSsrResponse, qt as isPromise, r as bindSsrResponseToRequest, s as normalizeSsrResponse, t as renderRouterToStream } from "../_libs/@tanstack/react-router+[...].mjs";
+import { a as defaultSerovalDeserializerPlugins, c as toCrossJSONAsync, i as createRawStreamRPCPlugin, l as toCrossJSONStream, m as createSerializationAdapter, n as attachRouterServerSsrUtils, o as mergeHeaders, r as getNormalizedURL, s as makeSerovalPlugin, t as getSsrResponseHeaders } from "../_libs/@tanstack/router-core+[...].mjs";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { i as splitSetCookieString, n as parseSetCookie, r as serialize } from "../_libs/@tanstack/react-start+[...].mjs";
+import { t as fromJSON } from "../_libs/seroval.mjs";
 require_react();
 var import_jsx_runtime = require_jsx_runtime();
 function StartServer(props) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RouterProvider, { router: props.router });
+	return /* @__PURE__ */ import_jsx_runtime.jsx(RouterProvider, { router: props.router });
 }
 var defaultStreamHandler = defineHandlerCallback(({ request, router, responseHeaders }) => renderRouterToStream({
 	request,
 	router,
 	responseHeaders,
-	children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StartServer, { router })
+	children: /* @__PURE__ */ import_jsx_runtime.jsx(StartServer, { router })
 }));
 function getSetCookieValues(headers) {
 	const headersWithSetCookie = headers;
@@ -523,94 +512,6 @@ function getSerializedResponseState() {
 		statusText: getHelperStatusText(state, status)
 	};
 }
-/**
-* @description Returns the router manifest data that should be sent to the client.
-* This includes only the assets and preloads for the current route and any
-* special assets that are needed for the client. It does not include relationships
-* between routes or any other data that is not needed for the client.
-*
-* @param matchedRoutes - In dev mode, the matched routes are used to build
-* the dev styles URL for route-scoped CSS collection.
-*/
-async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-zkSeU7se.mjs");
-	const startManifest = tsrStartManifest();
-	let routes = startManifest.routes;
-	routes[rootRouteId];
-	const manifestRoutes = {};
-	for (const k in routes) {
-		const v = routes[k];
-		const result = {};
-		if (v.preloads && v.preloads.length > 0) result.preloads = v.preloads;
-		if (v.scripts && v.scripts.length > 0) result.scripts = v.scripts;
-		if (v.css?.length) result.css = v.css;
-		if (result.preloads || result.scripts || result.css) manifestRoutes[k] = result;
-	}
-	return {
-		...startManifest.scriptFormat ? { scriptFormat: startManifest.scriptFormat } : {},
-		...startManifest.inlineCss ? { inlineCss: startManifest.inlineCss } : {},
-		routes: manifestRoutes
-	};
-}
-var manifest = {
-	"048e8789dd53c633a2d8c0baf481d3ed1855191d5394840a8b77d79bef11aec8": {
-		functionName: "getGoogleCalendarStatus_createServerFn_handler",
-		importer: () => import("./google-oauth-CorHgLm-.mjs")
-	},
-	"49d3036fcb948c5e93687304643f910b3a5eb34fa06cdcb9eb8d5d249911533f": {
-		functionName: "savePushSubscription_createServerFn_handler",
-		importer: () => import("./persist-mmWpFsY5.mjs")
-	},
-	"4eb1ca8b90f097fc055dcd621ca7f05bdc16de17733040507f797e5ecfc7ca94": {
-		functionName: "loadCompanionWorld_createServerFn_handler",
-		importer: () => import("./persist-HEUVvDDU.mjs")
-	},
-	"52c48c30ae49de29b691f3dcb4d708832da08d012e1877da98414147c675382b": {
-		functionName: "resetDemoWorld_createServerFn_handler",
-		importer: () => import("./demo-BGV__Wgt.mjs")
-	},
-	"9461a7c979375bc280e2fd022b0272059778f461c4f9eb45a0da5b64eb0bee32": {
-		functionName: "removePushSubscription_createServerFn_handler",
-		importer: () => import("./persist-mmWpFsY5.mjs")
-	},
-	"9f9c4ce9750afc002129b5cb26d6fa72d7aa8d66bb11db6b7f58446cfd98a6d1": {
-		functionName: "createMissionPlan_createServerFn_handler",
-		importer: () => import("./missions-B4BvTyjQ.mjs")
-	},
-	"a1ba7e427effd06fc8eb13de35ae135ea6285ce6bd9615872abc604f1a594daa": {
-		functionName: "sendDraftedEmail_createServerFn_handler",
-		importer: () => import("./send-email-CMROUIF2.mjs")
-	},
-	"a9ea6aa6844e8ad41c163c119ff6b3f7868f3fb568dd63af378eaebdd00561ae": {
-		functionName: "transcribeAudio_createServerFn_handler",
-		importer: () => import("./transcribe-CYN0M4vU.mjs")
-	},
-	"bccc8b95ca69566102a4fb34215fba74e0cbdafbeff4df7cbb9bfd0e36918e89": {
-		functionName: "runMissionStep_createServerFn_handler",
-		importer: () => import("./missions-B4BvTyjQ.mjs")
-	},
-	"c5365fe2066c8c57fc2b2c685950eb2cf86f80c435f904bcad5c1713bf71c141": {
-		functionName: "saveCompanionWorld_createServerFn_handler",
-		importer: () => import("./persist-HEUVvDDU.mjs")
-	},
-	"e4dddaf3210233eb4534aaac66e92d5f684b5b2d3c5f93a981f9cac331df0d83": {
-		functionName: "getCalendarBriefing_createServerFn_handler",
-		importer: () => import("./google-oauth-CorHgLm-.mjs")
-	},
-	"f2de903732c2e7f5054b721d469f472d88d4e14def0b9ed4a0c57babb1212f9f": {
-		functionName: "disconnectGoogleCalendar_createServerFn_handler",
-		importer: () => import("./google-oauth-CorHgLm-.mjs")
-	}
-};
-async function getServerFnById(id, access) {
-	const serverFnInfo = manifest[id];
-	if (!serverFnInfo) throw new Error("Server function info not found for " + id);
-	const fnModule = serverFnInfo.module ??= await serverFnInfo.importer();
-	if (!fnModule) throw new Error("Server function module not resolved for " + id);
-	const action = fnModule[serverFnInfo.functionName];
-	if (!action) throw new Error("Server function module export not resolved for serverFn ID: " + id);
-	return action;
-}
 var TSS_FORMDATA_CONTEXT = "__TSS_CONTEXT";
 var TSS_SERVER_FUNCTION = Symbol.for("TSS_SERVER_FUNCTION");
 var TSS_SERVER_FUNCTION_FACTORY = Symbol.for("TSS_SERVER_FUNCTION_FACTORY");
@@ -637,9 +538,411 @@ function getStartContext(opts) {
 	return context;
 }
 var getStartOptions = () => getStartContext().startOptions;
+var getStartContextServerOnly = getStartContext;
+function isSafeKey(key) {
+	return key !== "__proto__" && key !== "constructor" && key !== "prototype";
+}
+/**
+* Merge target and source into a new null-proto object, filtering dangerous keys.
+*/
+function safeObjectMerge(target, source) {
+	const result = Object.create(null);
+	if (target) {
+		const keys = Object.keys(target);
+		for (let i = 0; i < keys.length; i++) {
+			const key = keys[i];
+			if (isSafeKey(key)) result[key] = target[key];
+		}
+	}
+	if (source && typeof source === "object") {
+		const keys = Object.keys(source);
+		for (let i = 0; i < keys.length; i++) {
+			const key = keys[i];
+			if (isSafeKey(key)) result[key] = source[key];
+		}
+	}
+	return result;
+}
+/**
+* Create a null-prototype object, optionally copying from source.
+*/
+function createNullProtoObject(source) {
+	return source ? safeObjectMerge(source, void 0) : Object.create(null);
+}
+var createServerFn = (options, __opts) => {
+	const resolvedOptions = __opts || options || {};
+	if (typeof resolvedOptions.method === "undefined") resolvedOptions.method = "GET";
+	const res = {
+		options: resolvedOptions,
+		middleware: (middleware) => {
+			const newMiddleware = [...resolvedOptions.middleware || []];
+			middleware.forEach((item) => {
+				if (TSS_SERVER_FUNCTION_FACTORY in item) {
+					if (item.options.middleware) newMiddleware.push(...item.options.middleware);
+				} else newMiddleware.push(item);
+			});
+			const res = createServerFn(void 0, {
+				...resolvedOptions,
+				middleware: newMiddleware
+			});
+			res[TSS_SERVER_FUNCTION_FACTORY] = true;
+			return res;
+		},
+		validator: (validator) => {
+			return createServerFn(void 0, {
+				...resolvedOptions,
+				validator
+			});
+		},
+		handler: (...args) => {
+			const [extractedFn, serverFn] = args;
+			const newOptions = {
+				...resolvedOptions,
+				extractedFn,
+				serverFn
+			};
+			const resolvedMiddleware = [...newOptions.middleware || [], serverFnBaseToMiddleware(newOptions)];
+			extractedFn.method = resolvedOptions.method;
+			return Object.assign(async (opts) => {
+				const result = await executeMiddleware$1(resolvedMiddleware, "client", {
+					...extractedFn,
+					...newOptions,
+					data: opts?.data,
+					headers: opts?.headers,
+					signal: opts?.signal,
+					fetch: opts?.fetch,
+					context: createNullProtoObject()
+				});
+				if ("error" in result) throw parseRedirect(result.error) ?? result.error;
+				return result.result;
+			}, {
+				...extractedFn,
+				method: resolvedOptions.method,
+				__executeServer: (0, async (opts) => {
+					const startContext = getStartContextServerOnly();
+					const serverContextAfterGlobalMiddlewares = startContext.contextAfterGlobalMiddlewares;
+					const ctx = {
+						...extractedFn,
+						data: opts.data,
+						method: opts.method ?? resolvedOptions.method,
+						serverFnMeta: extractedFn.serverFnMeta,
+						context: safeObjectMerge(opts.context, serverContextAfterGlobalMiddlewares),
+						request: startContext.request
+					};
+					const result = await executeMiddleware$1(resolvedMiddleware, "server", ctx);
+					if ("error" in result) return { error: result.error };
+					return result.sendContext === void 0 ? { result: result.result } : {
+						result: result.result,
+						context: result.sendContext
+					};
+				})
+			});
+		}
+	};
+	const fun = (options) => {
+		return createServerFn(void 0, {
+			...resolvedOptions,
+			...options
+		});
+	};
+	return Object.assign(fun, res);
+};
+function mergeOptionalSendContext(target, source) {
+	return target === void 0 && source === void 0 ? void 0 : safeObjectMerge(target, source);
+}
+function mergeOptionalHeaders(target, source) {
+	return target || source ? mergeHeaders(target, source) : void 0;
+}
+async function executeMiddleware$1(middlewares, env, opts) {
+	const flattenedMiddlewares = flattenMiddlewares((getStartOptions()?.functionMiddleware || []).concat(middlewares), void 0, env === "server" ? new Set(getStartContextServerOnly({ throwIfNotFound: false })?.executedRequestMiddlewares) : void 0);
+	let index = 0;
+	const callNextMiddleware = async (callerCtx, userCtx) => {
+		let ctx = callerCtx;
+		if (userCtx !== void 0) {
+			ctx = {
+				...callerCtx,
+				...userCtx
+			};
+			ctx.context = safeObjectMerge(callerCtx.context, userCtx.context);
+			ctx.sendContext = mergeOptionalSendContext(callerCtx.sendContext, userCtx.sendContext);
+			ctx.headers = mergeOptionalHeaders(callerCtx.headers, userCtx.headers);
+			ctx._callSiteFetch = callerCtx._callSiteFetch;
+			ctx.fetch = callerCtx._callSiteFetch ?? userCtx.fetch ?? callerCtx.fetch;
+			ctx.result = userCtx.result !== void 0 ? userCtx.result : userCtx instanceof Response ? userCtx : callerCtx.result;
+		}
+		let result = ctx;
+		while (index < flattenedMiddlewares.length) {
+			const options = flattenedMiddlewares[index++].options;
+			const validator = options.validator;
+			if (validator && env === "server") ctx.data = await execValidator(validator, ctx.data);
+			const middlewareFn = env === "client" ? options.client : options.server;
+			if (middlewareFn) {
+				result = await middlewareFn({
+					...ctx,
+					next: (nextCtx = {}) => callNextMiddleware(ctx, nextCtx)
+				});
+				if (result instanceof Response) {
+					if (isRedirect(result)) throw result;
+					result = {
+						...ctx,
+						result
+					};
+				} else if (!result) throw new Error("User middleware returned undefined. You must call next() or return a result in your middlewares.");
+				break;
+			}
+		}
+		if ("error" in result) throw result.error;
+		return result;
+	};
+	const initialCtx = {
+		...opts,
+		headers: opts.headers || (env === "client" ? {} : void 0),
+		sendContext: opts.sendContext,
+		context: opts.context || createNullProtoObject(),
+		_callSiteFetch: opts.fetch
+	};
+	if (initialCtx.sendContext !== void 0) initialCtx.sendContext ||= {};
+	try {
+		return await callNextMiddleware(initialCtx);
+	} catch (error) {
+		return {
+			...initialCtx,
+			error
+		};
+	}
+}
+function flattenMiddlewares(middlewares, maxDepth = 100, seen = /* @__PURE__ */ new Set()) {
+	const flattened = [];
+	const recurse = (middleware, depth) => {
+		if (depth > maxDepth) throw new Error(`Middleware nesting depth exceeded maximum of ${maxDepth}. Check for circular references.`);
+		middleware.forEach((m) => {
+			if (m.options.middleware) recurse(m.options.middleware, depth + 1);
+			if (!seen.has(m)) {
+				seen.add(m);
+				flattened.push(m);
+			}
+		});
+	};
+	recurse(middlewares, 0);
+	return flattened;
+}
+async function execValidator(validator, input) {
+	if (validator == null) return {};
+	if ("~standard" in validator) {
+		const result = await validator["~standard"].validate(input);
+		if (result.issues) throw new Error(JSON.stringify(result.issues, void 0, 2));
+		return result.value;
+	}
+	if ("parse" in validator) return validator.parse(input);
+	if (typeof validator === "function") return validator(input);
+	throw new Error("Invalid validator type!");
+}
+function serverFnBaseToMiddleware(options) {
+	return {
+		"~types": void 0,
+		options: {
+			validator: options.validator,
+			client: async ({ next, sendContext, fetch, ...ctx }) => {
+				const payload = {
+					...ctx,
+					context: sendContext,
+					fetch
+				};
+				return next(await options.extractedFn?.(payload));
+			},
+			server: (0, async ({ next: _next, ...ctx }) => {
+				const result = await options.serverFn?.(ctx);
+				return {
+					...ctx,
+					result
+				};
+			})
+		}
+	};
+}
+var createMiddleware = (options, __opts) => {
+	const resolvedOptions = {
+		type: "request",
+		...__opts || options
+	};
+	return {
+		options: resolvedOptions,
+		middleware: (middleware) => {
+			return createMiddleware({}, Object.assign(resolvedOptions, { middleware }));
+		},
+		validator: (validator) => {
+			return createMiddleware({}, Object.assign(resolvedOptions, { validator }));
+		},
+		client: (client) => {
+			return createMiddleware({}, Object.assign(resolvedOptions, { client }));
+		},
+		server: (server) => {
+			return createMiddleware({}, Object.assign(resolvedOptions, { server }));
+		}
+	};
+};
+var innerCreateCsrfMiddleware = (opts = {}) => {
+	const continueRequest = (result, ctx) => {
+		return isValidationResultAllowed(result, opts) ? ctx.next() : getFailureResponse(opts, ctx);
+	};
+	const validateRequest = (ctx) => {
+		const result = validateCsrfRequest(opts, ctx);
+		if (isPromise(result)) return result.then((result) => continueRequest(result, ctx));
+		return continueRequest(result, ctx);
+	};
+	return createMiddleware().server((ctx) => {
+		const csrfCtx = ctx;
+		try {
+			if (opts.filter) {
+				const shouldValidate = opts.filter(csrfCtx);
+				if (isPromise(shouldValidate)) return shouldValidate.then((shouldValidate) => shouldValidate ? validateRequest(csrfCtx) : ctx.next());
+				if (!shouldValidate) return ctx.next();
+			}
+			return validateRequest(csrfCtx);
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	});
+};
+var createCsrfMiddleware = innerCreateCsrfMiddleware;
+function isValidationResultAllowed(result, opts) {
+	return result === true || result === void 0 && opts.allowRequestsWithoutOriginCheck === true;
+}
+function validateCsrfRequest(opts, ctx) {
+	const fetchSite = ctx.request.headers.get("Sec-Fetch-Site");
+	if (fetchSite !== null) return matchValue(opts.secFetchSite ?? "same-origin", fetchSite, ctx);
+	const origin = ctx.request.headers.get("Origin");
+	if (origin !== null) {
+		if (opts.origin) return matchValue(opts.origin, origin, ctx);
+		return origin === new URL(ctx.request.url).origin;
+	}
+	const referer = ctx.request.headers.get("Referer");
+	if (referer === null || opts.referer === false) return;
+	if (typeof opts.referer === "function") return opts.referer(referer, ctx);
+	if (opts.origin) {
+		const refererOrigin = getOriginFromUrl(referer);
+		return refererOrigin !== void 0 && matchValue(opts.origin, refererOrigin, ctx);
+	}
+	return isRefererSameOrigin(referer, new URL(ctx.request.url).origin);
+}
+function matchValue(matcher, value, ctx) {
+	if (typeof matcher === "function") return matcher(value, ctx);
+	if (Array.isArray(matcher)) return matcher.includes(value);
+	return value === matcher;
+}
+function getOriginFromUrl(url) {
+	try {
+		return new URL(url).origin;
+	} catch {
+		return;
+	}
+}
+function isRefererSameOrigin(referer, requestOrigin) {
+	if (referer === requestOrigin) return true;
+	if (!referer.startsWith(requestOrigin)) return false;
+	if (referer.length === requestOrigin.length) return true;
+	const code = referer.charCodeAt(requestOrigin.length);
+	return code === 47 || code === 63 || code === 35;
+}
+function getFailureResponse(opts, ctx) {
+	if (typeof opts.failureResponse === "function") return opts.failureResponse(ctx);
+	return opts.failureResponse?.clone() ?? new Response("Forbidden", { status: 403 });
+}
 /** Start's serialization adapters followed by `routerPlugins`. */
 function getSerovalPlugins(routerPlugins) {
 	return [...(getStartOptions()?.serializationAdapters)?.map(makeSerovalPlugin) ?? [], ...routerPlugins];
+}
+/**
+* @description Returns the router manifest data that should be sent to the client.
+* This includes only the assets and preloads for the current route and any
+* special assets that are needed for the client. It does not include relationships
+* between routes or any other data that is not needed for the client.
+*
+* @param matchedRoutes - In dev mode, the matched routes are used to build
+* the dev styles URL for route-scoped CSS collection.
+*/
+async function getStartManifest(matchedRoutes) {
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-CnECWotN.mjs");
+	const startManifest = tsrStartManifest();
+	let routes = startManifest.routes;
+	routes[rootRouteId];
+	const manifestRoutes = {};
+	for (const k in routes) {
+		const v = routes[k];
+		const result = {};
+		if (v.preloads && v.preloads.length > 0) result.preloads = v.preloads;
+		if (v.scripts && v.scripts.length > 0) result.scripts = v.scripts;
+		if (v.css?.length) result.css = v.css;
+		if (result.preloads || result.scripts || result.css) manifestRoutes[k] = result;
+	}
+	return {
+		...startManifest.scriptFormat ? { scriptFormat: startManifest.scriptFormat } : {},
+		...startManifest.inlineCss ? { inlineCss: startManifest.inlineCss } : {},
+		routes: manifestRoutes
+	};
+}
+var manifest = {
+	"048e8789dd53c633a2d8c0baf481d3ed1855191d5394840a8b77d79bef11aec8": {
+		functionName: "getGoogleCalendarStatus_createServerFn_handler",
+		importer: () => import("./google-oauth-DlUy2xSj.mjs")
+	},
+	"49d3036fcb948c5e93687304643f910b3a5eb34fa06cdcb9eb8d5d249911533f": {
+		functionName: "savePushSubscription_createServerFn_handler",
+		importer: () => import("./persist-C_UQfyPj.mjs")
+	},
+	"4eb1ca8b90f097fc055dcd621ca7f05bdc16de17733040507f797e5ecfc7ca94": {
+		functionName: "loadCompanionWorld_createServerFn_handler",
+		importer: () => import("./persist--cWIQxGb.mjs")
+	},
+	"52c48c30ae49de29b691f3dcb4d708832da08d012e1877da98414147c675382b": {
+		functionName: "resetDemoWorld_createServerFn_handler",
+		importer: () => import("./demo-7X7XqmW6.mjs")
+	},
+	"8950127d6453d5e06d2d507617e2085df510323a4d43fb7a79098fad89e6dfae": {
+		functionName: "getModelRouterStatus_createServerFn_handler",
+		importer: () => import("./model-router-BPRYFWeW.mjs")
+	},
+	"9461a7c979375bc280e2fd022b0272059778f461c4f9eb45a0da5b64eb0bee32": {
+		functionName: "removePushSubscription_createServerFn_handler",
+		importer: () => import("./persist-C_UQfyPj.mjs")
+	},
+	"9f9c4ce9750afc002129b5cb26d6fa72d7aa8d66bb11db6b7f58446cfd98a6d1": {
+		functionName: "createMissionPlan_createServerFn_handler",
+		importer: () => import("./missions-_2Hjxema.mjs")
+	},
+	"a1ba7e427effd06fc8eb13de35ae135ea6285ce6bd9615872abc604f1a594daa": {
+		functionName: "sendDraftedEmail_createServerFn_handler",
+		importer: () => import("./send-email-DPA8feFA.mjs")
+	},
+	"a9ea6aa6844e8ad41c163c119ff6b3f7868f3fb568dd63af378eaebdd00561ae": {
+		functionName: "transcribeAudio_createServerFn_handler",
+		importer: () => import("./transcribe-CCy7zMCw.mjs")
+	},
+	"bccc8b95ca69566102a4fb34215fba74e0cbdafbeff4df7cbb9bfd0e36918e89": {
+		functionName: "runMissionStep_createServerFn_handler",
+		importer: () => import("./missions-_2Hjxema.mjs")
+	},
+	"c5365fe2066c8c57fc2b2c685950eb2cf86f80c435f904bcad5c1713bf71c141": {
+		functionName: "saveCompanionWorld_createServerFn_handler",
+		importer: () => import("./persist--cWIQxGb.mjs")
+	},
+	"e4dddaf3210233eb4534aaac66e92d5f684b5b2d3c5f93a981f9cac331df0d83": {
+		functionName: "getCalendarBriefing_createServerFn_handler",
+		importer: () => import("./google-oauth-DlUy2xSj.mjs")
+	},
+	"f2de903732c2e7f5054b721d469f472d88d4e14def0b9ed4a0c57babb1212f9f": {
+		functionName: "disconnectGoogleCalendar_createServerFn_handler",
+		importer: () => import("./google-oauth-DlUy2xSj.mjs")
+	}
+};
+async function getServerFnById(id, access) {
+	const serverFnInfo = manifest[id];
+	if (!serverFnInfo) throw new Error("Server function info not found for " + id);
+	const fnModule = serverFnInfo.module ??= await serverFnInfo.importer();
+	if (!fnModule) throw new Error("Server function module not resolved for " + id);
+	const action = fnModule[serverFnInfo.functionName];
+	if (!action) throw new Error("Server function module export not resolved for serverFn ID: " + id);
+	return action;
 }
 /**
 * Binary frame protocol for multiplexing JSON and raw streams over HTTP.
@@ -838,316 +1141,6 @@ function createMultiplexedStream(recordStream, options = {}) {
 			if (stop(reason)) options.onCancel?.(reason);
 		}
 	});
-}
-var getStartContextServerOnly = getStartContext;
-function isSafeKey(key) {
-	return key !== "__proto__" && key !== "constructor" && key !== "prototype";
-}
-/**
-* Merge target and source into a new null-proto object, filtering dangerous keys.
-*/
-function safeObjectMerge(target, source) {
-	const result = Object.create(null);
-	if (target) {
-		const keys = Object.keys(target);
-		for (let i = 0; i < keys.length; i++) {
-			const key = keys[i];
-			if (isSafeKey(key)) result[key] = target[key];
-		}
-	}
-	if (source && typeof source === "object") {
-		const keys = Object.keys(source);
-		for (let i = 0; i < keys.length; i++) {
-			const key = keys[i];
-			if (isSafeKey(key)) result[key] = source[key];
-		}
-	}
-	return result;
-}
-/**
-* Create a null-prototype object, optionally copying from source.
-*/
-function createNullProtoObject(source) {
-	return source ? safeObjectMerge(source, void 0) : Object.create(null);
-}
-var createServerFn = (options, __opts) => {
-	const resolvedOptions = __opts || options || {};
-	if (typeof resolvedOptions.method === "undefined") resolvedOptions.method = "GET";
-	const res = {
-		options: resolvedOptions,
-		middleware: (middleware) => {
-			const newMiddleware = [...resolvedOptions.middleware || []];
-			middleware.forEach((item) => {
-				if (TSS_SERVER_FUNCTION_FACTORY in item) {
-					if (item.options.middleware) newMiddleware.push(...item.options.middleware);
-				} else newMiddleware.push(item);
-			});
-			const res = createServerFn(void 0, {
-				...resolvedOptions,
-				middleware: newMiddleware
-			});
-			res[TSS_SERVER_FUNCTION_FACTORY] = true;
-			return res;
-		},
-		validator: (validator) => {
-			return createServerFn(void 0, {
-				...resolvedOptions,
-				validator
-			});
-		},
-		handler: (...args) => {
-			const [extractedFn, serverFn] = args;
-			const newOptions = {
-				...resolvedOptions,
-				extractedFn,
-				serverFn
-			};
-			const resolvedMiddleware = [...newOptions.middleware || [], serverFnBaseToMiddleware(newOptions)];
-			extractedFn.method = resolvedOptions.method;
-			return Object.assign(async (opts) => {
-				const result = await executeMiddleware$1(resolvedMiddleware, "client", {
-					...extractedFn,
-					...newOptions,
-					data: opts?.data,
-					headers: opts?.headers,
-					signal: opts?.signal,
-					fetch: opts?.fetch,
-					context: createNullProtoObject()
-				});
-				if ("error" in result) throw parseRedirect(result.error) ?? result.error;
-				return result.result;
-			}, {
-				...extractedFn,
-				method: resolvedOptions.method,
-				__executeServer: async (opts) => {
-					const startContext = getStartContextServerOnly();
-					const serverContextAfterGlobalMiddlewares = startContext.contextAfterGlobalMiddlewares;
-					const ctx = {
-						...extractedFn,
-						data: opts.data,
-						method: opts.method ?? resolvedOptions.method,
-						serverFnMeta: extractedFn.serverFnMeta,
-						context: safeObjectMerge(opts.context, serverContextAfterGlobalMiddlewares),
-						request: startContext.request
-					};
-					const result = await executeMiddleware$1(resolvedMiddleware, "server", ctx);
-					if ("error" in result) return { error: result.error };
-					return result.sendContext === void 0 ? { result: result.result } : {
-						result: result.result,
-						context: result.sendContext
-					};
-				}
-			});
-		}
-	};
-	const fun = (options) => {
-		return createServerFn(void 0, {
-			...resolvedOptions,
-			...options
-		});
-	};
-	return Object.assign(fun, res);
-};
-function mergeOptionalSendContext(target, source) {
-	return target === void 0 && source === void 0 ? void 0 : safeObjectMerge(target, source);
-}
-function mergeOptionalHeaders(target, source) {
-	return target || source ? mergeHeaders(target, source) : void 0;
-}
-async function executeMiddleware$1(middlewares, env, opts) {
-	const flattenedMiddlewares = flattenMiddlewares((getStartOptions()?.functionMiddleware || []).concat(middlewares), void 0, env === "server" ? new Set(getStartContextServerOnly({ throwIfNotFound: false })?.executedRequestMiddlewares) : void 0);
-	let index = 0;
-	const callNextMiddleware = async (callerCtx, userCtx) => {
-		let ctx = callerCtx;
-		if (userCtx !== void 0) {
-			ctx = {
-				...callerCtx,
-				...userCtx
-			};
-			ctx.context = safeObjectMerge(callerCtx.context, userCtx.context);
-			ctx.sendContext = mergeOptionalSendContext(callerCtx.sendContext, userCtx.sendContext);
-			ctx.headers = mergeOptionalHeaders(callerCtx.headers, userCtx.headers);
-			ctx._callSiteFetch = callerCtx._callSiteFetch;
-			ctx.fetch = callerCtx._callSiteFetch ?? userCtx.fetch ?? callerCtx.fetch;
-			ctx.result = userCtx.result !== void 0 ? userCtx.result : userCtx instanceof Response ? userCtx : callerCtx.result;
-		}
-		let result = ctx;
-		while (index < flattenedMiddlewares.length) {
-			const options = flattenedMiddlewares[index++].options;
-			const validator = options.validator;
-			if (validator && env === "server") ctx.data = await execValidator(validator, ctx.data);
-			const middlewareFn = env === "client" ? options.client : options.server;
-			if (middlewareFn) {
-				result = await middlewareFn({
-					...ctx,
-					next: (nextCtx = {}) => callNextMiddleware(ctx, nextCtx)
-				});
-				if (result instanceof Response) {
-					if (isRedirect(result)) throw result;
-					result = {
-						...ctx,
-						result
-					};
-				} else if (!result) throw new Error("User middleware returned undefined. You must call next() or return a result in your middlewares.");
-				break;
-			}
-		}
-		if ("error" in result) throw result.error;
-		return result;
-	};
-	const initialCtx = {
-		...opts,
-		headers: opts.headers || (env === "client" ? {} : void 0),
-		sendContext: opts.sendContext,
-		context: opts.context || createNullProtoObject(),
-		_callSiteFetch: opts.fetch
-	};
-	if (initialCtx.sendContext !== void 0) initialCtx.sendContext ||= {};
-	try {
-		return await callNextMiddleware(initialCtx);
-	} catch (error) {
-		return {
-			...initialCtx,
-			error
-		};
-	}
-}
-function flattenMiddlewares(middlewares, maxDepth = 100, seen = /* @__PURE__ */ new Set()) {
-	const flattened = [];
-	const recurse = (middleware, depth) => {
-		if (depth > maxDepth) throw new Error(`Middleware nesting depth exceeded maximum of ${maxDepth}. Check for circular references.`);
-		middleware.forEach((m) => {
-			if (m.options.middleware) recurse(m.options.middleware, depth + 1);
-			if (!seen.has(m)) {
-				seen.add(m);
-				flattened.push(m);
-			}
-		});
-	};
-	recurse(middlewares, 0);
-	return flattened;
-}
-async function execValidator(validator, input) {
-	if (validator == null) return {};
-	if ("~standard" in validator) {
-		const result = await validator["~standard"].validate(input);
-		if (result.issues) throw new Error(JSON.stringify(result.issues, void 0, 2));
-		return result.value;
-	}
-	if ("parse" in validator) return validator.parse(input);
-	if (typeof validator === "function") return validator(input);
-	throw new Error("Invalid validator type!");
-}
-function serverFnBaseToMiddleware(options) {
-	return {
-		"~types": void 0,
-		options: {
-			validator: options.validator,
-			client: async ({ next, sendContext, fetch, ...ctx }) => {
-				const payload = {
-					...ctx,
-					context: sendContext,
-					fetch
-				};
-				return next(await options.extractedFn?.(payload));
-			},
-			server: async ({ next: _next, ...ctx }) => {
-				const result = await options.serverFn?.(ctx);
-				return {
-					...ctx,
-					result
-				};
-			}
-		}
-	};
-}
-var createMiddleware = (options, __opts) => {
-	const resolvedOptions = {
-		type: "request",
-		...__opts || options
-	};
-	return {
-		options: resolvedOptions,
-		middleware: (middleware) => {
-			return createMiddleware({}, Object.assign(resolvedOptions, { middleware }));
-		},
-		validator: (validator) => {
-			return createMiddleware({}, Object.assign(resolvedOptions, { validator }));
-		},
-		client: (client) => {
-			return createMiddleware({}, Object.assign(resolvedOptions, { client }));
-		},
-		server: (server) => {
-			return createMiddleware({}, Object.assign(resolvedOptions, { server }));
-		}
-	};
-};
-var innerCreateCsrfMiddleware = (opts = {}) => {
-	const continueRequest = (result, ctx) => {
-		return isValidationResultAllowed(result, opts) ? ctx.next() : getFailureResponse(opts, ctx);
-	};
-	const validateRequest = (ctx) => {
-		const result = validateCsrfRequest(opts, ctx);
-		if (isPromise(result)) return result.then((result) => continueRequest(result, ctx));
-		return continueRequest(result, ctx);
-	};
-	return createMiddleware().server((ctx) => {
-		const csrfCtx = ctx;
-		try {
-			if (opts.filter) {
-				const shouldValidate = opts.filter(csrfCtx);
-				if (isPromise(shouldValidate)) return shouldValidate.then((shouldValidate) => shouldValidate ? validateRequest(csrfCtx) : ctx.next());
-				if (!shouldValidate) return ctx.next();
-			}
-			return validateRequest(csrfCtx);
-		} catch (error) {
-			return Promise.reject(error);
-		}
-	});
-};
-var createCsrfMiddleware = innerCreateCsrfMiddleware;
-function isValidationResultAllowed(result, opts) {
-	return result === true || result === void 0 && opts.allowRequestsWithoutOriginCheck === true;
-}
-function validateCsrfRequest(opts, ctx) {
-	const fetchSite = ctx.request.headers.get("Sec-Fetch-Site");
-	if (fetchSite !== null) return matchValue(opts.secFetchSite ?? "same-origin", fetchSite, ctx);
-	const origin = ctx.request.headers.get("Origin");
-	if (origin !== null) {
-		if (opts.origin) return matchValue(opts.origin, origin, ctx);
-		return origin === new URL(ctx.request.url).origin;
-	}
-	const referer = ctx.request.headers.get("Referer");
-	if (referer === null || opts.referer === false) return;
-	if (typeof opts.referer === "function") return opts.referer(referer, ctx);
-	if (opts.origin) {
-		const refererOrigin = getOriginFromUrl(referer);
-		return refererOrigin !== void 0 && matchValue(opts.origin, refererOrigin, ctx);
-	}
-	return isRefererSameOrigin(referer, new URL(ctx.request.url).origin);
-}
-function matchValue(matcher, value, ctx) {
-	if (typeof matcher === "function") return matcher(value, ctx);
-	if (Array.isArray(matcher)) return matcher.includes(value);
-	return value === matcher;
-}
-function getOriginFromUrl(url) {
-	try {
-		return new URL(url).origin;
-	} catch {
-		return;
-	}
-}
-function isRefererSameOrigin(referer, requestOrigin) {
-	if (referer === requestOrigin) return true;
-	if (!referer.startsWith(requestOrigin)) return false;
-	if (referer.length === requestOrigin.length) return true;
-	const code = referer.charCodeAt(requestOrigin.length);
-	return code === 47 || code === 63 || code === 35;
-}
-function getFailureResponse(opts, ctx) {
-	if (typeof opts.failureResponse === "function") return opts.failureResponse(ctx);
-	return opts.failureResponse?.clone() ?? new Response("Forbidden", { status: 403 });
 }
 var SERIALIZED_JSON_HEADERS = /* @__PURE__ */ new Map([
 	["content-type", "application/json"],
@@ -1584,24 +1577,18 @@ function collectStaticHintsFromManifest(manifest, matchedRoutes) {
 		if (!routeManifest) continue;
 		for (const link of routeManifest.preloads ?? []) {
 			const attrs = getScriptPreloadAttrs(manifest, link);
-			const hint = {
-				href: attrs.href,
-				rel: attrs.rel,
-				as: "script"
-			};
-			addEarlyHintFetchAttrs(hint, attrs);
-			hints.push(hint);
+			attrs.as = "script";
+			hints.push(attrs);
 		}
 		for (const link of routeManifest.css ?? []) {
-			const stylesheetHref = getStylesheetHref(link);
-			if (manifest.inlineCss?.styles[stylesheetHref] !== void 0) continue;
-			const resolvedLink = resolveManifestCssLink(link);
+			const { href, crossOrigin } = resolveManifestCssLink(link);
+			if (manifest.inlineCss?.styles[href] !== void 0) continue;
 			const hint = {
-				href: stylesheetHref,
+				href,
 				rel: "preload",
 				as: "style"
 			};
-			if (resolvedLink.crossOrigin !== void 0) hint.crossOrigin = resolvedLink.crossOrigin;
+			if (crossOrigin !== void 0) hint.crossOrigin = crossOrigin;
 			hints.push(hint);
 		}
 	}
@@ -1639,18 +1626,6 @@ function createEarlyHintsEvent(opts) {
 		allLinks: Array.from(opts.sentLinks)
 	};
 }
-function createResponseLinkHeaderEntries(opts) {
-	for (const hint of opts.hints) {
-		const link = serializeEarlyHint(hint);
-		if (opts.sentLinks.has(link)) continue;
-		opts.sentLinks.add(link);
-		opts.entries.push({
-			phase: opts.phase,
-			hint,
-			link
-		});
-	}
-}
 function getResponseLinkHeaderEntries(opts) {
 	if (!opts.filter) return opts.entries.map((entry) => entry.link);
 	try {
@@ -1676,9 +1651,6 @@ function getResponseLinkHeaderFilter(responseLinkHeader) {
 	if (typeof responseLinkHeader !== "object") return;
 	return responseLinkHeader.filter;
 }
-function appendResponseLinkHeaders(opts) {
-	for (const link of getResponseLinkHeaderEntries(opts)) opts.responseHeaders.append("Link", link);
-}
 function collectResponseLinkHeaderEntries(opts) {
 	for (let index = 0; index < opts.event.hints.length; index++) opts.entries.push({
 		phase: opts.phase,
@@ -1687,26 +1659,29 @@ function collectResponseLinkHeaderEntries(opts) {
 	});
 }
 function collectEarlyHintsPhase(opts) {
-	const event = opts.onEarlyHints ? createEarlyHintsEvent({
+	if (!opts.onEarlyHints) {
+		for (const hint of opts.hints) {
+			const link = serializeEarlyHint(hint);
+			if (opts.responseLinkHeaderEntries && !opts.sentLinks.has(link)) opts.responseLinkHeaderEntries.push({
+				phase: opts.phase,
+				hint,
+				link
+			});
+			opts.sentLinks.add(link);
+		}
+		return;
+	}
+	const event = createEarlyHintsEvent({
 		phase: opts.phase,
 		hints: opts.hints,
 		sentLinks: opts.sentLinks,
 		sentHints: opts.sentHints
-	}) : void 0;
-	if (event) notifyEarlyHints(opts.phase, event, opts.onEarlyHints);
-	if (!opts.responseLinkHeaderEntries) return;
-	if (event) {
-		collectResponseLinkHeaderEntries({
-			phase: opts.phase,
-			event,
-			entries: opts.responseLinkHeaderEntries
-		});
-		return;
-	}
-	createResponseLinkHeaderEntries({
+	});
+	if (!event) return;
+	notifyEarlyHints(opts.phase, event, opts.onEarlyHints);
+	if (opts.responseLinkHeaderEntries) collectResponseLinkHeaderEntries({
 		phase: opts.phase,
-		hints: opts.hints,
-		sentLinks: opts.sentLinks,
+		event,
 		entries: opts.responseLinkHeaderEntries
 	});
 }
@@ -1714,8 +1689,9 @@ function createEarlyHintsCollector(opts) {
 	if (!opts?.onEarlyHints && !opts?.responseLinkHeader) return;
 	const sentLinks = /* @__PURE__ */ new Set();
 	const sentHints = opts.onEarlyHints ? new Array() : void 0;
-	const responseLinkHeaderEntries = opts.responseLinkHeader ? new Array() : void 0;
-	const responseLinkHeaderFilter = getResponseLinkHeaderFilter(opts.responseLinkHeader);
+	const { responseLinkHeader } = opts;
+	const filter = getResponseLinkHeaderFilter(responseLinkHeader);
+	const responseLinkHeaderEntries = responseLinkHeader && (filter || opts.onEarlyHints) ? new Array() : void 0;
 	return {
 		collectStatic: ({ manifest, matchedRoutes }) => {
 			if (!matchedRoutes?.length) return;
@@ -1739,12 +1715,12 @@ function createEarlyHintsCollector(opts) {
 			});
 		},
 		appendResponseHeaders: (headers) => {
-			if (!responseLinkHeaderEntries?.length) return;
-			appendResponseLinkHeaders({
-				responseHeaders: headers,
+			if (!responseLinkHeader || responseLinkHeaderEntries?.length === 0) return;
+			const links = responseLinkHeaderEntries ? getResponseLinkHeaderEntries({
 				entries: responseLinkHeaderEntries,
-				filter: responseLinkHeaderFilter
-			});
+				filter
+			}) : sentLinks;
+			for (const link of links) headers.append("Link", link);
 		}
 	};
 }
@@ -1755,35 +1731,48 @@ function normalizeTransformAssetResult(result) {
 function escapeCssString(value) {
 	return value.replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\a ").replace(/\r/g, "\\d ").replace(/\f/g, "\\c ");
 }
-async function transformInlineCssTemplate(options) {
-	const { strings, urls } = options.template;
-	if (strings.length !== urls.length + 1) throw new Error(`TanStack Start inlineCss template for ${options.stylesheetHref} is invalid`);
-	let css = strings[0];
-	for (let index = 0; index < urls.length; index++) {
-		const transformed = normalizeTransformAssetResult(await options.transformFn({
-			kind: "css-url",
-			url: urls[index],
-			stylesheetHref: options.stylesheetHref
-		}));
-		css += escapeCssString(transformed.href) + strings[index + 1];
-	}
-	return css;
+async function resumeCss(next, value) {
+	let result = next(await value);
+	while (result !== null) result = next(isPromise(result) ? await result : result);
 }
-async function transformInlineCssStyles(inlineCss, transformFn) {
-	const transformedStyles = {};
-	const transformedEntries = await Promise.all(Object.entries(inlineCss.styles).map(async ([stylesheetHref, css]) => {
-		const template = inlineCss.templates?.[stylesheetHref];
-		return [stylesheetHref, template ? await transformInlineCssTemplate({
-			stylesheetHref,
-			template,
-			transformFn
-		}) : css];
-	}));
-	for (const [stylesheetHref, css] of transformedEntries) transformedStyles[stylesheetHref] = css;
-	return {
-		styles: transformedStyles,
-		...inlineCss.templates ? { templates: inlineCss.templates } : {}
-	};
+function transformInlineCss({ styles, templates }, transformFn) {
+	const sheets = [];
+	let pending;
+	for (const stylesheetHref of Object.keys(styles)) {
+		const template = templates?.[stylesheetHref];
+		if (!template) continue;
+		const { strings, urls } = template;
+		let css = strings[0];
+		let index = 0;
+		sheets.push({ next(previous) {
+			if (index > 0) css += escapeCssString(normalizeTransformAssetResult(previous).href) + strings[index];
+			else if (strings.length !== urls.length + 1) throw new Error(`TanStack Start inlineCss template for ${stylesheetHref} is invalid`);
+			if (index === urls.length) {
+				styles[stylesheetHref] = css;
+				return null;
+			}
+			return transformFn({
+				kind: "css-url",
+				url: urls[index++],
+				stylesheetHref
+			});
+		} });
+	}
+	while (sheets.length) {
+		let active = 0;
+		for (const sheet of sheets) try {
+			const value = sheet.next(sheet.previous);
+			if (isPromise(value)) (pending ??= []).push(resumeCss(sheet.next, value));
+			else if (value !== null) {
+				sheet.previous = value;
+				sheets[active++] = sheet;
+			}
+		} catch (error) {
+			(pending ??= []).push(Promise.reject(error));
+		}
+		sheets.length = active;
+	}
+	return pending;
 }
 function resolveTransformAssetsCrossOrigin(config, kind) {
 	if (!config) return void 0;
@@ -1834,55 +1823,87 @@ function resolveTransformAssetsConfig(transform) {
 		cache: transform.cache !== false
 	};
 }
+var linkGroups = ["preloads", "css"];
 function assignManifestLink(link, next) {
-	if (typeof link === "string") return next.crossOrigin ? next : next.href;
+	const { href, crossOrigin } = normalizeTransformAssetResult(next);
+	if (typeof link === "string") return crossOrigin ? {
+		href,
+		crossOrigin
+	} : href;
 	const nextLink = {
 		...link,
-		href: next.href
+		href
 	};
-	if (next.crossOrigin) nextLink.crossOrigin = next.crossOrigin;
+	if (crossOrigin) nextLink.crossOrigin = crossOrigin;
 	else delete nextLink.crossOrigin;
 	return nextLink;
 }
 async function transformManifestAssets(source, transformFn, _opts) {
+	if (_opts?.inlineCss === false && source.inlineCss) {
+		source = { ...source };
+		delete source.inlineCss;
+	}
 	const manifest = structuredClone(source);
-	const inlineCssEnabled = _opts?.inlineCss !== false;
+	const transform = (context) => {
+		const value = transformFn(context);
+		return isPromise(value) ? Promise.resolve(value) : value;
+	};
 	const scriptTransforms = /* @__PURE__ */ new Map();
 	const transformScript = (url) => {
 		const cached = scriptTransforms.get(url);
-		if (cached) return cached;
-		const transformed = Promise.resolve(transformFn({
+		if (cached !== void 0) return cached;
+		const value = transform({
 			url,
 			kind: "script"
-		})).then(normalizeTransformAssetResult);
-		scriptTransforms.set(url, transformed);
-		return transformed;
+		});
+		scriptTransforms.set(url, value);
+		return value;
 	};
-	if (!inlineCssEnabled) delete manifest.inlineCss;
-	else if (manifest.inlineCss) manifest.inlineCss = await transformInlineCssStyles(manifest.inlineCss, transformFn);
+	const assignScript = (link, value) => {
+		const assigned = assignManifestLink(link, value);
+		if (typeof value !== "string") scriptTransforms.set(resolveManifestAssetLink(link).href, assigned);
+		return assigned;
+	};
+	if (manifest.inlineCss?.templates) {
+		const pending = transformInlineCss(manifest.inlineCss, transform);
+		if (pending) await Promise.all(pending);
+	}
 	for (const route of Object.values(manifest.routes)) {
-		if (route.preloads?.length) route.preloads = await Promise.all(route.preloads.map(async (link) => {
-			const resolved = resolveManifestAssetLink(link);
-			const result = await transformScript(resolved.href);
-			return assignManifestLink(link, {
-				href: result.href,
-				crossOrigin: result.crossOrigin
+		for (const group of linkGroups) {
+			const links = route[group];
+			if (!links?.length || group === "css" && manifest.inlineCss) continue;
+			const assign = group === "preloads" ? assignScript : assignManifestLink;
+			const results = new Array(links.length);
+			let pending;
+			for (let i = 0; i < links.length; i++) try {
+				const link = links[i];
+				const url = resolveManifestAssetLink(link).href;
+				const value = group === "preloads" ? transformScript(url) : transform({
+					url,
+					kind: "stylesheet"
+				});
+				if (isPromise(value)) (pending ??= []).push(value.then((result) => {
+					results[i] = assign(link, result);
+				}));
+				else results[i] = value;
+			} catch (error) {
+				(pending ??= []).push(Promise.reject(error));
+			}
+			results.forEach((value, index) => {
+				try {
+					results[index] = assign(links[index], value);
+				} catch (error) {
+					(pending ??= []).push(Promise.reject(error));
+				}
 			});
-		}));
-		if (route.css?.length && !manifest.inlineCss) route.css = await Promise.all(route.css.map(async (link) => {
-			const result = normalizeTransformAssetResult(await transformFn({
-				url: resolveManifestCssLink(link).href,
-				kind: "stylesheet"
-			}));
-			return assignManifestLink(link, {
-				href: result.href,
-				crossOrigin: result.crossOrigin
-			});
-		}));
+			if (pending) await Promise.all(pending);
+			route[group] = results;
+		}
 		if (route.scripts?.length) for (const script of route.scripts) {
 			const src = script.attrs?.src;
 			if (typeof src !== "string") continue;
-			const result = await transformScript(src);
+			const value = transformScript(src);
+			const result = normalizeTransformAssetResult(assignScript(src, isPromise(value) ? await value : value));
 			script.attrs = {
 				...script.attrs,
 				src: result.href
@@ -2073,11 +2094,6 @@ var ServerFunctionSerializationAdapter = createSerializationAdapter({
 		return fn;
 	}
 });
-function getStartResponseHeaders(router) {
-	const headers = new Headers({ "content-type": "text/html; charset=utf-8" });
-	const matches = _getRenderedMatches(router.stores.matches.get());
-	return matches.some((match) => match.headers) ? mergeHeaders(headers, ...matches.map((match) => match.headers)) : headers;
-}
 var cachedEntries;
 var defaultCsrfMiddleware = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === "serverFn" });
 var getCachedBaseManifest = createCachedBaseManifestLoader(() => getStartManifest());
@@ -2086,7 +2102,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-mFfHp-RW.mjs").then((n) => n.t),
+		import("./router-BUW89Zir.mjs").then((n) => n.t),
 		import("./start-COmmreO7.mjs"),
 		import("./empty-plugin-adapters-CeyhLWeJ.mjs")
 	]);
@@ -2107,9 +2123,8 @@ var ROUTER_BASEPATH = "/";
 var SERVER_FN_BASE = "/_serverFn/";
 var IS_PRERENDERING = process.env.TSS_PRERENDERING === "true";
 var IS_SHELL_ENV = process.env.TSS_SHELL === "true";
-var IS_DEV = false;
-var ERR_NO_RESPONSE = IS_DEV ? `It looks like you forgot to return a response from your server route handler. If you want to defer to the app router, make sure to have a component set in this route.` : "Internal Server Error";
-var ERR_NO_DEFER = IS_DEV ? `You cannot defer to the app router if there is no component defined on this route.` : "Internal Server Error";
+var ERR_NO_RESPONSE = "Internal Server Error";
+var ERR_NO_DEFER = "Internal Server Error";
 function throwRouteHandlerError() {
 	throw new Error(ERR_NO_RESPONSE);
 }
@@ -2337,8 +2352,7 @@ async function executeMiddleware(middlewares, terminal, ctx, signal, event, term
 * ```
 */
 function createStartHandler(cbOrOptions) {
-	const handlerOptions = typeof cbOrOptions === "function" ? {} : cbOrOptions;
-	const cb = typeof cbOrOptions === "function" ? cbOrOptions : cbOrOptions.handler;
+	const { handler: cb, ssr, ...handlerOptions } = typeof cbOrOptions === "function" ? { handler: cbOrOptions } : cbOrOptions;
 	const finalManifestResolver = createFinalManifestResolver({
 		...handlerOptions,
 		cacheCreateTransform: true
@@ -2348,22 +2362,21 @@ function createStartHandler(cbOrOptions) {
 	const startRequestResolver = async (request, requestOpts, event) => {
 		const signal = request.signal;
 		let router;
-		let routerPromise;
-		let responseOwnsCleanup = false;
+		let cleanupOwner = "handler";
 		let response;
 		try {
 			signal.throwIfAborted();
 			const requestUrl = event.requestUrl;
 			let url = requestUrl;
 			const pathname = url.pathname;
-			if (!SERVER_FN_BASE || !pathname.startsWith(SERVER_FN_BASE) || pathname.includes("%") || pathname.startsWith("//")) {
+			if (!pathname.startsWith(SERVER_FN_BASE) || pathname.includes("%") || pathname.startsWith("//")) {
 				const normalized = getNormalizedURL(requestUrl);
 				url = normalized.url;
 				if (normalized.handledProtocolRelativeURL) return finalizeResponse(Response.redirect(url, 308), event);
 			}
 			const pendingEntries = getEntries();
 			const entries = isPromise(pendingEntries) ? await waitForReason(pendingEntries, signal) : pendingEntries;
-			const isServerFnRequest = !!SERVER_FN_BASE && url.pathname.startsWith(SERVER_FN_BASE);
+			const isServerFnRequest = url.pathname.startsWith(SERVER_FN_BASE);
 			const startInstance = entries.startEntry.startInstance;
 			let startOptions;
 			if (startInstance) {
@@ -2389,12 +2402,11 @@ function createStartHandler(cbOrOptions) {
 				executedRequestMiddlewares = /* @__PURE__ */ new Set();
 				flattenedRequestMiddlewares = flattenMiddlewares(requestMiddleware, void 0, executedRequestMiddlewares);
 			}
+			let routerResult;
 			const getRouter = () => {
-				routerPromise ??= (async () => {
-					signal.throwIfAborted();
+				if (routerResult) return routerResult;
+				const setupRouter = (requestRouter) => {
 					const routerUrl = url === requestUrl ? getNormalizedURL(url).url : url;
-					const pendingRouter = entries.routerEntry.getRouter();
-					const requestRouter = isPromise(pendingRouter) ? await waitForReason(pendingRouter, signal) : pendingRouter;
 					let isShell = IS_SHELL_ENV;
 					if (IS_PRERENDERING && !isShell) isShell = request.headers.get(HEADERS.TSS_SHELL) === "true";
 					const history = createServerHistory(routerUrl.pathname + routerUrl.search + routerUrl.hash);
@@ -2409,12 +2421,19 @@ function createStartHandler(cbOrOptions) {
 					});
 					router = requestRouter;
 					return requestRouter;
-				})();
-				return routerPromise;
+				};
+				try {
+					signal.throwIfAborted();
+					const pendingRouter = entries.routerEntry.getRouter();
+					routerResult = isPromise(pendingRouter) ? waitForReason(pendingRouter, signal).then(setupRouter) : setupRouter(pendingRouter);
+				} catch (error) {
+					routerResult = Promise.reject(error);
+				}
+				return routerResult;
 			};
 			const handlerType = isServerFnRequest ? "serverFn" : "router";
 			const startContext = {
-				getRouter,
+				getRouter: () => routerResult = Promise.resolve(getRouter()),
 				startOptions: requestStartOptions,
 				request,
 				executedRequestMiddlewares,
@@ -2422,7 +2441,7 @@ function createStartHandler(cbOrOptions) {
 			};
 			let terminal;
 			if (isServerFnRequest) {
-				const serverFnId = url.pathname.slice(SERVER_FN_BASE.length).split("/")[0];
+				const serverFnId = url.pathname.slice(11).split("/")[0];
 				if (!serverFnId) throw new Error("Invalid server action param for serverFnId");
 				terminal = ({ context }) => runWithStartContext({
 					...startContext,
@@ -2440,19 +2459,23 @@ function createStartHandler(cbOrOptions) {
 						getBaseManifest: () => getBaseManifest(matchedRoutes)
 					});
 					const manifest = isPromise(pendingManifest) ? await waitForReason(pendingManifest, signal) : pendingManifest;
+					if (cleanupOwner !== "handler") throw new DOMException("Document request abandoned", "AbortError");
 					const earlyHints = createEarlyHintsForRequest(requestOpts);
 					earlyHints?.collectStatic({
 						manifest,
 						matchedRoutes
 					});
 					const storedStartContext = getStartContext({ throwIfNotFound: false });
-					attachRouterServerSsrUtils({
+					const documentSsr = attachRouterServerSsrUtils({
 						router: routerInstance,
+						request,
+						streaming: requestOpts?.ssr?.streaming ?? ssr?.streaming,
 						manifest,
 						getRequestAssets: () => storedStartContext?.requestAssets
 					});
 					routerInstance.options.additionalContext = { serverContext };
 					await routerInstance.load({
+						_document: documentSsr,
 						_signal: signal,
 						_skipLocationUpdate: true
 					});
@@ -2464,7 +2487,7 @@ function createStartHandler(cbOrOptions) {
 						signal
 					});
 					signal.throwIfAborted();
-					const responseHeaders = getStartResponseHeaders(routerInstance);
+					const responseHeaders = getSsrResponseHeaders(routerInstance, "text/html; charset=utf-8");
 					earlyHints?.appendResponseHeaders(responseHeaders);
 					signal.throwIfAborted();
 					return normalizeSsrResponse(await cb({
@@ -2524,12 +2547,15 @@ function createStartHandler(cbOrOptions) {
 			}
 			bindSsrResponseToRequest(router, result, signal);
 			signal.throwIfAborted();
-			responseOwnsCleanup = result.serverSsrCleanup === "stream";
+			if (result.serverSsrCleanup === "stream") cleanupOwner = "stream";
 			response = result.response;
 		} finally {
-			if (router?.serverSsr && !responseOwnsCleanup) {
-				router.serverSsr.cleanup();
-				if (response) response = finalizeResponse(response, event);
+			if (cleanupOwner === "handler") {
+				cleanupOwner = "done";
+				if (router?.serverSsr) {
+					router.serverSsr.cleanup();
+					if (response) response = finalizeResponse(response, event);
+				}
 			}
 		}
 		return response;
@@ -2560,7 +2586,8 @@ async function handleRedirectResponse(ssrResponse, getRouter, signal, serializeR
 		opts.href = href;
 		redirect.headers.set("Location", href);
 	} else {
-		const router = await getRouter();
+		const pendingRouter = getRouter();
+		const router = isPromise(pendingRouter) ? await pendingRouter : pendingRouter;
 		signal.throwIfAborted();
 		router.resolveRedirect(redirect);
 	}
@@ -2599,7 +2626,8 @@ function withParsedParams(handler, matchedRoutes) {
 	};
 }
 async function handleServerRoutes({ getRouter, request, executeRouter, context, executedRequestMiddlewares, signal, event }) {
-	const router = await getRouter();
+	const pendingRouter = getRouter();
+	const router = isPromise(pendingRouter) ? await pendingRouter : pendingRouter;
 	const { pathname } = router.latestLocation;
 	const [matchedRoutes, rawParams, foundRoute] = router.getMatchedRoutes(pathname);
 	const isExactMatch = foundRoute && rawParams["**"] === void 0;
@@ -2645,8 +2673,8 @@ async function handleServerRoutes({ getRouter, request, executeRouter, context, 
 	}, signal, event, terminalNext);
 	return normalizeSsrResponse(response);
 }
-var server_exports = /* @__PURE__ */ __exportAll$1({ setCookie: () => setCookie });
+var server_exports = /* @__PURE__ */ __exportAll({ setCookie: () => setCookie });
 var fetch = createStartHandler(defaultStreamHandler);
 var createServerEntry = createServerEntry$1;
 var server_default = createServerEntry({ fetch });
-export { getServerFnById as a, createServerEntry, server_default as default, TSS_SERVER_FUNCTION as i, createMiddleware as n, getRequest as o, createServerFn as r, ssr_exports as s, server_exports as t };
+export { TSS_SERVER_FUNCTION as a, createServerEntry, server_default as default, createServerFn as i, getServerFnById as n, getRequest as o, createMiddleware as r, server_exports as t };

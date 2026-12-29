@@ -1,7 +1,6 @@
 // node_modules/nanostores/atom/index.js
 var listenerQueue = [];
 var lqIndex = 0;
-var batchSeen = null;
 var QUEUE_ITEMS_PER_LISTENER = 4;
 var nanostoresGlobal = globalThis.nanostoresGlobal ||= { epoch: 0 };
 var drainQueue = () => {
@@ -10,11 +9,6 @@ var drainQueue = () => {
 	while (lqIndex < listenerQueue.length) {
 		i = lqIndex;
 		lqIndex += QUEUE_ITEMS_PER_LISTENER;
-		let pendingStores = batchSeen?.get(listenerQueue[i]);
-		if (pendingStores) {
-			if (!pendingStores.has(listenerQueue[i + 1])) continue;
-			pendingStores.clear();
-		}
 		try {
 			listenerQueue[i](listenerQueue[i + 1].value, listenerQueue[i + 2], listenerQueue[i + 3]);
 		} catch (e) {
@@ -37,7 +31,6 @@ var atom = /* @__NO_SIDE_EFFECTS__ */ (initialValue) => {
 		listen(listener) {
 			$atom.lc = listeners.push(listener);
 			return () => {
-				batchSeen?.get(listener)?.delete($atom);
 				for (let i = lqIndex; i < listenerQueue.length;) if (listenerQueue[i] === listener && listenerQueue[i + 1] === $atom) listenerQueue.splice(i, QUEUE_ITEMS_PER_LISTENER);
 				else i += QUEUE_ITEMS_PER_LISTENER;
 				let index = listeners.indexOf(listener);
@@ -49,16 +42,8 @@ var atom = /* @__NO_SIDE_EFFECTS__ */ (initialValue) => {
 		},
 		notify(oldValue, changedKey) {
 			nanostoresGlobal.epoch++;
-			let runListenerQueue = !listenerQueue.length && !batchSeen;
-			for (let listener of listeners) {
-				if (batchSeen) {
-					let pendingStores = batchSeen.get(listener);
-					if (!pendingStores) batchSeen.set(listener, pendingStores = /* @__PURE__ */ new Set());
-					if (pendingStores.has($atom)) continue;
-					pendingStores.add($atom);
-				}
-				listenerQueue.push(listener, $atom, oldValue, batchSeen ? void 0 : changedKey);
-			}
+			let runListenerQueue = !listenerQueue.length;
+			for (let listener of listeners) listenerQueue.push(listener, $atom, oldValue, changedKey);
 			if (runListenerQueue) drainQueue();
 		},
 		off() {},

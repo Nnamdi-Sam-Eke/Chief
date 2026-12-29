@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { NeuralOrb } from "@/components/presence/neural-orb";
 import type { PresenceState } from "@/lib/companion/types";
 
 const labels: Record<PresenceState, string> = {
@@ -11,24 +12,24 @@ const labels: Record<PresenceState, string> = {
 export function PresenceOrb({
   state = "idle",
   size = "md",
+  showHudRings = false,
+  audioReactive = true,
   className,
 }: {
   state?: PresenceState;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "hud";
+  showHudRings?: boolean;
+  audioReactive?: boolean;
   className?: string;
 }) {
   return (
-    <div
-      className={cn("orb", size === "sm" && "size-12", size === "lg" && "size-16", className)}
-      data-state={state}
-      aria-label={`Chief is ${labels[state]}`}
-      role="img"
-    >
-      <img className="orb-art" src="/chief-orb.gif" alt="" aria-hidden="true" />
-      <span className="orb-ring" />
-      <span className="orb-wave" />
-      <span className="orb-wave orb-wave-secondary" />
-    </div>
+    <NeuralOrb
+      state={state}
+      size={size}
+      showHudRings={showHudRings}
+      audioReactive={audioReactive}
+      className={className}
+    />
   );
 }
 

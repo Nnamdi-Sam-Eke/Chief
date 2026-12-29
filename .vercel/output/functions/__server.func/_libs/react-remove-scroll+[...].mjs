@@ -1,5 +1,5 @@
 import { o as __toESM, t as __commonJSMin } from "../_runtime.mjs";
-import { Gt as require_react } from "./@tanstack/react-router+[...].mjs";
+import { $t as require_react } from "./@tanstack/react-router+[...].mjs";
 import { t as getNonce } from "./get-nonce.mjs";
 // node_modules/tslib/tslib.js
 var require_tslib = /* @__PURE__ */ __commonJSMin(((exports, module) => {
@@ -654,7 +654,7 @@ function assignRef(ref, value) {
 * @returns {MutableRefObject}
 */
 function useCallbackRef(initialValue, callback) {
-	var ref = (0, import_react.useState)(function() {
+	var ref = import_react.useState(function() {
 		return {
 			value: initialValue,
 			callback,

@@ -1,15 +1,28 @@
 // Chief's desktop shell. This process owns NO application logic — Chief
 // itself is the deployed/dev web app; this file just gives it a persistent
 // floating presence outside a browser tab: a tray icon, an always-on-top
-// transparent orb window (loads /orb — see src/routes/orb.tsx in the main
-// app), a full window opened on demand, and a global keyboard shortcut.
+// transparent draggable orb window (loads /orb — see src/routes/orb.tsx in the
+// main app), a full window opened on demand, and a global keyboard shortcut.
 //
 // CONFIGURE BEFORE RUNNING: set CHIEF_APP_URL to wherever the app is
-// actually reachable — your deployed Vercel URL for real use, or
-// http://localhost:8080 for local development. In unpackaged development,
+// actually reachable — your deployed URL for real use, or
+// http://localhost:3000 for local development. In unpackaged development,
 // the main project server is started automatically when this URL is down.
-// Defaults to the deployed Vercel app if unset.
-const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, nativeImage, shell, desktopCapturer, dialog, powerMonitor } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  Tray,
+  Menu,
+  globalShortcut,
+  screen,
+  ipcMain,
+  nativeImage,
+  shell,
+  desktopCapturer,
+  dialog,
+  powerMonitor,
+  session,
+} = require("electron");
 const { spawn, execFileSync, execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const fs = require("node:fs");
@@ -22,10 +35,16 @@ const execFileAsync = promisify(execFile);
 const APP_URL = process.env.CHIEF_APP_URL || "https://chief-rho.vercel.app";
 const APP_ORIGIN = new URL(APP_URL).origin;
 const APP_ROOT = path.resolve(__dirname, "..");
-const ORB_SIZE = 64;
+// Large enough for the 96px WebGL2 orb plus its outer rotating HUD rings without clipping.
+const ORB_SIZE = 148;
 const GLOBAL_SHORTCUT = "CommandOrControl+Shift+C";
 const SHOULD_START_HIDDEN = process.argv.includes("--hidden");
 const SERVER_START_TIMEOUT_MS = 60000;
+
+// Tiny 1x1-independent SVG -> PNG fallback icon isn't guaranteed on all builds,
+// so embed a crisp 16x16 luminous ring PNG for Windows/Linux/macOS tray support.
+const FALLBACK_TRAY_ICON_DATA_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAWElEQVR42mNgGAUDBfz//5+BgeE/ELMAsSgQcwIxMxAzAzELET4AasCmEajwPxAzkmIINnUYhhM1jCBL4tKIbgi2kCCWQXQNIMsQohphY3AZQEwYDQMAACvLDo7L9eC8AAAAAElFTkSuQmCC";
 
 /** @type {BrowserWindow | null} */
 let orbWindow = null;
@@ -34,11 +53,33 @@ let mainWindow = null;
 /** @type {Tray | null} */
 let tray = null;
 let orbReady = false;
+let isQuitting = false;
 let backgroundPresenceEnabled = true;
 let windowAwarenessEnabled = false;
 let screenCaptureEnabled = false;
 let backgroundPresenceMenuItem = null;
 let ownedDevServer = null;
+let orbPositionSaveTimer = null;
+let pendingOrbPosition = null;
+
+function flushOrbPositionSave() {
+  if (orbPositionSaveTimer) {
+    clearTimeout(orbPositionSaveTimer);
+    orbPositionSaveTimer = null;
+  }
+  if (pendingOrbPosition) {
+    writeDeviceSettings({ orbX: pendingOrbPosition.x, orbY: pendingOrbPosition.y });
+    pendingOrbPosition = null;
+  }
+}
+
+function scheduleOrbPositionSave(pos) {
+  pendingOrbPosition = pos;
+  if (orbPositionSaveTimer) clearTimeout(orbPositionSaveTimer);
+  orbPositionSaveTimer = setTimeout(() => {
+    flushOrbPositionSave();
+  }, 150);
+}
 
 function isTrustedAppSender(event) {
   try {
@@ -53,11 +94,28 @@ function isTrustedAppSender(event) {
   }
 }
 
+function isOrbSender(event) {
+  return Boolean(orbWindow && !orbWindow.isDestroyed() && event.sender === orbWindow.webContents);
+}
+
+function isSafeHttpUrl(raw) {
+  if (typeof raw !== "string") return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 function isLocalDevelopmentTarget() {
   const target = new URL(APP_URL);
-  return !app.isPackaged &&
+  return (
+    !app.isPackaged &&
     (target.hostname === "localhost" || target.hostname === "127.0.0.1") &&
-    target.port === "8080";
+    (target.port === "3000" || target.port === "8080")
+  );
 }
 
 function isAppServerReady() {
@@ -77,14 +135,23 @@ function isAppServerReady() {
 }
 
 function startLocalDevServer() {
-  const command = process.platform === "win32" ? "npm.cmd" : "npm";
-  ownedDevServer = spawn(command, ["run", "dev"], {
-    cwd: APP_ROOT,
-    detached: true,
-    stdio: "ignore",
-    windowsHide: true,
-    shell: process.platform === "win32",
-  });
+  if (process.platform === "win32") {
+    ownedDevServer = spawn(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", "npm run dev"], {
+      cwd: APP_ROOT,
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+      shell: false,
+    });
+  } else {
+    ownedDevServer = spawn("npm", ["run", "dev"], {
+      cwd: APP_ROOT,
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+      shell: false,
+    });
+  }
   ownedDevServer.on("error", (error) => {
     console.error("[chief-shell] Could not start the local Chief server:", error);
   });
@@ -122,7 +189,7 @@ async function waitForAppServer() {
 }
 
 function setOrbVisible(visible) {
-  if (!orbWindow || orbWindow.isDestroyed()) return;
+  if (isQuitting || !orbWindow || orbWindow.isDestroyed()) return;
   if (visible) {
     if (orbReady) orbWindow.show();
   } else {
@@ -173,7 +240,9 @@ function setBackgroundPresence(enabled) {
   if (backgroundPresenceMenuItem) {
     backgroundPresenceMenuItem.checked = backgroundPresenceEnabled;
   }
-  if (!mainWindow?.isVisible()) setOrbVisible(backgroundPresenceEnabled);
+  if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) {
+    setOrbVisible(backgroundPresenceEnabled);
+  }
   return true;
 }
 
@@ -191,27 +260,53 @@ function setScreenCaptureEnabled(enabled) {
   return true;
 }
 
-function loadBackgroundPresence() {
+function loadDeviceState() {
   const settings = readDeviceSettings();
   windowAwarenessEnabled = settings.windowAwarenessEnabled === true;
   screenCaptureEnabled = settings.screenCaptureEnabled === true;
-  return typeof settings.backgroundPresenceEnabled === "boolean"
-    ? settings.backgroundPresenceEnabled
-    : true;
+  backgroundPresenceEnabled =
+    typeof settings.backgroundPresenceEnabled === "boolean"
+      ? settings.backgroundPresenceEnabled
+      : true;
+  return settings;
 }
 
-// New comment section:
-// This function creates the orb window and sets up its initial properties.
-// 
+function clampOrbPosition(x, y) {
+  const display = screen.getDisplayNearestPoint({ x: Math.round(x), y: Math.round(y) });
+  const area = display.workArea;
+  const maxX = area.x + area.width - ORB_SIZE;
+  const maxY = area.y + area.height - ORB_SIZE;
+  return {
+    x: Math.round(Math.max(area.x, Math.min(maxX, x))),
+    y: Math.round(Math.max(area.y, Math.min(maxY, y))),
+  };
+}
 
-function createOrbWindow() {
-  const { workAreaSize } = screen.getPrimaryDisplay();
+function getInitialOrbPosition(settings) {
+  const { workArea } = screen.getPrimaryDisplay();
+  const fallback = {
+    x: workArea.x + workArea.width - ORB_SIZE - 20,
+    y: workArea.y + workArea.height - ORB_SIZE - 20,
+  };
+  if (
+    typeof settings?.orbX === "number" &&
+    Number.isFinite(settings.orbX) &&
+    typeof settings?.orbY === "number" &&
+    Number.isFinite(settings.orbY)
+  ) {
+    return clampOrbPosition(settings.orbX, settings.orbY);
+  }
+  return fallback;
+}
+
+function createOrbWindow(initialSettings) {
+  const pos = getInitialOrbPosition(initialSettings);
   orbReady = false;
   orbWindow = new BrowserWindow({
     width: ORB_SIZE,
     height: ORB_SIZE,
-    x: workAreaSize.width - ORB_SIZE - 24,
-    y: workAreaSize.height - ORB_SIZE - 24,
+    x: pos.x,
+    y: pos.y,
     show: false,
     frame: false,
     transparent: true,
@@ -222,19 +317,19 @@ function createOrbWindow() {
     hasShadow: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      // The orb page needs mic access for the wake-word listener — granted
-      // explicitly below via setPermissionRequestHandler, not by relaxing
-      // this.
+      // Mic access (if user enables wake-word) is granted strictly via
+      // setPermissionRequestHandler below, never by relaxing isolation.
       contextIsolation: true,
+      nodeIntegration: false,
     },
   });
   orbWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  // Forward mouse movement so the renderer can enable interaction only over
-  // the orb's circular pixels; transparent corners stay click-through.
+  // Forward mouse movement so the renderer enables interaction only over the
+  // orb and its HUD rings; transparent corners remain click-through.
   orbWindow.setIgnoreMouseEvents(true, { forward: true });
   orbWindow.once("ready-to-show", () => {
     orbReady = true;
-    if (backgroundPresenceEnabled && !mainWindow?.isVisible()) {
+    if (!isQuitting && backgroundPresenceEnabled && (!mainWindow || !mainWindow.isVisible())) {
       orbWindow?.show();
     }
   });
@@ -256,8 +351,10 @@ function createOrbWindow() {
 }
 
 function showMainWindow() {
+  if (isQuitting) return;
   setOrbVisible(false);
-  if (mainWindow) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
     return;
@@ -268,81 +365,108 @@ function showMainWindow() {
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
+      nodeIntegration: false,
     },
   });
   mainWindow.loadURL(APP_URL);
   mainWindow.on("hide", () => {
-    setOrbVisible(backgroundPresenceEnabled);
+    if (!isQuitting) setOrbVisible(backgroundPresenceEnabled);
   });
   mainWindow.on("closed", () => {
-    setOrbVisible(backgroundPresenceEnabled);
     mainWindow = null;
+    if (!isQuitting) setOrbVisible(backgroundPresenceEnabled);
   });
 }
 
+/**
+ * Closes and destroys the main Electron window so memory is freed while the
+ * tray icon and floating orb stay running.
+ */
+function closeToOrb() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.close();
+  }
+  if (!isQuitting) {
+    setOrbVisible(backgroundPresenceEnabled);
+  }
+}
+
+/**
+ * Closes Chief completely (orb, main window, tray, shortcut, and owned dev
+ * server). Does not disable the OS login item, so Chief stays closed until the
+ * user restarts/signs back in or launches it manually.
+ */
+function quitPermanently() {
+  if (isQuitting) return;
+  isQuitting = true;
+  flushOrbPositionSave();
+  globalShortcut.unregisterAll();
+  stopOwnedDevServer();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.destroy();
+    mainWindow = null;
+  }
+  if (orbWindow && !orbWindow.isDestroyed()) {
+    orbWindow.destroy();
+    orbWindow = null;
+  }
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
+  app.quit();
+}
+
 function toggleMainWindow() {
-  if (mainWindow?.isVisible()) {
-    mainWindow.hide();
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused()) {
+    closeToOrb();
   } else {
     showMainWindow();
   }
 }
 
 function updateLaunchOnStartup(enabled) {
-  if (typeof app.setLoginItemSettings !== "function") return;
+  if (typeof app.setLoginItemSettings !== "function") return false;
 
   const appPath = app.getAppPath();
   const settings = {
     openAtLogin: Boolean(enabled),
     openAsHidden: true,
     path: app.getPath("exe"),
-    args: app.isPackaged ? [] : [`"${appPath}"`],
+    args: app.isPackaged ? ["--hidden"] : [appPath, "--hidden"],
   };
 
   app.setLoginItemSettings(settings);
 
-  return (
-    Boolean(app.getLoginItemSettings(settings).openAtLogin) ===
-    Boolean(enabled)
-  );
+  return Boolean(app.getLoginItemSettings(settings).openAtLogin) === Boolean(enabled);
 }
 
 function getLaunchOnStartup() {
+  if (typeof app.getLoginItemSettings !== "function") return false;
   const appPath = app.getAppPath();
   const settings = {
     path: app.getPath("exe"),
-    args: app.isPackaged ? [] : [`"${appPath}"`],
+    args: app.isPackaged ? ["--hidden"] : [appPath, "--hidden"],
   };
-
-  return Boolean(app.getLoginItemSettings?.(settings).openAtLogin);
+  return Boolean(app.getLoginItemSettings(settings).openAtLogin);
 }
 
 const ACTIVE_WINDOW_TIMEOUT_MS = 1500;
 
-/**
- * Foreground app NAME only — never a window title, never page/document
- * contents. Used by the opt-in "ambient window awareness" setting (see
- * activeWindowAwarenessEnabled in src/lib/companion/types.ts) so Chief can
- * notice "you've been in the same app a long time" without reading anything
- * about what's actually on screen. Shells out with a short timeout rather
- * than adding a native dependency (`active-win` or similar) the project
- * doesn't currently have — swap this for that package later if broader
- * Linux support is worth the added dependency.
- */
 async function getForegroundAppName() {
   try {
     if (process.platform === "darwin") {
       const { stdout } = await execFileAsync(
         "osascript",
-        ["-e", 'tell application "System Events" to get name of first application process whose frontmost is true'],
+        [
+          "-e",
+          'tell application "System Events" to get name of first application process whose frontmost is true',
+        ],
         { timeout: ACTIVE_WINDOW_TIMEOUT_MS },
       );
       return stdout.trim() || null;
     }
     if (process.platform === "win32") {
-      // No extra npm dependency: resolves the foreground window's owning
-      // process name via the Win32 API through a small inline PowerShell
-      // script.
       const script = [
         "Add-Type -Name W -Namespace W -MemberDefinition '",
         '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();',
@@ -359,54 +483,86 @@ async function getForegroundAppName() {
       );
       return stdout.trim() || null;
     }
-    // Linux: no dependency-free equivalent available everywhere (xdotool/
-    // wmctrl aren't guaranteed installed), so leave this null rather than
-    // guess. Idle time below still works on every platform via Electron's
-    // own powerMonitor.
     return null;
   } catch {
     return null;
   }
 }
 
-function createTray() {
-  // A blank/placeholder icon — Electron requires SOME image; swap in a real
-  // one at electron/icon.png (16x16 or 32x32) before packaging a real build.
-  const icon = nativeImage.createEmpty();
-  tray = new Tray(icon.isEmpty() ? nativeImage.createFromNamedImage("NSStatusAvailable", [16, 16]) : icon);
-  tray.setToolTip("Chief");
+function buildShellMenu() {
   const menu = Menu.buildFromTemplate([
-      { label: "Show Chief", click: showMainWindow },
-      { label: "Launch on startup", type: "checkbox", checked: getLaunchOnStartup(), click: (item) => {
-          updateLaunchOnStartup(item.checked);
-        },
+    { label: "Open Chief (Ctrl+Shift+C)", click: showMainWindow },
+    {
+      label: "Close to Orb",
+      enabled: Boolean(mainWindow && !mainWindow.isDestroyed()),
+      click: closeToOrb,
+    },
+    { type: "separator" },
+    {
+      label: "Launch on startup",
+      type: "checkbox",
+      checked: getLaunchOnStartup(),
+      click: (item) => {
+        updateLaunchOnStartup(item.checked);
       },
-      {
-        label: "Background presence",
-        type: "checkbox",
-        checked: backgroundPresenceEnabled,
-        click: (item) => setBackgroundPresence(item.checked),
-        id: "background-presence",
-      },
-      { type: "separator" },
-      { label: "Quit", click: () => app.quit() },
-    ]);
+    },
+    {
+      label: "Background presence",
+      type: "checkbox",
+      checked: backgroundPresenceEnabled,
+      click: (item) => setBackgroundPresence(item.checked),
+      id: "background-presence",
+    },
+    { type: "separator" },
+    { label: "Quit Chief (until restart)", click: quitPermanently },
+  ]);
   backgroundPresenceMenuItem = menu.getMenuItemById("background-presence");
-  tray.setContextMenu(menu);
-  tray.on("click", showMainWindow);
+  return menu;
+}
+
+function createTrayIcon() {
+  const iconPath = path.join(__dirname, "icon.png");
+  if (fs.existsSync(iconPath)) {
+    const fileIcon = nativeImage.createFromPath(iconPath);
+    if (!fileIcon.isEmpty()) return fileIcon;
+  }
+  if (process.platform === "darwin") {
+    const macIcon = nativeImage.createFromNamedImage("NSStatusAvailable", [16, 16]);
+    if (!macIcon.isEmpty()) return macIcon;
+  }
+  return nativeImage.createFromDataURL(FALLBACK_TRAY_ICON_DATA_URL);
+}
+
+function createTray() {
+  tray = new Tray(createTrayIcon());
+  tray.setToolTip("Chief (Ctrl+Shift+C)");
+  tray.setContextMenu(buildShellMenu());
+  tray.on("click", toggleMainWindow);
+  tray.on("right-click", () => {
+    tray?.popUpContextMenu(buildShellMenu());
+  });
+}
+
+// Enforce a single running instance so launching Chief again focuses the
+// existing window instead of creating duplicate orbs or shortcut conflicts.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    showMainWindow();
+  });
 }
 
 app.whenReady().then(async () => {
-  backgroundPresenceEnabled = loadBackgroundPresence();
-  // Chromium blocks mic/notification permission prompts for non-https
-  // origins by default; the orb page needs both without a prompt UI (there's
-  // no way to click "Allow" on a frameless always-on-top window a user
-  // didn't summon). Scoped to this app's own window, not a blanket grant.
-  const { session } = require("electron");
+  if (!gotSingleInstanceLock) return;
+
+  const initialSettings = loadDeviceState();
+
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
     let trustedApp = false;
     try {
-      trustedApp = new URL(webContents.getURL()).origin === new URL(APP_URL).origin;
+      trustedApp = new URL(webContents.getURL()).origin === APP_ORIGIN;
     } catch {
       trustedApp = false;
     }
@@ -415,6 +571,7 @@ app.whenReady().then(async () => {
         (permission === "media" || permission === "notifications" || permission === "display-capture"),
     );
   });
+
   session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
     const respond = (streams) => {
       try {
@@ -457,47 +614,79 @@ app.whenReady().then(async () => {
   }
 
   createTray();
-  createOrbWindow();
+  createOrbWindow(initialSettings);
 
   const registered = globalShortcut.register(GLOBAL_SHORTCUT, toggleMainWindow);
   if (!registered) {
     console.warn(`[chief-shell] Could not register ${GLOBAL_SHORTCUT} — another app may already use it.`);
   }
 
-  ipcMain.on("open-main", showMainWindow);
-  ipcMain.on("open-external", (_event, url) => {
-    if (typeof url === "string" && /^https?:\/\//.test(url)) {
-      shell.openExternal(url);
+  ipcMain.on("open-main", (event) => {
+    if (!isTrustedAppSender(event)) return;
+    showMainWindow();
+  });
+  ipcMain.on("close-to-orb", (event) => {
+    if (!isTrustedAppSender(event)) return;
+    closeToOrb();
+  });
+  ipcMain.on("quit-app", (event) => {
+    if (!isTrustedAppSender(event)) return;
+    quitPermanently();
+  });
+  ipcMain.on("orb-show-menu", (event) => {
+    if (!isTrustedAppSender(event) || !isOrbSender(event) || !orbWindow) return;
+    buildShellMenu().popup({ window: orbWindow });
+  });
+  ipcMain.on("open-external", (event, url) => {
+    if (!isTrustedAppSender(event)) return;
+    const safeUrl = isSafeHttpUrl(url);
+    if (safeUrl) {
+      void shell.openExternal(safeUrl);
     }
   });
-  ipcMain.on("orb-move-by", (_event, dx, dy) => {
-    if (!orbWindow) return;
+  ipcMain.on("orb-move-by", (event, dx, dy) => {
+    if (!isTrustedAppSender(event) || !isOrbSender(event) || !orbWindow) return;
+    if (typeof dx !== "number" || typeof dy !== "number" || !Number.isFinite(dx) || !Number.isFinite(dy)) {
+      return;
+    }
     const [x, y] = orbWindow.getPosition();
-    orbWindow.setPosition(Math.round(x + dx), Math.round(y + dy));
+    const next = clampOrbPosition(x + dx, y + dy);
+    orbWindow.setPosition(next.x, next.y);
+    scheduleOrbPositionSave(next);
   });
-  ipcMain.on("orb-move-to", (_event, x, y) => {
-    if (!orbWindow) return;
-    orbWindow.setPosition(Math.round(x), Math.round(y));
+  ipcMain.on("orb-move-to", (event, x, y) => {
+    if (!isTrustedAppSender(event) || !isOrbSender(event) || !orbWindow) return;
+    if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) {
+      return;
+    }
+    const next = clampOrbPosition(x, y);
+    orbWindow.setPosition(next.x, next.y);
+    scheduleOrbPositionSave(next);
   });
   ipcMain.on("orb-set-mouse-passthrough", (event, passthrough) => {
-    if (!orbWindow || event.sender !== orbWindow.webContents) return;
+    if (!isTrustedAppSender(event) || !isOrbSender(event) || !orbWindow) return;
     orbWindow.setIgnoreMouseEvents(Boolean(passthrough), { forward: true });
   });
   ipcMain.on("orb-get-bounds", (event) => {
-    if (!orbWindow) {
+    if (!isTrustedAppSender(event) || !isOrbSender(event) || !orbWindow) {
       event.returnValue = { x: 0, y: 0, width: ORB_SIZE, height: ORB_SIZE };
       return;
     }
     const { x, y, width, height } = orbWindow.getBounds();
     event.returnValue = { x, y, width, height };
   });
-  ipcMain.handle("get-launch-on-startup", getLaunchOnStartup);
-  ipcMain.handle("set-launch-on-startup", (_event, enabled) =>
-    updateLaunchOnStartup(enabled),
+
+  ipcMain.handle("get-launch-on-startup", (event) =>
+    isTrustedAppSender(event) ? getLaunchOnStartup() : false,
   );
-  ipcMain.handle("get-background-presence", () => backgroundPresenceEnabled);
-  ipcMain.handle("set-background-presence", (_event, enabled) =>
-    setBackgroundPresence(enabled),
+  ipcMain.handle("set-launch-on-startup", (event, enabled) =>
+    isTrustedAppSender(event) && typeof enabled === "boolean" ? updateLaunchOnStartup(enabled) : false,
+  );
+  ipcMain.handle("get-background-presence", (event) =>
+    isTrustedAppSender(event) ? backgroundPresenceEnabled : false,
+  );
+  ipcMain.handle("set-background-presence", (event, enabled) =>
+    isTrustedAppSender(event) && typeof enabled === "boolean" ? setBackgroundPresence(enabled) : false,
   );
   ipcMain.handle("get-screen-capture-enabled", (event) =>
     isTrustedAppSender(event) && screenCaptureEnabled,
@@ -523,17 +712,24 @@ app.whenReady().then(async () => {
   }
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createOrbWindow();
+    if (!isQuitting && BrowserWindow.getAllWindows().length === 0) createOrbWindow(readDeviceSettings());
   });
 });
 
-// Stay running in the tray — the whole point is that Chief persists after
-// you close its window, unlike a normal app.
+app.on("before-quit", () => {
+  isQuitting = true;
+});
+
+// Stay running in the tray/orb unless quitting permanently.
 app.on("window-all-closed", (event) => {
-  event.preventDefault();
+  if (!isQuitting) {
+    event.preventDefault();
+  }
 });
 
 app.on("will-quit", () => {
+  isQuitting = true;
+  flushOrbPositionSave();
   globalShortcut.unregisterAll();
   stopOwnedDevServer();
 });

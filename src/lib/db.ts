@@ -177,7 +177,7 @@ async function createSql(): Promise<Sql> {
     );
   }
   if (!databaseUrl) {
-    throw new Error("DATABASE_URL is not configured; PGLite is disabled.");
+    return createPgliteSql();
   }
   return createNeonSql();
 }
@@ -223,8 +223,8 @@ export async function getPglite(): Promise<import("@electric-sql/pglite").PGlite
  * module kick it off immediately (see bottom of file).
  */
 export function ensureDbReady(): Promise<void> {
-  if (dbSource !== "pglite") return Promise.resolve();
-  return Promise.resolve();
+  if (typeof window !== "undefined" || dbSource !== "pglite") return Promise.resolve();
+  return getSql().then(() => undefined);
 }
 
 // Server-only eager start: kick PGLite bootstrap as soon as this module loads in

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { askChief } from "@/lib/ai/ask";
+import { askChief, interruptCurrentResponse } from "@/lib/ai/ask";
 import { announceScreenSaverWake } from "@/lib/ambient/screen-saver-events";
 import { useCompanion } from "@/lib/companion/store";
+import { pushMicFrame } from "@/lib/voice/audio-level";
 import { createSpeechInput } from "@/lib/voice/speech-input";
+import { cosineSimilarity, startMicAnalyser, type LiveMicMonitorHandle } from "@/lib/voice/speaker-lock";
 import type { SpeechInputHandle } from "@/lib/voice/speech-input";
 
 function extractRequest(transcript: string): string | null {
@@ -21,6 +23,7 @@ export function WakeWordListener() {
   const enabled = useCompanion((s) => s.alwaysListening);
   const voiceInputMode = useCompanion((s) => s.voiceInputMode);
   const handleRef = useRef<SpeechInputHandle | null>(null);
+  const monitorRef = useRef<LiveMicMonitorHandle | null>(null);
   const followUpRef = useRef(false);
   const busyRef = useRef(false);
   const warnedRef = useRef(false);
@@ -35,6 +38,8 @@ export function WakeWordListener() {
     if (!enabled || voiceInputMode === "conversation") {
       handleRef.current?.stop();
       handleRef.current = null;
+      monitorRef.current?.stop();
+      monitorRef.current = null;
       followUpRef.current = false;
       clearFollowUpTimer();
       if (voiceInputMode !== "conversation" && useCompanion.getState().presence === "listening") {
@@ -49,12 +54,47 @@ export function WakeWordListener() {
 
     function startListening() {
       if (cancelled || handleRef.current) return;
+
+      void startMicAnalyser({
+        onLevel: (level, bands) => pushMicFrame(level, bands),
+        bargeInEnabled: () => useCompanion.getState().fullDuplexEnabled,
+        bargeInActive: () => useCompanion.getState().presence === "speaking",
+        onBargeIn: () => {
+          interruptCurrentResponse();
+          busyRef.current = false;
+          useCompanion.getState().setPresence("listening");
+        },
+      })
+        .then((monitor) => {
+          if (cancelled) monitor.stop();
+          else monitorRef.current = monitor;
+        })
+        .catch(() => {
+          // Mic analyser is optional for wake-word recognition
+        });
+
       const handle = createSpeechInput(
         {
           onTranscript: (transcript) => {
             if (busyRef.current) return;
             const request = followUpRef.current ? transcript : extractRequest(transcript);
             if (request === null) return;
+
+            // Enforce local speaker voiceprint lock before dispatching request
+            const lock = useCompanion.getState().speakerLock;
+            if (lock.enabled && lock.vector.length === 16) {
+              const latest = monitorRef.current?.getLatestVector();
+              if (!latest) {
+                toast("Speaker lock could not sample your voice. Try speaking slightly louder.");
+                return;
+              }
+              const score = cosineSimilarity(lock.vector, latest);
+              if (score < lock.threshold) {
+                toast(`Voiceprint mismatch (${Math.round(score * 100)}%). Request ignored.`);
+                return;
+              }
+            }
+
             announceScreenSaverWake();
             if (!request) {
               followUpRef.current = true;
@@ -76,6 +116,8 @@ export function WakeWordListener() {
             if (terminal) {
               handleRef.current?.stop();
               handleRef.current = null;
+              monitorRef.current?.stop();
+              monitorRef.current = null;
               followUpRef.current = false;
               clearFollowUpTimer();
               useCompanion.getState().setAlwaysListening(false);
@@ -93,6 +135,8 @@ export function WakeWordListener() {
 
       if (!handle) {
         useCompanion.getState().setAlwaysListening(false);
+        monitorRef.current?.stop();
+        monitorRef.current = null;
         if (!warnedRef.current) {
           toast(
             "This browser does not support on-device wake-word recognition. Listening remains off.",
@@ -134,6 +178,8 @@ export function WakeWordListener() {
       releaseLock?.();
       handleRef.current?.stop();
       handleRef.current = null;
+      monitorRef.current?.stop();
+      monitorRef.current = null;
       followUpRef.current = false;
       clearFollowUpTimer();
     };

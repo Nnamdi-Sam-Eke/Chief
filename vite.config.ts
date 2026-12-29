@@ -85,7 +85,7 @@ function authPopupPlugin(): Plugin {
           }
 
           const host = String(
-            req.headers["x-forwarded-host"] ?? req.headers.host ?? "localhost:8080",
+            req.headers["x-forwarded-host"] ?? req.headers.host ?? "localhost:3000",
           );
           const proto = String(
             req.headers["x-forwarded-proto"] ??
@@ -173,7 +173,7 @@ function oauthRoutesPlugin(): Plugin {
         }
 
         try {
-          const host = String(req.headers.host ?? "localhost:8080");
+          const host = String(req.headers.host ?? "localhost:3000");
           const proto = (req.socket as { encrypted?: boolean }).encrypted ? "https" : "http";
           const headers = new Headers();
           for (const [key, value] of Object.entries(req.headers)) {
@@ -201,14 +201,13 @@ function oauthRoutesPlugin(): Plugin {
   };
 }
 
-// `0.0.0.0:8080` is the live-preview contract — don't change host/port.
-// The dev server starts once `src/router.tsx` and `src/routes/` exist — see
-// AGENTS.md § "First scaffold".
+// `0.0.0.0:3000` is the live-preview contract.
 export default defineConfig(({ command, isPreview }) => ({
   server: {
     host: "0.0.0.0",
-    port: 8080,
+    port: 3000,
     strictPort: true,
+    allowedHosts: true,
   },
   preview: {
     host: "127.0.0.1",

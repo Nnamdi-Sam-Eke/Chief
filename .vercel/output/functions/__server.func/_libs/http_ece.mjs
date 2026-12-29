@@ -100,7 +100,7 @@ var require_ece = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		};
 		if (header.key) {
 			result.secret = header.key;
-			if (result.secret.length !== KEY_LENGTH) throw new Error("An explicit key must be " + KEY_LENGTH + " bytes");
+			if (result.secret.length !== KEY_LENGTH) throw new Error("An explicit key must be 16 bytes");
 		} else if (header.dh) result = extractDH(header, mode);
 		else if (typeof header.keyid !== void 0) result.secret = header.keymap[header.keyid];
 		if (!result.secret) throw new Error("Unable to determine key");
@@ -137,7 +137,7 @@ var require_ece = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			if (!isFunction(keyLookupCallback)) throw new Error("Callback is not a function");
 		}
 		if (header.key) {
-			if (header.key.length !== KEY_LENGTH) throw new Error("An explicit key must be " + KEY_LENGTH + " bytes");
+			if (header.key.length !== KEY_LENGTH) throw new Error("An explicit key must be 16 bytes");
 			return keylog("secret key", header.key);
 		}
 		if (!header.privateKey) {
@@ -182,7 +182,7 @@ var require_ece = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		if (header.rs <= overhead) throw new Error("The rs parameter has to be greater than " + overhead);
 		if (params.salt) {
 			header.salt = decode(params.salt);
-			if (header.salt.length !== KEY_LENGTH) throw new Error("The salt parameter must be " + KEY_LENGTH + " bytes");
+			if (header.salt.length !== KEY_LENGTH) throw new Error("The salt parameter must be 16 bytes");
 		}
 		header.keyid = params.keyid;
 		if (params.key) header.key = decode(params.key);
