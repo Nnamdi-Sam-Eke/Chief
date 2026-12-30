@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bot,
   Brain,
   Compass,
   LayoutGrid,
   MessageSquare,
+  Mic,
   Minimize2,
   Monitor,
   Power,
@@ -23,6 +24,7 @@ import { DesktopVoiceController } from "@/components/companion/desktop-voice-con
 import { WakeWordListener } from "@/components/companion/wake-word-listener";
 import { AmbientController } from "@/components/ambient/ambient-controller";
 import { ProactiveCheckins } from "@/components/ambient/proactive-checkins";
+import { RoutineScheduler } from "@/components/ambient/routine-scheduler";
 import { ScreenSaver } from "@/components/ambient/screen-saver";
 import { useCompanion } from "@/lib/companion/store";
 import { useDesktopMode } from "@/lib/companion/desktop-mode-store";
@@ -99,6 +101,7 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
   const desktopModeEnabled = useDesktopMode((s) => s.enabled);
   const setDesktopModeEnabled = useDesktopMode((s) => s.setEnabled);
   const setDesktopOrbOnly = useDesktopMode((s) => s.setOrbOnly);
+  const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user, isPending: authPending } = useCurrentUserState();
 
@@ -106,6 +109,19 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
     void useCompanion.persist.rehydrate();
     setReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!isElectronRuntime() || !window.chief?.onQuickScreenExplain) return;
+    return window.chief.onQuickScreenExplain((dataUrl) => {
+      try {
+        sessionStorage.setItem("chief:pending-screen-explain", dataUrl);
+      } catch {
+        // storage quota fallback — still dispatch event below
+      }
+      window.dispatchEvent(new CustomEvent("chief:quick-screen-explain", { detail: dataUrl }));
+      void navigate({ to: "/companion" });
+    });
+  }, [navigate]);
 
   const sync = useCompanionSync(authPending ? null : (user?.id ?? null));
 
@@ -158,6 +174,7 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
       {!isElectronRuntime() && <DesktopModeOverlay />}
       <OrbStateSync />
       <ProactiveCheckins />
+      <RoutineScheduler />
       <AmbientController />
       <ScreenSaver />
       <div className="mx-auto flex min-h-dvh max-w-[1400px]">
@@ -200,6 +217,16 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
             <div className="px-1">
               <CaptureDialog />
             </div>
+            <Link
+              to="/voice"
+              className={cn(
+                "flex h-11 items-center gap-3 rounded-[var(--radius-md)] px-3 text-sm text-muted hover:bg-surface hover:text-fg",
+                pathname === "/voice" && "bg-surface-2 text-fg",
+              )}
+            >
+              <Mic className="size-4" />
+              Voice HUD
+            </Link>
             <Link
               to="/settings"
               className={cn(
@@ -261,6 +288,13 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
               <span className="font-display text-lg">Chief</span>
             </Link>
             <div className="flex items-center gap-1">
+              <Link
+                to="/voice"
+                className="inline-flex size-11 items-center justify-center rounded-[var(--radius-md)] text-muted"
+                aria-label="Voice HUD"
+              >
+                <Mic className="size-4" />
+              </Link>
               <CaptureDialog compact />
               <Link
                 to="/settings"

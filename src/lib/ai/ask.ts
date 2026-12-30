@@ -1,8 +1,11 @@
 import { CHAT_LIMITS } from "@/lib/ai/chat-limits";
 import { streamChatResponse } from "@/lib/ai/chat-stream";
+import { tryRunInstantCommand } from "@/lib/ai/instant-commands";
+import { useTelemetry } from "@/lib/ai/telemetry-store";
 import { createVoiceStream, playVoice, stopVoice, type VoiceStream } from "@/lib/ai/voice";
 import { useCompanion } from "@/lib/companion/store";
 import { buildWorldBrief } from "@/lib/companion/world-brief";
+import { formatRecallContext } from "@/lib/memory/semantic-index";
 import type { MutationPayload } from "@/lib/companion/types";
 import { streamTextContent } from "@/lib/streaming";
 
@@ -148,13 +151,39 @@ async function runAskChief(
     return { ok: true, reply, spoken };
   }
 
+  // Fast lane: execute unambiguous local commands in milliseconds without an LLM call.
+  if (!opts.imageDataUrl && !opts.contextText) {
+    const fastStart = performance.now();
+    const fastResult = await tryRunInstantCommand(trimmed);
+    if (fastResult) {
+      const speech = opts.speak ? startSpeaking(fastResult.spoken) : null;
+      opts.onPartial?.(fastResult.reply);
+      if (opts.persist !== false) {
+        useCompanion.getState().ingestReply(displayMessage, fastResult.reply);
+      }
+      useTelemetry.getState().record({
+        provider: "local-fast",
+        latencyMs: Math.max(1, Math.round(performance.now() - fastStart)),
+        ok: true,
+        inputChars: trimmed.length,
+        outputChars: fastResult.reply.length,
+        fastLane: true,
+      });
+      if (speech) await speech;
+      setIdleIfCurrent();
+      return { ok: true, reply: fastResult.reply, spoken: fastResult.spoken };
+    }
+  }
+
   useCompanion.getState().setPresence("thinking");
+  const requestStart = performance.now();
   const fresh = useCompanion.getState();
   const history = fresh.messages.slice(-CHAT_LIMITS.historyMessages).map((m) => ({
     role: m.role,
     content: m.content.slice(0, CHAT_LIMITS.historyMessageChars),
   }));
-  const brief = buildWorldBrief(fresh);
+  const recall = formatRecallContext(fresh, trimmed);
+  const brief = `${buildWorldBrief(fresh)}${recall}`;
 
   let voiceStream: VoiceStream | null = null;
   let streamedSpoken = "";
@@ -209,6 +238,14 @@ async function runAskChief(
         .getState()
         .ingestReply(displayMessage, finalReply, result.mutations, result.parseFailed);
     }
+    useTelemetry.getState().record({
+      provider: fresh.modelRouting.provider,
+      latencyMs: Math.max(1, Math.round(performance.now() - requestStart)),
+      ok: true,
+      inputChars: trimmed.length + (opts.contextText?.length ?? 0),
+      outputChars: finalReply.length,
+      fastLane: false,
+    });
     setIdleIfCurrent();
     return {
       ok: true,
@@ -224,6 +261,15 @@ async function runAskChief(
       return { ok: false, error: "Response interrupted.", interrupted: true };
     }
     const error = e instanceof Error ? e.message : "Something went wrong.";
+    useTelemetry.getState().record({
+      provider: fresh.modelRouting.provider,
+      latencyMs: Math.max(1, Math.round(performance.now() - requestStart)),
+      ok: false,
+      inputChars: trimmed.length,
+      outputChars: 0,
+      fastLane: false,
+      error,
+    });
     if (opts.persist !== false) {
       useCompanion.getState().ingestReply(
         displayMessage,

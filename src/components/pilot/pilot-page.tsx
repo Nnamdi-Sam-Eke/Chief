@@ -31,6 +31,7 @@ import {
   validateSafeHttpUrl,
 } from "@/lib/pilot/engine";
 import { runPilotAction } from "@/lib/pilot/run-action";
+import { PlaybooksPanel } from "@/components/pilot/playbooks-panel";
 
 const RISK_LEVELS: PilotRiskLevel[] = ["low", "medium", "high"];
 
@@ -217,6 +218,8 @@ export function PilotPage() {
           ))}
         </div>
       </section>
+
+      <PlaybooksPanel />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(18rem,0.85fr)_minmax(0,1.15fr)]">
         <form

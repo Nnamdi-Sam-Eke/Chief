@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ClipboardPaste,
   Expand,
   FolderOpen,
   MessageSquare,
@@ -97,8 +98,14 @@ function renderChatMessage(message: ChatMessage, pilotActions: PilotAction[]) {
             variant="outline"
             className="mt-3"
             onClick={() => {
-              void navigator.clipboard.writeText(message.draft!.body);
-              toast("Copied draft");
+              if (isElectronRuntime() && window.chief?.writeClipboardText) {
+                void window.chief.writeClipboardText(message.draft!.body).then((ok) => {
+                  toast(ok ? "Copied draft" : "Could not copy draft");
+                });
+              } else {
+                void navigator.clipboard.writeText(message.draft!.body);
+                toast("Copied draft");
+              }
             }}
           >
             Copy
@@ -145,6 +152,55 @@ export function CompanionPage({ preset }: { preset?: string }) {
   useEffect(() => {
     if (!world.localFileAccessEnabled) setFileContext(null);
   }, [world.localFileAccessEnabled]);
+
+  useEffect(() => {
+    const applySnapshot = (dataUrl: string) => {
+      if (!dataUrl) return;
+      setViewChoiceOpen(false);
+      setScreenCapture(dataUrl);
+      setText((prev) => (prev.trim() ? prev : "What's on my screen?"));
+      toast("Quick screenshot attached — hit Send to explain.");
+    };
+
+    try {
+      const pending = sessionStorage.getItem("chief:pending-screen-explain");
+      if (pending) {
+        sessionStorage.removeItem("chief:pending-screen-explain");
+        applySnapshot(pending);
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    const onExplain = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (typeof detail === "string" && detail) {
+        try {
+          sessionStorage.removeItem("chief:pending-screen-explain");
+        } catch {
+          // ignore
+        }
+        applySnapshot(detail);
+      }
+    };
+    window.addEventListener("chief:quick-screen-explain", onExplain);
+    return () => window.removeEventListener("chief:quick-screen-explain", onExplain);
+  }, []);
+
+  async function attachClipboardText() {
+    if (!isElectronRuntime() || !window.chief?.readClipboardText) return;
+    try {
+      const res = await window.chief.readClipboardText();
+      if (!res.ok || !res.text) {
+        toast(res.error || "Clipboard is empty.");
+        return;
+      }
+      setFileContext({ label: "Clipboard snippet", text: res.text });
+      toast("Clipboard attached for your next message only.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not read clipboard.");
+    }
+  }
 
   async function captureScreen() {
     if (!world.screenContextEnabled || screenBusy) return;
@@ -778,6 +834,17 @@ export function CompanionPage({ preset }: { preset?: string }) {
               <FolderOpen />
               Choose folder
             </Button>
+            {isElectronRuntime() && window.chief?.readClipboardText && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void attachClipboardText()}
+              >
+                <ClipboardPaste />
+                Clipboard
+              </Button>
+            )}
             <input
               ref={folderInput}
               className="sr-only"

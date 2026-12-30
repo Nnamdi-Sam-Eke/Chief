@@ -14,10 +14,39 @@ export const DESKTOP_APP_CATALOG = [
 
 export type DesktopAppId = (typeof DESKTOP_APP_CATALOG)[number]["id"];
 
+export const WORKSPACE_COMMAND_CATALOG = [
+  { id: "git-status", label: "git status", readOnly: true },
+  { id: "git-diff", label: "git diff --stat", readOnly: true },
+  { id: "git-log", label: "git log -n 8", readOnly: true },
+  { id: "git-branch", label: "git branch", readOnly: true },
+  { id: "list-scripts", label: "package.json scripts", readOnly: true },
+  { id: "npm-test", label: "npm test", readOnly: false },
+  { id: "npm-typecheck", label: "npm run typecheck", readOnly: false },
+  { id: "npm-build", label: "npm run build", readOnly: false },
+] as const;
+
+export type WorkspaceCommandId = (typeof WORKSPACE_COMMAND_CATALOG)[number]["id"];
+
 export interface DesktopActionResult {
   ok: boolean;
   message?: string;
   error?: string;
+}
+
+export interface WorkspaceCommandResult {
+  ok: boolean;
+  command?: string;
+  exitCode?: number | null;
+  output?: string;
+  error?: string;
+}
+
+export interface WakeWordStatus {
+  available: boolean;
+  enabled: boolean;
+  running: boolean;
+  binaryPath?: string | null;
+  reason: string;
 }
 
 export interface DesktopWorkspaceFileList {
@@ -66,7 +95,7 @@ declare global {
         appName: string | null;
         idleSeconds: number;
       } | null>;
-      // Desktop Hands (allowlisted apps, user-granted folder, one-shot screenshot)
+      // Desktop Hands (allowlisted apps, user-granted folder, safe commands, clipboard, screenshot)
       getAllowedApps: () => Promise<DesktopAppId[]>;
       setAllowedApps: (apps: DesktopAppId[]) => Promise<DesktopAppId[]>;
       launchApp: (appId: string) => Promise<DesktopActionResult>;
@@ -76,12 +105,22 @@ declare global {
       listWorkspaceFiles: () => Promise<DesktopWorkspaceFileList>;
       readWorkspaceFile: (relPath: string) => Promise<DesktopWorkspaceFileRead>;
       writeWorkspaceFile: (relPath: string, content: string) => Promise<DesktopActionResult>;
+      runWorkspaceCommand?: (commandId: WorkspaceCommandId) => Promise<WorkspaceCommandResult>;
+      getAllowBuildCommands?: () => Promise<boolean>;
+      setAllowBuildCommands?: (enabled: boolean) => Promise<boolean>;
+      readClipboardText?: () => Promise<{ ok: boolean; text?: string; error?: string }>;
+      writeClipboardText?: (text: string) => Promise<boolean>;
       captureScreenSnapshot: () => Promise<DesktopSnapshotResult>;
-      // Live Orb state sync & desktop Push-to-Talk hotkey
+      // Optional native wake-word binary bridge
+      getWakeWordStatus?: () => Promise<WakeWordStatus>;
+      setWakeWordEnabled?: (enabled: boolean) => Promise<WakeWordStatus>;
+      getAppVersion?: () => Promise<string>;
+      // Live Orb state sync, Push-to-Talk & quick screen explain hotkeys
       setOrbState: (payload: OrbStatePayload) => void;
       onOrbState?: (cb: (payload: { mode: OrbDisplayMode; label?: string }) => void) => () => void;
       onVoicePtt?: (cb: () => void) => () => void;
       triggerVoicePtt?: () => void;
+      onQuickScreenExplain?: (cb: (dataUrl: string) => void) => () => void;
     };
   }
 }

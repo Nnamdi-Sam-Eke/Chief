@@ -37,13 +37,24 @@ is unavailable. A packaged app should use a deployed `CHIEF_APP_URL`.
 - **Ctrl+Shift+Space (Cmd+Shift+Space on macOS)**: global Push-to-Talk voice
   command with instant TTS barge-in. Records your clip, transcribes via Chief's
   server-side Whisper route, speaks the answer, and animates the orb live.
-  (Continuous hands-free offline wake-word detection requires a native wake-word
-  binary and remains disabled inside Electron.)
+- **Ctrl+Shift+S (Cmd+Shift+S on macOS)**: global **Explain Screen** shortcut.
+  When Screen Context is enabled in Settings, captures a one-shot primary display
+  snapshot, opens Chief to Talk, and attaches it with `"What's on my screen?"`
+  ready to send.
+- **Optional native wake-word helper**: Electron looks for an executable at
+  `electron/bin/wakeword` (or `wakeword.exe` on Windows, or `CHIEF_WAKEWORD_BIN`)
+  that listens locally and prints `WAKE` on its own line to `stdout` whenever the
+  wake phrase is detected. Each line triggers Push-to-Talk automatically. When no
+  binary is installed, **Settings → Desktop hands** reports that honestly and
+  Push-to-Talk (`Ctrl+Shift+Space`) remains active.
 - **Desktop Hands** (configured in **Settings → Desktop hands**): allowlisted OS
   app launcher (`vscode`, `terminal`, `browser`, `files`, `notes`, `slack`,
   `spotify`, `calculator`, `settings`), a single user-granted workspace folder
-  for read/write text files, and one-shot screenshot capture straight into Talk
-  when Screen Context is enabled.
+  for read/write text files, **safe workspace commands** (`git status`,
+  `git diff --stat`, `git log -n 8`, `git branch`, `package.json scripts`, plus
+  opt-in `npm test`, `npm run typecheck`, `npm run build` with `shell: false`,
+  15s timeout, 32 KB output cap), user-initiated **clipboard assist** (16 KB
+  cap), and one-shot screenshot capture straight into Talk.
 - **Open Guest Demo**: opens `/demo` directly in the desktop window from the
   tray menu, the orb right-click menu, Settings, or the sign-in screen, using
   the dedicated guest demo account without touching real accounts.
@@ -54,8 +65,14 @@ is unavailable. A packaged app should use a deployed `CHIEF_APP_URL`.
   global shortcuts completely without respawning until your next PC restart /
   sign-in (if **Launch on startup** is enabled) or manual launch.
 
-## Before shipping a real build
+## Packaging & before shipping a real build
 
+- **Targets** (`npm run dist` inside `electron/`): configured for macOS
+  (`dmg`, `zip`), Windows (`nsis`), and Linux (`AppImage`).
+- **Auto-updates**: `electron/main.js` loads `electron-updater` when packaged if
+  it is installed and configured with a publish feed; otherwise it skips quietly.
+- **Code signing**: configure Apple Developer notarization or Windows signing
+  certificates in your release CI before distributing installers publicly.
 - **Icon**: place a real `icon.png` inside `electron/` to override the built-in
   fallback tray icon before running `npm run dist`.
 - **CHIEF_APP_URL**: set your production URL before packaging.

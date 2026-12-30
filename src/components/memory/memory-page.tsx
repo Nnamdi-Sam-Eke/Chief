@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { commitmentTone } from "@/components/status";
+import { SemanticSearchPanel } from "@/components/memory/semantic-search-panel";
 import { useCompanion } from "@/lib/companion/store";
 import { sendDraftedEmail } from "@/lib/actions/send-email";
 import { decisionReviewIsDue } from "@/lib/companion/decision-journal";
@@ -36,6 +37,8 @@ export function MemoryPage() {
           You own this. Inspect, correct, or remove anything Chief has stored.
         </p>
       </header>
+
+      <SemanticSearchPanel />
 
       <div className="flex flex-wrap gap-2">
         {TABS.map((t) => (

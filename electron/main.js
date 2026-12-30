@@ -20,6 +20,7 @@ const {
   shell,
   desktopCapturer,
   dialog,
+  clipboard,
   powerMonitor,
   session,
 } = require("electron");
@@ -43,6 +44,22 @@ const USE_LOCAL_ORB = process.env.CHIEF_LOCAL_ORB === "1";
 const ORB_SIZE = 148;
 const GLOBAL_SHORTCUT = "CommandOrControl+Shift+C";
 const PTT_SHORTCUT = "CommandOrControl+Shift+Space";
+const SCREEN_SHORTCUT = "CommandOrControl+Shift+S";
+const MAX_CLIPBOARD_BYTES = 16 * 1024;
+const MAX_CMD_OUTPUT_BYTES = 32 * 1024;
+const CMD_TIMEOUT_MS = 15000;
+const WORKSPACE_COMMANDS = {
+  "git-status": { cmd: "git", args: ["status", "--short"], build: false },
+  "git-diff": { cmd: "git", args: ["diff", "--stat"], build: false },
+  "git-log": { cmd: "git", args: ["log", "-n", "8", "--oneline"], build: false },
+  "git-branch": { cmd: "git", args: ["branch", "--show-current"], build: false },
+  "npm-test": { cmd: process.platform === "win32" ? "npm.cmd" : "npm", args: ["test"], build: true },
+  "npm-typecheck": { cmd: process.platform === "win32" ? "npm.cmd" : "npm", args: ["run", "typecheck"], build: true },
+  "npm-build": { cmd: process.platform === "win32" ? "npm.cmd" : "npm", args: ["run", "build"], build: true },
+};
+let allowBuildCommands = false;
+let wakeWordEnabled = false;
+let wakeWordProcess = null;
 const SHOULD_START_HIDDEN = process.argv.includes("--hidden");
 const SERVER_START_TIMEOUT_MS = 60000;
 const ORB_STATES = new Set(["idle", "listening", "thinking", "speaking", "mission", "alert"]);
@@ -492,7 +509,221 @@ function loadDeviceState() {
     typeof settings.backgroundPresenceEnabled === "boolean"
       ? settings.backgroundPresenceEnabled
       : true;
+  allowBuildCommands = settings.allowBuildCommands === true;
+  wakeWordEnabled = settings.wakeWordEnabled === true;
   return settings;
+}
+
+function resolveWakeWordBinary() {
+  const candidates = [
+    process.env.CHIEF_WAKEWORD_BIN,
+    path.join(__dirname, "bin", process.platform === "win32" ? "wakeword.exe" : "wakeword"),
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    try {
+      const resolved = path.resolve(candidate);
+      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) return resolved;
+    } catch {
+      // ignore invalid path
+    }
+  }
+  return null;
+}
+
+function stopWakeWordHelper() {
+  if (wakeWordProcess) {
+    try {
+      wakeWordProcess.kill();
+    } catch {
+      // ignore
+    }
+    wakeWordProcess = null;
+  }
+}
+
+function syncWakeWordHelper() {
+  stopWakeWordHelper();
+  const bin = resolveWakeWordBinary();
+  if (!wakeWordEnabled || !bin) return getWakeWordStatus();
+  try {
+    const child = spawn(bin, [], {
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
+      shell: false,
+    });
+    wakeWordProcess = child;
+    child.stdout?.on("data", (chunk) => {
+      if (/\bWAKE\b/i.test(String(chunk))) {
+        triggerVoicePtt();
+      }
+    });
+    child.on("exit", () => {
+      if (wakeWordProcess === child) wakeWordProcess = null;
+    });
+    child.on("error", () => {
+      if (wakeWordProcess === child) wakeWordProcess = null;
+    });
+  } catch {
+    wakeWordProcess = null;
+  }
+  return getWakeWordStatus();
+}
+
+function getWakeWordStatus() {
+  const bin = resolveWakeWordBinary();
+  if (!bin) {
+    return {
+      available: false,
+      enabled: false,
+      running: false,
+      binaryPath: null,
+      reason:
+        "Push-to-Talk (Ctrl+Shift+Space) is active. To enable hands-free wake-word detection, place a local helper binary at electron/bin/wakeword (or set CHIEF_WAKEWORD_BIN) that prints WAKE to stdout.",
+    };
+  }
+  return {
+    available: true,
+    enabled: wakeWordEnabled,
+    running: Boolean(wakeWordProcess),
+    binaryPath: bin,
+    reason: wakeWordProcess
+      ? "Local wake-word helper is listening."
+      : "Local wake-word binary detected — toggle on to start hands-free listening.",
+  };
+}
+
+async function capturePrimarySnapshot() {
+  const sources = await desktopCapturer.getSources({
+    types: ["screen"],
+    thumbnailSize: { width: 1280, height: 720 },
+  });
+  const primaryId = String(screen.getPrimaryDisplay().id);
+  const source = sources.find((c) => c.display_id === primaryId) ?? sources[0];
+  if (!source || source.thumbnail.isEmpty()) {
+    return { ok: false, error: "No display available to capture." };
+  }
+  const jpeg = source.thumbnail.toJPEG(62);
+  const dataUrl = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+  if (dataUrl.length > 850000) {
+    return { ok: false, error: "Screenshot exceeded size limit." };
+  }
+  return { ok: true, dataUrl };
+}
+
+async function triggerQuickScreenExplain() {
+  if (isQuitting || !screenCaptureEnabled) return;
+  try {
+    const snap = await capturePrimarySnapshot();
+    if (!snap.ok || !snap.dataUrl) return;
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      openMainAtPath("/companion", { navigateIfOpen: false });
+      mainWindow?.webContents.once("did-finish-load", () => {
+        mainWindow?.webContents.send("quick-screen-explain", snap.dataUrl);
+      });
+      return;
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+    mainWindow.webContents.send("quick-screen-explain", snap.dataUrl);
+  } catch (err) {
+    console.warn("[chief-shell] Quick screen explain failed:", err);
+  }
+}
+
+function runAllowlistedWorkspaceCommand(commandId) {
+  return new Promise((resolve) => {
+    if (!workspaceFolder) {
+      resolve({ ok: false, error: "No workspace folder granted in Settings → Desktop hands." });
+      return;
+    }
+    if (commandId === "list-scripts") {
+      const pkgPath = resolveInsideWorkspace(workspaceFolder, "package.json");
+      if (!pkgPath || !fs.existsSync(pkgPath)) {
+        resolve({ ok: false, error: "No package.json found in the approved workspace folder." });
+        return;
+      }
+      try {
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+        const scripts = pkg.scripts && typeof pkg.scripts === "object" ? Object.keys(pkg.scripts) : [];
+        resolve({
+          ok: true,
+          command: "package.json scripts",
+          exitCode: 0,
+          output: scripts.length ? scripts.map((s) => `${s}: ${pkg.scripts[s]}`).join("\n") : "(no scripts)",
+        });
+      } catch (err) {
+        resolve({ ok: false, error: err instanceof Error ? err.message : "Could not parse package.json." });
+      }
+      return;
+    }
+
+    const spec = WORKSPACE_COMMANDS[commandId];
+    if (!spec) {
+      resolve({ ok: false, error: `Command "${String(commandId)}" is not allowlisted.` });
+      return;
+    }
+    if (spec.build && !allowBuildCommands) {
+      resolve({
+        ok: false,
+        error: "Enable 'Allow test & build checks' in Settings → Desktop hands to run npm commands.",
+      });
+      return;
+    }
+
+    let output = "";
+    let settled = false;
+    const finish = (payload) => {
+      if (settled) return;
+      settled = true;
+      resolve(payload);
+    };
+
+    try {
+      const child = spawn(spec.cmd, spec.args, {
+        cwd: workspaceFolder,
+        shell: false,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      const append = (chunk) => {
+        if (output.length < MAX_CMD_OUTPUT_BYTES) {
+          output += String(chunk).slice(0, MAX_CMD_OUTPUT_BYTES - output.length);
+        }
+      };
+      child.stdout?.on("data", append);
+      child.stderr?.on("data", append);
+      const timer = setTimeout(() => {
+        try {
+          child.kill();
+        } catch {
+          // ignore
+        }
+        finish({
+          ok: true,
+          command: `${spec.cmd} ${spec.args.join(" ")}`,
+          exitCode: null,
+          output: `${output}\n[timed out after ${CMD_TIMEOUT_MS / 1000}s]`,
+        });
+      }, CMD_TIMEOUT_MS);
+
+      child.on("error", (err) => {
+        clearTimeout(timer);
+        finish({ ok: false, error: err.message });
+      });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        finish({
+          ok: true,
+          command: `${spec.cmd} ${spec.args.join(" ")}`,
+          exitCode: code,
+          output: output.trim() || "(no output)",
+        });
+      });
+    } catch (err) {
+      finish({ ok: false, error: err instanceof Error ? err.message : "Failed to run command." });
+    }
+  });
 }
 
 function clampOrbPosition(x, y) {
@@ -770,6 +1001,7 @@ function buildShellMenu() {
   const menu = Menu.buildFromTemplate([
     { label: "Open Chief (Ctrl+Shift+C)", click: showMainWindow },
     { label: "Push-to-Talk (Ctrl+Shift+Space)", click: triggerVoicePtt },
+    { label: "Explain Screen (Ctrl+Shift+S)", enabled: screenCaptureEnabled, click: () => void triggerQuickScreenExplain() },
     { label: "Open Guest Demo", click: openDemo },
     {
       label: "Close to Orb",
@@ -902,6 +1134,22 @@ app.whenReady().then(async () => {
   const pttRegistered = globalShortcut.register(PTT_SHORTCUT, triggerVoicePtt);
   if (!pttRegistered) {
     console.warn(`[chief-shell] Could not register ${PTT_SHORTCUT} — another app may already use it.`);
+  }
+  const screenRegistered = globalShortcut.register(SCREEN_SHORTCUT, () => {
+    void triggerQuickScreenExplain();
+  });
+  if (!screenRegistered) {
+    console.warn(`[chief-shell] Could not register ${SCREEN_SHORTCUT} — another app may already use it.`);
+  }
+  syncWakeWordHelper();
+  // Safe optional auto-updater hook for packaged installers when electron-updater is installed.
+  if (app.isPackaged) {
+    try {
+      const { autoUpdater } = require("electron-updater");
+      autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+    } catch {
+      // electron-updater is optional until configured for a release build
+    }
   }
 
   ipcMain.on("open-main", (event) => {
@@ -1086,25 +1334,56 @@ app.whenReady().then(async () => {
       return { ok: false, error: "Screen context is disabled in Settings → Desktop Hands." };
     }
     try {
-      const sources = await desktopCapturer.getSources({
-        types: ["screen"],
-        thumbnailSize: { width: 1280, height: 720 },
-      });
-      const primaryId = String(screen.getPrimaryDisplay().id);
-      const source = sources.find((c) => c.display_id === primaryId) ?? sources[0];
-      if (!source || source.thumbnail.isEmpty()) {
-        return { ok: false, error: "No display available to capture." };
-      }
-      const jpeg = source.thumbnail.toJPEG(62);
-      const dataUrl = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
-      if (dataUrl.length > 850000) {
-        return { ok: false, error: "Screenshot exceeded size limit." };
-      }
-      return { ok: true, dataUrl };
+      return await capturePrimarySnapshot();
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : "Screen capture failed." };
     }
   });
+  ipcMain.handle("workspace-run-command", async (event, commandId) => {
+    if (!isTrustedAppSender(event)) return { ok: false, error: "Untrusted sender." };
+    return runAllowlistedWorkspaceCommand(String(commandId || ""));
+  });
+  ipcMain.handle("workspace-get-allow-build", (event) =>
+    isTrustedAppSender(event) ? allowBuildCommands : false,
+  );
+  ipcMain.handle("workspace-set-allow-build", (event, enabled) => {
+    if (!isTrustedAppSender(event) || typeof enabled !== "boolean") return allowBuildCommands;
+    allowBuildCommands = enabled;
+    writeDeviceSettings({ allowBuildCommands });
+    return allowBuildCommands;
+  });
+  ipcMain.handle("clipboard-read-text", (event) => {
+    if (!isTrustedAppSender(event)) return { ok: false, error: "Untrusted sender." };
+    try {
+      const text = clipboard.readText();
+      return { ok: true, text: text.slice(0, MAX_CLIPBOARD_BYTES) };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Could not read clipboard." };
+    }
+  });
+  ipcMain.handle("clipboard-write-text", (event, text) => {
+    if (!isTrustedAppSender(event) || typeof text !== "string") return false;
+    try {
+      clipboard.writeText(text.slice(0, MAX_CLIPBOARD_BYTES));
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  ipcMain.handle("wakeword-get-status", (event) =>
+    isTrustedAppSender(event)
+      ? getWakeWordStatus()
+      : { available: false, enabled: false, running: false, reason: "Untrusted sender." },
+  );
+  ipcMain.handle("wakeword-set-enabled", (event, enabled) => {
+    if (!isTrustedAppSender(event) || typeof enabled !== "boolean") return getWakeWordStatus();
+    wakeWordEnabled = enabled;
+    writeDeviceSettings({ wakeWordEnabled });
+    return syncWakeWordHelper();
+  });
+  ipcMain.handle("get-app-version", (event) =>
+    isTrustedAppSender(event) ? app.getVersion() : "unknown",
+  );
 
   if (SHOULD_START_HIDDEN) {
     setOrbVisible(backgroundPresenceEnabled);
@@ -1128,6 +1407,7 @@ app.on("window-all-closed", (event) => {
 
 app.on("will-quit", () => {
   isQuitting = true;
+  stopWakeWordHelper();
   flushOrbPositionSave();
   globalShortcut.unregisterAll();
   stopOwnedDevServer();

@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 // Exposed as window.chief in the renderer (see src/lib/electron-bridge.ts).
 // Every handler in electron/main.js strictly validates sender origin, app
-// allowlists, sandboxed folder boundaries, and explicit privacy flags.
+// allowlists, sandboxed folder boundaries, command allowlists, and privacy flags.
 contextBridge.exposeInMainWorld("chief", {
   openMain: () => ipcRenderer.send("open-main"),
   openDemo: () => ipcRenderer.send("open-demo"),
@@ -33,8 +33,17 @@ contextBridge.exposeInMainWorld("chief", {
   listWorkspaceFiles: () => ipcRenderer.invoke("workspace-list-files"),
   readWorkspaceFile: (relPath) => ipcRenderer.invoke("workspace-read-file", relPath),
   writeWorkspaceFile: (relPath, content) => ipcRenderer.invoke("workspace-write-file", relPath, content),
+  runWorkspaceCommand: (commandId) => ipcRenderer.invoke("workspace-run-command", commandId),
+  getAllowBuildCommands: () => ipcRenderer.invoke("workspace-get-allow-build"),
+  setAllowBuildCommands: (enabled) => ipcRenderer.invoke("workspace-set-allow-build", enabled),
+  readClipboardText: () => ipcRenderer.invoke("clipboard-read-text"),
+  writeClipboardText: (text) => ipcRenderer.invoke("clipboard-write-text", text),
   captureScreenSnapshot: () => ipcRenderer.invoke("capture-screen-snapshot"),
-  // Live orb state sync & desktop Push-to-Talk hotkey
+  // Optional native wake-word helper bridge & packaging info
+  getWakeWordStatus: () => ipcRenderer.invoke("wakeword-get-status"),
+  setWakeWordEnabled: (enabled) => ipcRenderer.invoke("wakeword-set-enabled", enabled),
+  getAppVersion: () => ipcRenderer.invoke("get-app-version"),
+  // Live orb state sync, Push-to-Talk & quick screen explain hotkeys
   setOrbState: (payload) => ipcRenderer.send("set-orb-state", payload),
   onOrbState: (cb) => {
     if (typeof cb !== "function") return () => {};
@@ -49,4 +58,10 @@ contextBridge.exposeInMainWorld("chief", {
     return () => ipcRenderer.removeListener("voice-ptt-trigger", listener);
   },
   triggerVoicePtt: () => ipcRenderer.send("trigger-voice-ptt"),
+  onQuickScreenExplain: (cb) => {
+    if (typeof cb !== "function") return () => {};
+    const listener = (_event, dataUrl) => cb(dataUrl);
+    ipcRenderer.on("quick-screen-explain", listener);
+    return () => ipcRenderer.removeListener("quick-screen-explain", listener);
+  },
 });

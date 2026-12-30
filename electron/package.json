@@ -15,9 +15,20 @@
   "build": {
     "appId": "com.nnamdi.chief-shell",
     "productName": "Chief",
-    "files": ["main.js", "preload.js", "icon.png"],
-    "mac": { "category": "public.app-category.productivity" },
-    "win": { "target": "nsis" },
-    "linux": { "target": "AppImage" }
+    "files": ["main.js", "preload.js", "orb.html", "icon.png", "bin/**/*"],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": ["dmg", "zip"]
+    },
+    "win": {
+      "target": ["nsis"]
+    },
+    "linux": {
+      "target": ["AppImage"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }

@@ -12,9 +12,11 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ResearchWatchlist } from "@/components/ambient/research-watchlist";
 import { ModelRouterPanel } from "@/components/settings/model-router-panel";
+import { UsageTelemetryPanel } from "@/components/settings/usage-telemetry-panel";
 import { SpeakerLockPanel } from "@/components/settings/speaker-lock-panel";
 import { DesktopHandsPanel } from "@/components/settings/desktop-hands-panel";
 import { ConnectorsPanel } from "@/components/settings/connectors-panel";
+import { RoutinesPanel } from "@/components/settings/routines-panel";
 import { toast } from "sonner";
 import {
   applyThemePreference,
@@ -415,6 +417,8 @@ export function SettingsPage() {
 
       <ModelRouterPanel />
 
+      <UsageTelemetryPanel />
+
       <section className="flex items-center justify-between gap-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
         <div>
           <div className="text-sm font-medium">Voice replies</div>
@@ -711,6 +715,8 @@ export function SettingsPage() {
       </section>
 
       <ConnectorsPanel />
+
+      <RoutinesPanel />
 
       <section className="flex items-center justify-between gap-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
         <div>

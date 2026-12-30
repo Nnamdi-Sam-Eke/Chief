@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BellRing, Bot, Cpu, Fingerprint, LoaderCircle, ShieldAlert, Waves, X } from "lucide-react";
+import { BellRing, Bot, Cpu, Fingerprint, LoaderCircle, ShieldAlert, Timer, Waves, X } from "lucide-react";
 import { askChief } from "@/lib/ai/ask";
+import { formatRemaining, useFocusTimer } from "@/lib/companion/focus-timer-store";
 import { useCompanion } from "@/lib/companion/store";
 import { useProactiveStore } from "@/lib/companion/proactive-store";
 
@@ -29,18 +30,24 @@ export function LiveHudStrip() {
   const nudges = useProactiveStore((s) => s.nudges);
   const dismissedIds = useProactiveStore((s) => s.dismissedIds);
   const dismissNudge = useProactiveStore((s) => s.dismissNudge);
+  const timerEndsAt = useFocusTimer((s) => s.endsAt);
+  const timerRemaining = useFocusTimer((s) => s.remainingSeconds);
+  const timerLabel = useFocusTimer((s) => s.label);
+  const stopTimer = useFocusTimer((s) => s.stop);
 
   const runningMissions = missions.filter((m) => m.status === "running").length;
   const pendingPilot = (pilotActions ?? []).filter((a) => a.status === "pending").length;
   const lockActive = speakerLock.enabled && speakerLock.vector.length === 16;
   const topNudge = nudges.find((n) => !dismissedIds.includes(n.id)) ?? null;
+  const timerActive = Boolean(timerEndsAt && timerRemaining > 0);
 
   if (
     runningMissions === 0 &&
     pendingPilot === 0 &&
     !alwaysListening &&
     !lockActive &&
-    !topNudge
+    !topNudge &&
+    !timerActive
   ) {
     return null;
   }
@@ -139,7 +146,27 @@ export function LiveHudStrip() {
         </div>
       )}
 
-      {runningMissions === 0 && pendingPilot === 0 && !topNudge && (
+      {timerActive && (
+        <div
+          className="inline-flex items-center gap-1.5 text-ok"
+          aria-label={`${timerLabel} remaining`}
+        >
+          <Timer className="size-3 shrink-0" />
+          <span>
+            {timerLabel}: <span className="text-fg tabular-nums">{formatRemaining(timerRemaining)}</span>
+          </span>
+          <button
+            type="button"
+            onClick={stopTimer}
+            aria-label="Cancel focus timer"
+            className="inline-flex size-4 shrink-0 items-center justify-center text-subtle hover:text-fg"
+          >
+            <X className="size-3" />
+          </button>
+        </div>
+      )}
+
+      {runningMissions === 0 && pendingPilot === 0 && !topNudge && !timerActive && (
         <Link
           to="/missions"
           className="ml-auto hidden items-center gap-1.5 text-subtle hover:text-fg sm:inline-flex"
