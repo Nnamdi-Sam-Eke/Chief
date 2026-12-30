@@ -2,7 +2,7 @@ import { a as handleOAuthUserInfo, c as parseSetCookieHeader, i as betterAuth, l
 import { randomBytes } from "node:crypto";
 import { Pool } from "../_libs/pg.mjs";
 import { n as getPglite, t as ensureDbReady } from "./db.mjs";
-import { J as importJWK, Y as jwtVerify, l as createAuthMiddleware } from "../_libs/@better-auth/core+[...].mjs";
+import { A as jwtVerify, k as importJWK, l as createAuthMiddleware } from "../_libs/@better-auth/core+[...].mjs";
 import { a as PostgresIntrospector, i as PostgresAdapter, o as PostgresQueryCompiler, s as CompiledQuery } from "../_libs/@better-auth/kysely-adapter+[...].mjs";
 // src/lib/auth/gate-identity.server.ts
 var GATE_IDENTITY_HEADER = "x-grok-identity";
@@ -465,9 +465,11 @@ var vercelOrigins = [
 	env("VERCEL_BRANCH_URL"),
 	env("VERCEL_PROJECT_PRODUCTION_URL")
 ].filter((host) => Boolean(host)).map((host) => `https://${host}`);
+var deploymentOrigins = [env("CHIEF_APP_URL"), env("APP_URL")].filter((origin) => Boolean(origin));
 var trustedOrigins = [
 	...explicitBaseURL ? [explicitBaseURL] : [...previewAllowedHosts, ...previewAllowedHosts.flatMap((host) => [`https://${host}`, `http://${host}`])],
 	...vercelOrigins,
+	...deploymentOrigins,
 	...LOCAL_DEV_ORIGINS
 ];
 var databaseUrl = env("DATABASE_URL");

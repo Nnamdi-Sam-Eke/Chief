@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PERMISSION_ORDER } from "@/lib/companion/types";
 import type { PermissionLevel, PermissionPolicy } from "@/lib/companion/types";
 import { useCompanion } from "@/lib/companion/store";
+import { useDesktopMode } from "@/lib/companion/desktop-mode-store";
 import { usePushSubscription } from "@/lib/push/use-push-subscription";
 import { getGoogleCalendarStatus, disconnectGoogleCalendar } from "@/lib/integrations/google-oauth";
 import { isElectronRuntime } from "@/lib/electron-bridge";
@@ -70,6 +71,9 @@ const LOCAL_SPEECH_STATUS_TEXT: Record<LocalSpeechSetupStatus, string> = {
 
 export function SettingsPage() {
   const world = useCompanion();
+  const desktopModeEnabled = useDesktopMode((s) => s.enabled);
+  const setDesktopModeEnabled = useDesktopMode((s) => s.setEnabled);
+  const setDesktopOrbOnly = useDesktopMode((s) => s.setOrbOnly);
   const push = usePushSubscription();
   const [googleConnected, setGoogleConnected] = useState<boolean | null>(null);
   const [googleBusy, setGoogleBusy] = useState(false);
@@ -515,44 +519,72 @@ export function SettingsPage() {
           />
         </div>
 
-        {isElectronRuntime() && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] bg-surface-2 p-3">
-            <div>
-              <div className="text-sm font-medium">Desktop window controls</div>
-              <p className="mt-0.5 text-xs text-subtle">
-                Shortcut: Ctrl+Shift+C (Cmd+Shift+C on macOS). Close to orb frees the main window;
-                Quit Chief stops everything until your next sign-in or restart.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => window.chief?.openDemo()}
-              >
-                Open Guest Demo
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => window.chief?.closeToOrb()}
-              >
-                Close to orb
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="border-danger/40 text-danger hover:bg-danger/10"
-                onClick={() => window.chief?.quitApp()}
-              >
-                Quit Chief
-              </Button>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] bg-surface-2 p-3">
+          <div>
+            <div className="text-sm font-medium">Desktop mode &amp; window controls</div>
+            <p className="mt-0.5 text-xs text-subtle">
+              {isElectronRuntime()
+                ? "Shortcut: Ctrl+Shift+C (Cmd+Shift+C on macOS). Close to orb frees the main window; Quit Chief stops everything until your next sign-in or restart."
+                : "Available in your browser too — show the draggable floating orb overlay, switch to ambient orb view (Ctrl+Shift+C), or open the guest demo."}
+            </p>
           </div>
-        )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (isElectronRuntime() && window.chief?.openDemo) {
+                  window.chief.openDemo();
+                } else {
+                  window.location.href = "/demo";
+                }
+              }}
+            >
+              Open Guest Demo
+            </Button>
+            {isElectronRuntime() ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => window.chief?.closeToOrb()}
+                >
+                  Close to orb
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="border-danger/40 text-danger hover:bg-danger/10"
+                  onClick={() => window.chief?.quitApp()}
+                >
+                  Quit Chief
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={desktopModeEnabled ? "default" : "outline"}
+                  onClick={() => setDesktopModeEnabled(!desktopModeEnabled)}
+                >
+                  {desktopModeEnabled ? "Desktop mode on" : "Enable Desktop mode"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setDesktopOrbOnly(true)}
+                >
+                  Orb view
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
 
         <div className="flex items-center justify-between gap-4">
           <div>

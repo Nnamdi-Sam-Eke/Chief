@@ -1,4 +1,4 @@
-import { D as createAdapterFactory, dn as logger } from "./@better-auth/core+[...].mjs";
+import { St as createAdapterFactory, dn as logger } from "./@better-auth/core+[...].mjs";
 // node_modules/@better-auth/memory-adapter/dist/index.mjs
 /**
 * Case-insensitive in-memory comparison helpers.

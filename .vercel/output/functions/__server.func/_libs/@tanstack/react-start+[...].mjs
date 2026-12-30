@@ -241,11 +241,29 @@ var GLOBAL_EVENT_STORAGE_KEY = Symbol.for("tanstack-start:event-storage");
 var globalObj = globalThis;
 if (!globalObj[GLOBAL_EVENT_STORAGE_KEY]) globalObj[GLOBAL_EVENT_STORAGE_KEY] = new AsyncLocalStorage();
 var eventStorage = globalObj[GLOBAL_EVENT_STORAGE_KEY];
+function normalizeHeaderName(name) {
+	return name.toLowerCase();
+}
 function getResponseState(event) {
 	return event.responseState ||= {
 		headers: new Headers(),
 		clearHeaders: false
 	};
+}
+function appendHeaderState(event, name, value) {
+	const state = getResponseState(event);
+	const normalizedName = normalizeHeaderName(name);
+	const appendToReturnedHeader = normalizedName !== "set-cookie" && !state.clearHeaders && !state.removedHeaders?.has(normalizedName) && (!state.headers.has(normalizedName) || state.headerAppends?.has(normalizedName));
+	state.headers.append(name, value);
+	if (appendToReturnedHeader) {
+		const appends = state.headerAppends ||= /* @__PURE__ */ new Map();
+		appends.set(normalizedName, {
+			value,
+			previous: appends.get(normalizedName)
+		});
+	}
+	state.removedHeaders?.delete(normalizedName);
+	if (normalizedName === "set-cookie" && state.setCookieBehavior !== "replace") state.setCookieBehavior = "merge";
 }
 function getDistinctCookieKey(name, options, defaultPath = "") {
 	return [
@@ -290,6 +308,36 @@ function getStartEvent() {
 	return event;
 }
 /**
+* Append a response header value without replacing existing values.
+*
+* Ordinary values are appended once per returned response. Start transfers
+* that application state when it reconstructs a response. A new response
+* created by application code is fresh input: copying already-reconciled
+* headers into it also copies their appended values, and helper appends apply
+* again. Mutate the current response or pass its middleware result through
+* when preserving an existing response's headers.
+*
+* For `set-cookie`, values must be fully serialized cookie strings; they are
+* merged into the outgoing cookies and deduped by cookie identity
+* (name + domain + path), exactly like `setCookie`. A value that cannot be
+* parsed is identified by its exact string. This is the primitive to
+* use when bridging external session/auth libraries that produce raw
+* `Set-Cookie` strings.
+*
+* ```ts
+* appendResponseHeader('set-cookie', await externalLib.commitSession(session))
+* ```
+*/
+function appendResponseHeader(name, value) {
+	const event = getStartEvent();
+	const values = Array.isArray(value) ? value : [value];
+	if (normalizeHeaderName(name) === "set-cookie") {
+		for (const valueItem of values) mergeStartSetCookieValues(event, getSetCookieValues(new Headers({ "set-cookie": valueItem })));
+		return;
+	}
+	for (const valueItem of values) appendHeaderState(event, name, valueItem);
+}
+/**
 * Set a cookie value by name.
 * @param name Name of the cookie to set
 * @param value Value of the cookie to set
@@ -311,5 +359,8 @@ function setCookie(name, value, options) {
 	})]);
 }
 // node_modules/@tanstack/react-start/dist/esm/server.js
-var server_exports = /* @__PURE__ */ __exportAll({ setCookie: () => setCookie });
+var server_exports = /* @__PURE__ */ __exportAll({
+	appendResponseHeader: () => appendResponseHeader,
+	setCookie: () => setCookie
+});
 export { splitSetCookieString as i, parseSetCookie as n, serialize as r, server_exports as t };

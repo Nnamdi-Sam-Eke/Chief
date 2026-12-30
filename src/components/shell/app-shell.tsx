@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   MessageSquare,
   Minimize2,
+  Monitor,
   Power,
   Settings,
   Terminal,
@@ -17,12 +18,14 @@ import { CaptureDialog } from "@/components/capture/capture-dialog";
 import { PresenceOrb, PresenceStatus } from "@/components/presence/orb";
 import { LiveHudStrip } from "@/components/presence/live-hud-strip";
 import { OrbStateSync } from "@/components/presence/orb-state-sync";
+import { DesktopModeOverlay } from "@/components/presence/desktop-mode-overlay";
 import { DesktopVoiceController } from "@/components/companion/desktop-voice-controller";
 import { WakeWordListener } from "@/components/companion/wake-word-listener";
 import { AmbientController } from "@/components/ambient/ambient-controller";
 import { ProactiveCheckins } from "@/components/ambient/proactive-checkins";
 import { ScreenSaver } from "@/components/ambient/screen-saver";
 import { useCompanion } from "@/lib/companion/store";
+import { useDesktopMode } from "@/lib/companion/desktop-mode-store";
 import { useCompanionSync } from "@/lib/companion/use-companion-sync";
 import { authEnabled } from "@/lib/auth/client";
 import { RedirectToSignIn, UserButton } from "@/lib/auth/gates";
@@ -93,6 +96,9 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
   const hydrated = useCompanion((s) => s._hasHydrated);
   const onboarded = useCompanion((s) => s.onboarded);
   const presence = useCompanion((s) => s.presence);
+  const desktopModeEnabled = useDesktopMode((s) => s.enabled);
+  const setDesktopModeEnabled = useDesktopMode((s) => s.setEnabled);
+  const setDesktopOrbOnly = useDesktopMode((s) => s.setOrbOnly);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user, isPending: authPending } = useCurrentUserState();
 
@@ -149,6 +155,7 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-bg text-fg">
       {!isElectronRuntime() && <WakeWordListener />}
       {isElectronRuntime() && <DesktopVoiceController />}
+      {!isElectronRuntime() && <DesktopModeOverlay />}
       <OrbStateSync />
       <ProactiveCheckins />
       <AmbientController />
@@ -203,7 +210,7 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
               <Settings className="size-4" />
               Settings
             </Link>
-            {isElectronRuntime() && (
+            {isElectronRuntime() ? (
               <div className="mt-1 space-y-1 border-t border-border pt-2">
                 <button
                   type="button"
@@ -221,6 +228,26 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
                 >
                   <Power className="size-3.5" />
                   Quit Chief
+                </button>
+              </div>
+            ) : (
+              <div className="mt-1 space-y-1 border-t border-border pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDesktopModeEnabled(!desktopModeEnabled)}
+                  className="flex h-10 w-full items-center gap-3 rounded-[var(--radius-md)] px-3 text-left text-xs text-muted hover:bg-surface hover:text-fg"
+                >
+                  <Monitor className="size-3.5" />
+                  {desktopModeEnabled ? "Exit desktop mode" : "Desktop mode"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDesktopOrbOnly(true)}
+                  className="flex h-10 w-full items-center gap-3 rounded-[var(--radius-md)] px-3 text-left text-xs text-muted hover:bg-surface hover:text-fg"
+                  title="Switch to ambient floating orb view (Ctrl+Shift+C)"
+                >
+                  <Minimize2 className="size-3.5" />
+                  Orb view
                 </button>
               </div>
             )}

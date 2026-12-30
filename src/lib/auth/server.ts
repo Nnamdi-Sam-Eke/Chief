@@ -126,6 +126,11 @@ const vercelOrigins: string[] = [
   .filter((host): host is string => Boolean(host))
   .map((host) => `https://${host}`);
 
+const deploymentOrigins: string[] = [
+  env("CHIEF_APP_URL"),
+  env("APP_URL"),
+].filter((origin): origin is string => Boolean(origin));
+
 // Origins Better Auth accepts on credentialed POSTs (sign-up/sign-in, etc.).
 // Missing entries here surface as FORBIDDEN "Invalid origin".
 const trustedOrigins: string[] = [
@@ -138,6 +143,7 @@ const trustedOrigins: string[] = [
         ...previewAllowedHosts.flatMap((host) => [`https://${host}`, `http://${host}`]),
       ]),
   ...vercelOrigins,
+  ...deploymentOrigins,
   ...LOCAL_DEV_ORIGINS,
 ];
 

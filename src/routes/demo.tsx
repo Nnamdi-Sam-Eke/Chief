@@ -1,74 +1,39 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Monitor, ShieldCheck } from "lucide-react";
 import { PresenceOrb } from "@/components/presence/orb";
 import { Button } from "@/components/ui/button";
-import { authClient, authEnabled, clearBearerToken } from "@/lib/auth/client";
-import { resetDemoWorld } from "@/lib/auth/demo";
-import { DEMO_EMAIL, DEMO_NAME, DEMO_PASSWORD } from "@/lib/auth/demo-config";
+import { authClient, authEnabled, clearBearerToken, setBearerToken } from "@/lib/auth/client";
+import { startGuestDemo } from "@/lib/auth/demo";
+import { DEMO_NAME } from "@/lib/auth/demo-config";
+import { enableBrowserDesktopMode } from "@/lib/companion/desktop-mode-store";
 import { sampleWorld } from "@/lib/companion/seed";
 import { useCompanion } from "@/lib/companion/store";
+import { isElectronRuntime } from "@/lib/electron-bridge";
 
 export const Route = createFileRoute("/demo")({ component: DemoPage });
 
-const PRE_DEMO_SIGNOUT_TIMEOUT_MS = 2000;
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
-  return new Promise((resolve) => {
-    const timer = window.setTimeout(() => resolve(null), ms);
-    void promise
-      .then((value) => {
-        window.clearTimeout(timer);
-        resolve(value);
-      })
-      .catch(() => {
-        window.clearTimeout(timer);
-        resolve(null);
-      });
-  });
-}
-
-function isMissingAccountError(error: { code?: string; status?: number; message?: string }): boolean {
-  const code = (error.code ?? "").toUpperCase();
-  const message = (error.message ?? "").toLowerCase();
-  return (
-    error.status === 401 ||
-    error.status === 404 ||
-    code.includes("INVALID_EMAIL_OR_PASSWORD") ||
-    code.includes("USER_NOT_FOUND") ||
-    code.includes("INVALID_CREDENTIALS") ||
-    message.includes("invalid email or password") ||
-    message.includes("user not found")
-  );
-}
-
-function isAlreadyExistsError(error: { code?: string; status?: number; message?: string }): boolean {
-  const code = (error.code ?? "").toUpperCase();
-  const message = (error.message ?? "").toLowerCase();
-  return (
-    error.status === 422 ||
-    code.includes("USER_ALREADY_EXISTS") ||
-    code.includes("ALREADY_EXISTS") ||
-    message.includes("already exists")
-  );
-}
-
 /**
- * Real signed-in Guest Demo flow shared by both web and Electron desktop shell:
- * signs in as one dedicated demo account (creating it on first visit), resets
- * only that demo account's world to a fresh populated seed, and enters the
- * actual app (Command, Talk, World, Work, Missions, Pilot, Memory, Settings).
+ * Shared Guest Demo entry for both browser and Electron desktop shell:
+ * signs in via a single-hop server function (no client Origin/CSRF mismatch,
+ * auto-creates/repairs the dedicated demo account, forwards cookies AND bearer
+ * token for iframe compatibility), seeds a clean workspace, and enters Chief.
  */
 function DemoPage() {
   const [status, setStatus] = useState<"idle" | "starting" | "error">("idle");
+  const [modeChoice, setModeChoice] = useState<"standard" | "desktop">("standard");
   const [error, setError] = useState<string | null>(null);
 
-  async function startDemo() {
+  async function startDemo(desktopMode: boolean) {
+    setModeChoice(desktopMode ? "desktop" : "standard");
     setStatus("starting");
     setError(null);
     try {
-      // When auth is disabled (local offline dev), seed the sample world locally
-      // without attempting a Better Auth sign-in against an inactive auth server.
+      if (desktopMode && !isElectronRuntime()) {
+        enableBrowserDesktopMode(false);
+      }
+
+      // Local offline dev without auth enabled: seed the sample world directly.
       if (!authEnabled) {
         const state = useCompanion.getState();
         const fresh = sampleWorld(DEMO_NAME);
@@ -87,63 +52,30 @@ function DemoPage() {
         return;
       }
 
-      // Drop any active session/bearer token first so opening Guest Demo from
-      // the Electron tray or orb menu while signed in switches identity cleanly.
-      clearBearerToken();
-      await withTimeout(authClient.signOut(), PRE_DEMO_SIGNOUT_TIMEOUT_MS);
+      // Clear any previous bearer token before requesting a fresh demo session.
       clearBearerToken();
 
-      const signInResult = await authClient.signIn.email({
-        email: DEMO_EMAIL,
-        password: DEMO_PASSWORD,
-      });
-
-      if (signInResult.error) {
-        if (!isMissingAccountError(signInResult.error)) {
-          setError(signInResult.error.message || "Couldn't sign in to the guest demo.");
-          setStatus("error");
-          return;
-        }
-
-        // First-ever demo visit: create the dedicated demo account and sign in.
-        const signUpResult = await authClient.signUp.email({
-          name: DEMO_NAME,
-          email: DEMO_EMAIL,
-          password: DEMO_PASSWORD,
-        });
-        if (signUpResult.error) {
-          if (isAlreadyExistsError(signUpResult.error)) {
-            const retrySignIn = await authClient.signIn.email({
-              email: DEMO_EMAIL,
-              password: DEMO_PASSWORD,
-            });
-            if (retrySignIn.error) {
-              setError(retrySignIn.error.message || "Couldn't sign in to the guest demo.");
-              setStatus("error");
-              return;
-            }
-          } else {
-            setError(signUpResult.error.message || "Couldn't start the demo.");
-            setStatus("error");
-            return;
-          }
-        }
-      }
-
-      // Allow session cookie/bearer state to settle before resetting the demo row.
-      await withTimeout(authClient.getSession(), PRE_DEMO_SIGNOUT_TIMEOUT_MS);
-
-      const reset = await resetDemoWorld();
-      if (!reset.ok) {
-        setError(reset.error);
+      const res = await startGuestDemo();
+      if (!res.ok) {
+        setError(res.error || "Couldn't sign in to the guest demo.");
         setStatus("error");
         return;
       }
 
-      // Hard navigation ensures SSR and auth hooks boot cleanly with the demo session.
+      if (res.token) {
+        setBearerToken(res.token);
+      }
+
+      // Prime Better Auth client session state before entering the workspace.
+      try {
+        await authClient.getSession();
+      } catch {
+        // Hard navigation below will re-hydrate session from cookie/bearer token.
+      }
+
       window.location.replace("/");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn't start the demo.");
+      setError(cause instanceof Error ? cause.message : "Couldn't start the guest demo.");
       setStatus("error");
     }
   }
@@ -165,7 +97,8 @@ function DemoPage() {
           <h1 className="mt-2 font-display text-3xl">Try the whole thing</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             This isn't a mockup — it's the actual app, including chat, voice, and your World,
-            running on a dedicated demo account. Works the same on web and the desktop shell.
+            running on a dedicated demo account. Works on both browser and Electron desktop,
+            including Desktop Mode.
           </p>
         </div>
 
@@ -178,14 +111,30 @@ function DemoPage() {
           </p>
         )}
 
-        <Button
-          className="mt-6 w-full"
-          disabled={status === "starting"}
-          onClick={() => void startDemo()}
-        >
-          {status === "starting" ? "Setting up your demo…" : "Continue to demo"}
-          {status !== "starting" && <ArrowRight />}
-        </Button>
+        <div className="mt-6 space-y-2.5">
+          <Button
+            className="w-full"
+            disabled={status === "starting"}
+            onClick={() => void startDemo(false)}
+          >
+            {status === "starting" && modeChoice === "standard"
+              ? "Setting up your demo…"
+              : "Continue to demo"}
+            {status !== "starting" && <ArrowRight />}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={status === "starting"}
+            onClick={() => void startDemo(true)}
+          >
+            <Monitor className="size-4" />
+            {status === "starting" && modeChoice === "desktop"
+              ? "Launching Desktop Mode…"
+              : "Continue in Desktop Mode"}
+          </Button>
+        </div>
 
         <Link
           to={authEnabled ? "/login" : "/"}

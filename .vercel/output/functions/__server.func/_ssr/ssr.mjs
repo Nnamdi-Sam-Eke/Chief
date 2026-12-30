@@ -49,6 +49,9 @@ function transferResponseMetadata(source, target) {
 	const appliedHeaderAppends = event?.responseHeaderAppends?.get(source);
 	if (appliedHeaderAppends) event.responseHeaderAppends.set(target, appliedHeaderAppends);
 }
+function normalizeHeaderName(name) {
+	return name.toLowerCase();
+}
 function sanitizeStatusMessage(statusMessage) {
 	return statusMessage.replace(/[^\t\x20-\x7e]/g, "");
 }
@@ -108,6 +111,21 @@ function getResponseState(event) {
 		headers: new Headers(),
 		clearHeaders: false
 	};
+}
+function appendHeaderState(event, name, value) {
+	const state = getResponseState(event);
+	const normalizedName = normalizeHeaderName(name);
+	const appendToReturnedHeader = normalizedName !== "set-cookie" && !state.clearHeaders && !state.removedHeaders?.has(normalizedName) && (!state.headers.has(normalizedName) || state.headerAppends?.has(normalizedName));
+	state.headers.append(name, value);
+	if (appendToReturnedHeader) {
+		const appends = state.headerAppends ||= /* @__PURE__ */ new Map();
+		appends.set(normalizedName, {
+			value,
+			previous: appends.get(normalizedName)
+		});
+	}
+	state.removedHeaders?.delete(normalizedName);
+	if (normalizedName === "set-cookie" && state.setCookieBehavior !== "replace") state.setCookieBehavior = "merge";
 }
 function getDistinctCookieKey(name, options, defaultPath = "") {
 	return [
@@ -478,6 +496,36 @@ function getParsedRequestUrl(request) {
 }
 function getRequest() {
 	return getStartEvent().request;
+}
+/**
+* Append a response header value without replacing existing values.
+*
+* Ordinary values are appended once per returned response. Start transfers
+* that application state when it reconstructs a response. A new response
+* created by application code is fresh input: copying already-reconciled
+* headers into it also copies their appended values, and helper appends apply
+* again. Mutate the current response or pass its middleware result through
+* when preserving an existing response's headers.
+*
+* For `set-cookie`, values must be fully serialized cookie strings; they are
+* merged into the outgoing cookies and deduped by cookie identity
+* (name + domain + path), exactly like `setCookie`. A value that cannot be
+* parsed is identified by its exact string. This is the primitive to
+* use when bridging external session/auth libraries that produce raw
+* `Set-Cookie` strings.
+*
+* ```ts
+* appendResponseHeader('set-cookie', await externalLib.commitSession(session))
+* ```
+*/
+function appendResponseHeader(name, value) {
+	const event = getStartEvent();
+	const values = Array.isArray(value) ? value : [value];
+	if (normalizeHeaderName(name) === "set-cookie") {
+		for (const valueItem of values) mergeStartSetCookieValues(event, getSetCookieValues(new Headers({ "set-cookie": valueItem })));
+		return;
+	}
+	for (const valueItem of values) appendHeaderState(event, name, valueItem);
 }
 /**
 * Set a cookie value by name.
@@ -862,7 +910,7 @@ function getSerovalPlugins(routerPlugins) {
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-sP9AHPgg.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-BwNKSptq.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -884,59 +932,63 @@ async function getStartManifest(matchedRoutes) {
 var manifest = {
 	"048e8789dd53c633a2d8c0baf481d3ed1855191d5394840a8b77d79bef11aec8": {
 		functionName: "getGoogleCalendarStatus_createServerFn_handler",
-		importer: () => import("./google-oauth-Dio0cwJ3.mjs")
+		importer: () => import("./google-oauth-Dkejg4Dm.mjs")
 	},
 	"057dd035399bbfa11afe2c8d9699330d0b001a6c02b938be52604ce80314bd37": {
 		functionName: "getConnectorSignals_createServerFn_handler",
-		importer: () => import("./signals-BYBVtuIe.mjs")
+		importer: () => import("./signals-BhutWQA5.mjs")
 	},
 	"49d3036fcb948c5e93687304643f910b3a5eb34fa06cdcb9eb8d5d249911533f": {
 		functionName: "savePushSubscription_createServerFn_handler",
-		importer: () => import("./persist-Bde6ZBgg.mjs")
+		importer: () => import("./persist-DjqxPtJy.mjs")
 	},
 	"4eb1ca8b90f097fc055dcd621ca7f05bdc16de17733040507f797e5ecfc7ca94": {
 		functionName: "loadCompanionWorld_createServerFn_handler",
-		importer: () => import("./persist-Drs4qltZ.mjs")
+		importer: () => import("./persist-DBcCLfdb.mjs")
 	},
 	"52c48c30ae49de29b691f3dcb4d708832da08d012e1877da98414147c675382b": {
 		functionName: "resetDemoWorld_createServerFn_handler",
-		importer: () => import("./demo-BQ-HRM6G.mjs")
+		importer: () => import("./demo-tbWazBlN.mjs")
 	},
 	"8950127d6453d5e06d2d507617e2085df510323a4d43fb7a79098fad89e6dfae": {
 		functionName: "getModelRouterStatus_createServerFn_handler",
-		importer: () => import("./model-router-BmmHAj-2.mjs")
+		importer: () => import("./model-router-htbBDCrf.mjs")
 	},
 	"9461a7c979375bc280e2fd022b0272059778f461c4f9eb45a0da5b64eb0bee32": {
 		functionName: "removePushSubscription_createServerFn_handler",
-		importer: () => import("./persist-Bde6ZBgg.mjs")
+		importer: () => import("./persist-DjqxPtJy.mjs")
 	},
 	"9f9c4ce9750afc002129b5cb26d6fa72d7aa8d66bb11db6b7f58446cfd98a6d1": {
 		functionName: "createMissionPlan_createServerFn_handler",
-		importer: () => import("./missions-CLeUWEur.mjs")
+		importer: () => import("./missions-BdadNnkZ.mjs")
 	},
 	"a1ba7e427effd06fc8eb13de35ae135ea6285ce6bd9615872abc604f1a594daa": {
 		functionName: "sendDraftedEmail_createServerFn_handler",
-		importer: () => import("./send-email-DuDcpoyE.mjs")
+		importer: () => import("./send-email-DrBMOZwK.mjs")
 	},
 	"a9ea6aa6844e8ad41c163c119ff6b3f7868f3fb568dd63af378eaebdd00561ae": {
 		functionName: "transcribeAudio_createServerFn_handler",
-		importer: () => import("./transcribe-CnuC_3Tk.mjs")
+		importer: () => import("./transcribe-CzvJxl4u.mjs")
 	},
 	"bccc8b95ca69566102a4fb34215fba74e0cbdafbeff4df7cbb9bfd0e36918e89": {
 		functionName: "runMissionStep_createServerFn_handler",
-		importer: () => import("./missions-CLeUWEur.mjs")
+		importer: () => import("./missions-BdadNnkZ.mjs")
 	},
 	"c5365fe2066c8c57fc2b2c685950eb2cf86f80c435f904bcad5c1713bf71c141": {
 		functionName: "saveCompanionWorld_createServerFn_handler",
-		importer: () => import("./persist-Drs4qltZ.mjs")
+		importer: () => import("./persist-DBcCLfdb.mjs")
+	},
+	"e0a5ed88847b85ffed42bde7235d076f5ae9fe34b4ebfcd60ac2a86d87171f0f": {
+		functionName: "startGuestDemo_createServerFn_handler",
+		importer: () => import("./demo-tbWazBlN.mjs")
 	},
 	"e4dddaf3210233eb4534aaac66e92d5f684b5b2d3c5f93a981f9cac331df0d83": {
 		functionName: "getCalendarBriefing_createServerFn_handler",
-		importer: () => import("./google-oauth-Dio0cwJ3.mjs")
+		importer: () => import("./google-oauth-Dkejg4Dm.mjs")
 	},
 	"f2de903732c2e7f5054b721d469f472d88d4e14def0b9ed4a0c57babb1212f9f": {
 		functionName: "disconnectGoogleCalendar_createServerFn_handler",
-		importer: () => import("./google-oauth-Dio0cwJ3.mjs")
+		importer: () => import("./google-oauth-Dkejg4Dm.mjs")
 	}
 };
 async function getServerFnById(id, access) {
@@ -2106,7 +2158,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-DHi8ndB5.mjs").then((n) => n.t),
+		import("./router-BTXWSBjY.mjs").then((n) => n.t),
 		import("./start-COmmreO7.mjs"),
 		import("./empty-plugin-adapters-CeyhLWeJ.mjs")
 	]);
@@ -2677,7 +2729,10 @@ async function handleServerRoutes({ getRouter, request, executeRouter, context, 
 	}, signal, event, terminalNext);
 	return normalizeSsrResponse(response);
 }
-var server_exports = /* @__PURE__ */ __exportAll({ setCookie: () => setCookie });
+var server_exports = /* @__PURE__ */ __exportAll({
+	appendResponseHeader: () => appendResponseHeader,
+	setCookie: () => setCookie
+});
 var fetch = createStartHandler(defaultStreamHandler);
 var createServerEntry = createServerEntry$1;
 var server_default = createServerEntry({ fetch });

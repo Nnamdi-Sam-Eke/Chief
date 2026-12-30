@@ -2,7 +2,7 @@ import fs from "node:fs";
 import fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { W as createRandomStringGenerator, b as base64, dn as logger, gn as getEnvVar, hn as getBooleanEnvVar, mn as env, on as betterFetch, pn as ENV, x as base64Url, yn as isTest } from "./core+[...].mjs";
+import { b as base64, dn as logger, gn as getEnvVar, hn as getBooleanEnvVar, mn as env, on as betterFetch, pn as ENV, x as base64Url, yn as isTest, zt as createRandomStringGenerator } from "./core+[...].mjs";
 // node_modules/@better-auth/utils/dist/index.mjs
 function getWebcryptoSubtle() {
 	const cr = typeof globalThis !== "undefined" && globalThis.crypto;
