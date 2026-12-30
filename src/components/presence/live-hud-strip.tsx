@@ -1,6 +1,8 @@
-import { Link } from "@tanstack/react-router";
-import { Bot, Cpu, Fingerprint, LoaderCircle, ShieldAlert, Waves } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { BellRing, Bot, Cpu, Fingerprint, LoaderCircle, ShieldAlert, Waves, X } from "lucide-react";
+import { askChief } from "@/lib/ai/ask";
 import { useCompanion } from "@/lib/companion/store";
+import { useProactiveStore } from "@/lib/companion/proactive-store";
 
 const PROVIDER_SHORT: Record<string, string> = {
   auto: "Auto",
@@ -13,26 +15,32 @@ const PROVIDER_SHORT: Record<string, string> = {
 
 /**
  * Compact obsidian hairline telemetry strip shown across authenticated pages
- * whenever background missions, pending Pilot actions, wake-word listening, or
- * speaker lock are active.
+ * whenever background missions, pending Pilot actions, proactive check-ins,
+ * wake-word listening, or speaker lock are active.
  */
 export function LiveHudStrip() {
+  const navigate = useNavigate();
   const missions = useCompanion((s) => s.missions);
   const pilotActions = useCompanion((s) => s.pilotActions);
   const routing = useCompanion((s) => s.modelRouting);
   const alwaysListening = useCompanion((s) => s.alwaysListening);
   const speakerLock = useCompanion((s) => s.speakerLock);
   const fullDuplexEnabled = useCompanion((s) => s.fullDuplexEnabled);
+  const nudges = useProactiveStore((s) => s.nudges);
+  const dismissedIds = useProactiveStore((s) => s.dismissedIds);
+  const dismissNudge = useProactiveStore((s) => s.dismissNudge);
 
   const runningMissions = missions.filter((m) => m.status === "running").length;
   const pendingPilot = (pilotActions ?? []).filter((a) => a.status === "pending").length;
   const lockActive = speakerLock.enabled && speakerLock.vector.length === 16;
+  const topNudge = nudges.find((n) => !dismissedIds.includes(n.id)) ?? null;
 
   if (
     runningMissions === 0 &&
     pendingPilot === 0 &&
     !alwaysListening &&
-    !lockActive
+    !lockActive &&
+    !topNudge
   ) {
     return null;
   }
@@ -97,7 +105,41 @@ export function LiveHudStrip() {
         </Link>
       )}
 
-      {runningMissions === 0 && pendingPilot === 0 && (
+      {topNudge && (
+        <div
+          className={`flex max-w-full items-center gap-2 ${
+            topNudge.severity === "urgent"
+              ? "text-warn"
+              : topNudge.severity === "attention"
+                ? "text-amber-200"
+                : "text-fg"
+          }`}
+        >
+          <BellRing className="size-3 shrink-0" />
+          <span className="truncate">{topNudge.title}</span>
+          <button
+            type="button"
+            onClick={() => {
+              dismissNudge(topNudge.id);
+              void navigate({ to: "/companion" });
+              void askChief(topNudge.prompt, { speak: false });
+            }}
+            className="shrink-0 underline underline-offset-2 hover:text-fg"
+          >
+            Investigate
+          </button>
+          <button
+            type="button"
+            onClick={() => dismissNudge(topNudge.id)}
+            aria-label="Dismiss check-in"
+            className="inline-flex size-4 shrink-0 items-center justify-center text-subtle hover:text-fg"
+          >
+            <X className="size-3" />
+          </button>
+        </div>
+      )}
+
+      {runningMissions === 0 && pendingPilot === 0 && !topNudge && (
         <Link
           to="/missions"
           className="ml-auto hidden items-center gap-1.5 text-subtle hover:text-fg sm:inline-flex"

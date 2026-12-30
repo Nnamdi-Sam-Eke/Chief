@@ -28,11 +28,22 @@ is unavailable. A packaged app should use a deployed `CHIEF_APP_URL`.
 ## Controls
 
 - **Orb**: runs Chief's WebGL2 Neural Orb HUD autonomously (smooth plasma &
-  rotating rings, no audio reaction). Drag anywhere to reposition (position is
-  remembered across restarts). Click to open the main app. Right-click for the
-  quick menu.
+  rotating rings, no audio reaction). Its glow and ring color reflect Chief's
+  live state (`idle`, `listening`, `thinking`, `speaking`, `mission`, `alert`).
+  Drag anywhere to reposition (position is remembered across restarts). Click to
+  open the main app. Right-click for the quick menu.
 - **Ctrl+Shift+C (Cmd+Shift+C on macOS)**: opens/focuses Chief on the desktop,
   or closes back to the orb if Chief is already focused.
+- **Ctrl+Shift+Space (Cmd+Shift+Space on macOS)**: global Push-to-Talk voice
+  command with instant TTS barge-in. Records your clip, transcribes via Chief's
+  server-side Whisper route, speaks the answer, and animates the orb live.
+  (Continuous hands-free offline wake-word detection requires a native wake-word
+  binary and remains disabled inside Electron.)
+- **Desktop Hands** (configured in **Settings → Desktop hands**): allowlisted OS
+  app launcher (`vscode`, `terminal`, `browser`, `files`, `notes`, `slack`,
+  `spotify`, `calculator`, `settings`), a single user-granted workspace folder
+  for read/write text files, and one-shot screenshot capture straight into Talk
+  when Screen Context is enabled.
 - **Open Guest Demo**: opens `/demo` directly in the desktop window from the
   tray menu, the orb right-click menu, Settings, or the sign-in screen, using
   the dedicated guest demo account without touching real accounts.
@@ -40,7 +51,7 @@ is unavailable. A packaged app should use a deployed `CHIEF_APP_URL`.
   floating orb and tray icon active. Available from the sidebar, Settings, tray
   menu, and orb right-click menu.
 - **Quit Chief (until restart)**: closes the orb, main window, tray icon, and
-  global shortcut completely without respawning until your next PC restart /
+  global shortcuts completely without respawning until your next PC restart /
   sign-in (if **Launch on startup** is enabled) or manual launch.
 
 ## Before shipping a real build

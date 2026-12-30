@@ -327,6 +327,10 @@ export const useCompanion = create<CompanionStore>()(
           created: userMessage?.created ?? stamp,
         };
         const { world, applied, draft } = applyMutations(s, mutations);
+        const existingPilotIds = new Set((s.pilotActions ?? []).map((a) => a.id));
+        const newPilotActionIds = (world.pilotActions ?? [])
+          .filter((a) => !existingPilotIds.has(a.id))
+          .map((a) => a.id);
         const assistant: ChatMessage = {
           id: uid("msg"),
           role: "assistant",
@@ -334,6 +338,7 @@ export const useCompanion = create<CompanionStore>()(
           created: new Date().toISOString(),
           mutations: applied,
           draft,
+          ...(newPilotActionIds.length > 0 ? { pilotActionIds: newPilotActionIds } : {}),
         };
         const derived = deriveInsights({ ...world, messages: [...s.messages, userMsg, assistant] });
         const appliedInsights = world.insights.filter(

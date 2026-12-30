@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PresenceOrb } from "@/components/presence/orb";
 import { WakeWordListener } from "@/components/companion/wake-word-listener";
 import { useCompanion } from "@/lib/companion/store";
+import type { OrbDisplayMode } from "@/lib/companion/types";
 import "@/lib/electron-bridge"; // window.chief type declaration
 
 export const Route = createFileRoute("/orb")({
@@ -11,6 +12,7 @@ export const Route = createFileRoute("/orb")({
 
 function OrbPage() {
   const presence = useCompanion((s) => s.presence);
+  const [liveState, setLiveState] = useState<{ mode: OrbDisplayMode; label?: string } | null>(null);
   const [browserOffset, setBrowserOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{
     startScreenX: number;
@@ -56,6 +58,18 @@ function OrbPage() {
       body.style.background = prevBody;
     };
   }, []);
+
+  useEffect(() => {
+    if (!window.chief?.onOrbState) return;
+    return window.chief.onOrbState((payload) => {
+      if (payload && payload.mode) {
+        setLiveState({ mode: payload.mode, label: payload.label });
+      }
+    });
+  }, []);
+
+  const effectiveMode: OrbDisplayMode = liveState?.mode ?? presence;
+  const statusLabel = liveState?.label ? ` · ${liveState.label}` : "";
 
   return (
     <div
@@ -155,12 +169,13 @@ function OrbPage() {
           suppressClickRef.current = false;
         }}
         className="cursor-grab touch-none border-none bg-transparent p-2 active:cursor-grabbing focus:outline-none"
-        aria-label="Open Chief (drag to move, right-click for menu)"
-        title="Drag to move · Click to open Chief (Ctrl+Shift+C) · Right-click for menu"
+        aria-label={`Open Chief${statusLabel} (drag to move, right-click for menu)`}
+        title={`Chief${statusLabel} · Drag to move · Click to open (Ctrl+Shift+C) · Right-click for menu`}
       >
         {/* Autonomous ambient WebGL2 neural orb (ignores microphone/speech audio) */}
         <PresenceOrb
           state={presence}
+          mode={effectiveMode}
           size="lg"
           showHudRings
           audioReactive={false}

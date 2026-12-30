@@ -42,8 +42,33 @@ const USE_LOCAL_ORB = process.env.CHIEF_LOCAL_ORB === "1";
 // Large enough for the 96px WebGL2 orb plus its outer rotating HUD rings without clipping.
 const ORB_SIZE = 148;
 const GLOBAL_SHORTCUT = "CommandOrControl+Shift+C";
+const PTT_SHORTCUT = "CommandOrControl+Shift+Space";
 const SHOULD_START_HIDDEN = process.argv.includes("--hidden");
 const SERVER_START_TIMEOUT_MS = 60000;
+const ORB_STATES = new Set(["idle", "listening", "thinking", "speaking", "mission", "alert"]);
+const ORB_STATE_LABELS = {
+  idle: "Ready",
+  listening: "Listening…",
+  thinking: "Thinking…",
+  speaking: "Speaking…",
+  mission: "Mission running",
+  alert: "Check-in waiting",
+};
+const ALLOWED_APP_IDS = [
+  "vscode",
+  "terminal",
+  "browser",
+  "files",
+  "notes",
+  "slack",
+  "spotify",
+  "calculator",
+  "settings",
+];
+const DEFAULT_ALLOWED_APPS = ["vscode", "terminal", "browser", "files", "notes"];
+const MAX_WORKSPACE_FILE_BYTES = 256 * 1024;
+const ALLOWED_TEXT_EXT =
+  /\.(txt|md|csv|json|ya?ml|toml|js|jsx|ts|tsx|css|html|xml|log|py|go|rs|java|c|cpp|h|sql|sh)$/i;
 
 // Tiny 1x1-independent SVG -> PNG fallback icon isn't guaranteed on all builds,
 // so embed a crisp 16x16 luminous ring PNG for Windows/Linux/macOS tray support.
@@ -61,6 +86,9 @@ let isQuitting = false;
 let backgroundPresenceEnabled = true;
 let windowAwarenessEnabled = false;
 let screenCaptureEnabled = false;
+let allowedApps = [...DEFAULT_ALLOWED_APPS];
+let workspaceFolder = null;
+let currentOrbState = { mode: "idle", label: "Ready" };
 let backgroundPresenceMenuItem = null;
 let ownedDevServer = null;
 let orbPositionSaveTimer = null;
@@ -262,10 +290,204 @@ function setScreenCaptureEnabled(enabled) {
   return true;
 }
 
+function sanitizeAllowedApps(input) {
+  if (!Array.isArray(input)) return [...DEFAULT_ALLOWED_APPS];
+  const valid = input.filter((id) => typeof id === "string" && ALLOWED_APP_IDS.includes(id));
+  return [...new Set(valid)];
+}
+
+function setAllowedApps(next) {
+  const sanitized = sanitizeAllowedApps(next);
+  if (!writeDeviceSettings({ desktopAllowedApps: sanitized })) return allowedApps;
+  allowedApps = sanitized;
+  return allowedApps;
+}
+
+function resolveInsideWorkspace(rootDir, relPath) {
+  if (typeof rootDir !== "string" || !rootDir || typeof relPath !== "string") return null;
+  if (relPath.includes("\0") || path.isAbsolute(relPath)) return null;
+  const trimmed = relPath.trim();
+  if (!trimmed || trimmed.startsWith("..") || trimmed.includes("../") || trimmed.includes("..\\")) {
+    return null;
+  }
+  try {
+    const realRoot = fs.realpathSync(rootDir);
+    const candidate = path.resolve(realRoot, trimmed);
+    const rel = path.relative(realRoot, candidate);
+    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;
+    if (fs.existsSync(candidate)) {
+      const realCandidate = fs.realpathSync(candidate);
+      const realRel = path.relative(realRoot, realCandidate);
+      if (!realRel || realRel.startsWith("..") || path.isAbsolute(realRel)) return null;
+      return realCandidate;
+    }
+    const parentReal = fs.realpathSync(path.dirname(candidate));
+    const parentRel = path.relative(realRoot, parentReal);
+    if (parentRel.startsWith("..") || path.isAbsolute(parentRel)) return null;
+    return path.join(parentReal, path.basename(candidate));
+  } catch {
+    return null;
+  }
+}
+
+function listWorkspaceFilesRecursive(rootDir, maxFiles = 120) {
+  const out = [];
+  let realRoot;
+  try {
+    realRoot = fs.realpathSync(rootDir);
+  } catch {
+    return out;
+  }
+  function walk(dir, depth) {
+    if (depth > 3 || out.length >= maxFiles) return;
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (out.length >= maxFiles) break;
+      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        walk(full, depth + 1);
+      } else if (entry.isFile() && ALLOWED_TEXT_EXT.test(entry.name)) {
+        const rel = path.relative(realRoot, full).split(path.sep).join("/");
+        out.push(rel);
+      }
+    }
+  }
+  walk(realRoot, 0);
+  return out;
+}
+
+function launchCommandDetached(cmd, args) {
+  return new Promise((resolve) => {
+    try {
+      const child = spawn(cmd, args, {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+        shell: false,
+      });
+      let settled = false;
+      child.once("error", (err) => {
+        if (settled) return;
+        settled = true;
+        resolve({ ok: false, error: `Could not launch ${cmd}: ${err.message}` });
+      });
+      child.once("spawn", () => {
+        if (settled) return;
+        settled = true;
+        child.unref();
+        resolve({ ok: true });
+      });
+    } catch (err) {
+      resolve({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+}
+
+async function launchAllowlistedApp(rawId) {
+  if (typeof rawId !== "string") return { ok: false, error: "Invalid app identifier." };
+  const id = rawId.trim().toLowerCase();
+  if (!ALLOWED_APP_IDS.includes(id)) {
+    return { ok: false, error: `"${id}" is not in the supported desktop app catalog.` };
+  }
+  if (!allowedApps.includes(id)) {
+    return { ok: false, error: `"${id}" is disabled. Enable it under Settings → Desktop Hands.` };
+  }
+
+  const p = process.platform;
+  if (id === "browser") {
+    await shell.openExternal("https://www.google.com");
+    return { ok: true, message: "Opened default browser." };
+  }
+  if (id === "files") {
+    const targetDir = workspaceFolder || app.getPath("home");
+    const err = await shell.openPath(targetDir);
+    return err ? { ok: false, error: err } : { ok: true, message: "Opened file manager." };
+  }
+  if (id === "settings") {
+    if (p === "win32") return { ...(await launchCommandDetached("cmd.exe", ["/c", "start", "ms-settings:"])), message: "Opened Windows Settings." };
+    if (p === "darwin") return { ...(await launchCommandDetached("open", ["-a", "System Settings"])), message: "Opened System Settings." };
+    return { ...(await launchCommandDetached("gnome-control-center", [])), message: "Opened Settings." };
+  }
+  if (id === "vscode") {
+    if (p === "darwin") return { ...(await launchCommandDetached("open", ["-a", "Visual Studio Code"])), message: "Launched VS Code." };
+    if (p === "win32") return { ...(await launchCommandDetached("cmd.exe", ["/c", "code"])), message: "Launched VS Code." };
+    return { ...(await launchCommandDetached("code", [])), message: "Launched VS Code." };
+  }
+  if (id === "terminal") {
+    if (p === "darwin") return { ...(await launchCommandDetached("open", ["-a", "Terminal"])), message: "Launched Terminal." };
+    if (p === "win32") return { ...(await launchCommandDetached("wt.exe", [])), message: "Launched Windows Terminal." };
+    return { ...(await launchCommandDetached("x-terminal-emulator", [])), message: "Launched Terminal." };
+  }
+  if (id === "notes") {
+    if (p === "darwin") return { ...(await launchCommandDetached("open", ["-a", "Notes"])), message: "Launched Notes." };
+    if (p === "win32") return { ...(await launchCommandDetached("notepad.exe", [])), message: "Launched Notepad." };
+    return { ...(await launchCommandDetached("gedit", [])), message: "Launched Notes." };
+  }
+  if (id === "slack") {
+    if (p === "darwin") return { ...(await launchCommandDetached("open", ["-a", "Slack"])), message: "Launched Slack." };
+    if (p === "win32") return { ...(await launchCommandDetached("cmd.exe", ["/c", "start", "slack:"])), message: "Launched Slack." };
+    return { ...(await launchCommandDetached("slack", [])), message: "Launched Slack." };
+  }
+  if (id === "spotify") {
+    if (p === "darwin") return { ...(await launchCommandDetached("open", ["-a", "Spotify"])), message: "Launched Spotify." };
+    if (p === "win32") return { ...(await launchCommandDetached("cmd.exe", ["/c", "start", "spotify:"])), message: "Launched Spotify." };
+    return { ...(await launchCommandDetached("spotify", [])), message: "Launched Spotify." };
+  }
+  if (id === "calculator") {
+    if (p === "darwin") return { ...(await launchCommandDetached("open", ["-a", "Calculator"])), message: "Launched Calculator." };
+    if (p === "win32") return { ...(await launchCommandDetached("calc.exe", [])), message: "Launched Calculator." };
+    return { ...(await launchCommandDetached("gnome-calculator", [])), message: "Launched Calculator." };
+  }
+  return { ok: false, error: "Unsupported desktop app." };
+}
+
+function setOrbState(raw) {
+  if (!raw || typeof raw !== "object") return;
+  const mode = typeof raw.mode === "string" && ORB_STATES.has(raw.mode) ? raw.mode : "idle";
+  const label =
+    typeof raw.label === "string" && raw.label.trim()
+      ? raw.label.trim().slice(0, 80)
+      : ORB_STATE_LABELS[mode];
+  currentOrbState = { mode, label };
+  if (tray && !tray.isDestroyed()) {
+    tray.setToolTip(`Chief · ${label} (Ctrl+Shift+C)`);
+  }
+  if (orbWindow && !orbWindow.isDestroyed()) {
+    orbWindow.webContents.send("orb-state-changed", currentOrbState);
+  }
+}
+
+function triggerVoicePtt() {
+  if (isQuitting) return;
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    openMainAtPath("/companion", { navigateIfOpen: false });
+    mainWindow?.webContents.once("did-finish-load", () => {
+      mainWindow?.webContents.send("voice-ptt-trigger");
+    });
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  mainWindow.webContents.send("voice-ptt-trigger");
+}
+
 function loadDeviceState() {
   const settings = readDeviceSettings();
   windowAwarenessEnabled = settings.windowAwarenessEnabled === true;
   screenCaptureEnabled = settings.screenCaptureEnabled === true;
+  allowedApps = sanitizeAllowedApps(settings.desktopAllowedApps);
+  workspaceFolder =
+    typeof settings.workspaceFolder === "string" && fs.existsSync(settings.workspaceFolder)
+      ? settings.workspaceFolder
+      : null;
   backgroundPresenceEnabled =
     typeof settings.backgroundPresenceEnabled === "boolean"
       ? settings.backgroundPresenceEnabled
@@ -342,7 +564,10 @@ function createOrbWindow(initialSettings) {
       .catch(() => {});
   };
   orbWindow.webContents.on("dom-ready", injectTransparency);
-  orbWindow.webContents.on("did-finish-load", injectTransparency);
+  orbWindow.webContents.on("did-finish-load", () => {
+    injectTransparency();
+    orbWindow?.webContents.send("orb-state-changed", currentOrbState);
+  });
 
   const loadLocalFallbackOrb = (reason) => {
     if (loadedLocalFallback || !orbWindow || orbWindow.isDestroyed()) return;
@@ -544,6 +769,7 @@ async function getForegroundAppName() {
 function buildShellMenu() {
   const menu = Menu.buildFromTemplate([
     { label: "Open Chief (Ctrl+Shift+C)", click: showMainWindow },
+    { label: "Push-to-Talk (Ctrl+Shift+Space)", click: triggerVoicePtt },
     { label: "Open Guest Demo", click: openDemo },
     {
       label: "Close to Orb",
@@ -673,6 +899,10 @@ app.whenReady().then(async () => {
   if (!registered) {
     console.warn(`[chief-shell] Could not register ${GLOBAL_SHORTCUT} — another app may already use it.`);
   }
+  const pttRegistered = globalShortcut.register(PTT_SHORTCUT, triggerVoicePtt);
+  if (!pttRegistered) {
+    console.warn(`[chief-shell] Could not register ${PTT_SHORTCUT} — another app may already use it.`);
+  }
 
   ipcMain.on("open-main", (event) => {
     if (!isTrustedAppSender(event)) return;
@@ -681,6 +911,14 @@ app.whenReady().then(async () => {
   ipcMain.on("open-demo", (event) => {
     if (!isTrustedAppSender(event)) return;
     openDemo();
+  });
+  ipcMain.on("set-orb-state", (event, payload) => {
+    if (!isTrustedAppSender(event)) return;
+    setOrbState(payload);
+  });
+  ipcMain.on("trigger-voice-ptt", (event) => {
+    if (!isTrustedAppSender(event)) return;
+    triggerVoicePtt();
   });
   ipcMain.on("close-to-orb", (event) => {
     if (!isTrustedAppSender(event)) return;
@@ -762,6 +1000,110 @@ app.whenReady().then(async () => {
     const idleSeconds = powerMonitor.getSystemIdleTime();
     const appName = await getForegroundAppName();
     return { appName, idleSeconds };
+  });
+
+  // Desktop Hands IPC handlers
+  ipcMain.handle("desktop-get-allowed-apps", (event) =>
+    isTrustedAppSender(event) ? [...allowedApps] : [],
+  );
+  ipcMain.handle("desktop-set-allowed-apps", (event, nextApps) =>
+    isTrustedAppSender(event) ? setAllowedApps(nextApps) : [...allowedApps],
+  );
+  ipcMain.handle("desktop-launch-app", async (event, appId) => {
+    if (!isTrustedAppSender(event)) return { ok: false, error: "Untrusted sender." };
+    return launchAllowlistedApp(appId);
+  });
+  ipcMain.handle("workspace-pick-folder", async (event) => {
+    if (!isTrustedAppSender(event)) return { ok: false, error: "Untrusted sender." };
+    const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+    const result = await dialog.showOpenDialog(parent, {
+      title: "Select workspace folder for Chief",
+      properties: ["openDirectory", "createDirectory"],
+    });
+    if (result.canceled || !result.filePaths[0]) {
+      return { ok: true, folder: workspaceFolder };
+    }
+    const chosen = path.resolve(result.filePaths[0]);
+    if (!writeDeviceSettings({ workspaceFolder: chosen })) {
+      return { ok: false, error: "Could not save workspace folder setting." };
+    }
+    workspaceFolder = chosen;
+    return { ok: true, folder: workspaceFolder };
+  });
+  ipcMain.handle("workspace-get-folder", (event) =>
+    isTrustedAppSender(event) ? workspaceFolder : null,
+  );
+  ipcMain.handle("workspace-clear-folder", (event) => {
+    if (!isTrustedAppSender(event)) return false;
+    workspaceFolder = null;
+    return writeDeviceSettings({ workspaceFolder: null });
+  });
+  ipcMain.handle("workspace-list-files", (event) => {
+    if (!isTrustedAppSender(event)) return { ok: false, error: "Untrusted sender." };
+    if (!workspaceFolder) return { ok: false, root: null, files: [], error: "No workspace folder granted." };
+    return { ok: true, root: workspaceFolder, files: listWorkspaceFilesRecursive(workspaceFolder) };
+  });
+  ipcMain.handle("workspace-read-file", (event, relPath) => {
+    if (!isTrustedAppSender(event)) return { ok: false, error: "Untrusted sender." };
+    if (!workspaceFolder) return { ok: false, error: "No workspace folder granted." };
+    if (!ALLOWED_TEXT_EXT.test(String(relPath || ""))) {
+      return { ok: false, error: "Only text/code files are readable in the workspace folder." };
+    }
+    const resolved = resolveInsideWorkspace(workspaceFolder, relPath);
+    if (!resolved) return { ok: false, error: "Path is outside the approved workspace folder." };
+    try {
+      const stat = fs.statSync(resolved);
+      if (!stat.isFile() || stat.size > MAX_WORKSPACE_FILE_BYTES) {
+        return { ok: false, error: "File is missing or exceeds the 256 KB limit." };
+      }
+      return { ok: true, path: relPath, content: fs.readFileSync(resolved, "utf8") };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Could not read file." };
+    }
+  });
+  ipcMain.handle("workspace-write-file", (event, relPath, content) => {
+    if (!isTrustedAppSender(event)) return { ok: false, error: "Untrusted sender." };
+    if (!workspaceFolder) return { ok: false, error: "No workspace folder granted." };
+    if (typeof content !== "string" || Buffer.byteLength(content, "utf8") > MAX_WORKSPACE_FILE_BYTES) {
+      return { ok: false, error: "Content must be UTF-8 text under 256 KB." };
+    }
+    if (!ALLOWED_TEXT_EXT.test(String(relPath || ""))) {
+      return { ok: false, error: "Only safe text/code extensions can be written." };
+    }
+    const resolved = resolveInsideWorkspace(workspaceFolder, relPath);
+    if (!resolved) return { ok: false, error: "Path is outside the approved workspace folder." };
+    try {
+      fs.mkdirSync(path.dirname(resolved), { recursive: true });
+      fs.writeFileSync(resolved, content, "utf8");
+      return { ok: true, message: `Saved ${relPath} in workspace folder.` };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Could not write file." };
+    }
+  });
+  ipcMain.handle("capture-screen-snapshot", async (event) => {
+    if (!isTrustedAppSender(event)) return { ok: false, error: "Untrusted sender." };
+    if (!screenCaptureEnabled) {
+      return { ok: false, error: "Screen context is disabled in Settings → Desktop Hands." };
+    }
+    try {
+      const sources = await desktopCapturer.getSources({
+        types: ["screen"],
+        thumbnailSize: { width: 1280, height: 720 },
+      });
+      const primaryId = String(screen.getPrimaryDisplay().id);
+      const source = sources.find((c) => c.display_id === primaryId) ?? sources[0];
+      if (!source || source.thumbnail.isEmpty()) {
+        return { ok: false, error: "No display available to capture." };
+      }
+      const jpeg = source.thumbnail.toJPEG(62);
+      const dataUrl = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+      if (dataUrl.length > 850000) {
+        return { ok: false, error: "Screenshot exceeded size limit." };
+      }
+      return { ok: true, dataUrl };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Screen capture failed." };
+    }
   });
 
   if (SHOULD_START_HIDDEN) {

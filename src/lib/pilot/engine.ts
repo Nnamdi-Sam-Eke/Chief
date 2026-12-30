@@ -206,18 +206,29 @@ export async function executePilotAction(
         const safeUrl = validateSafeHttpUrl(p.url);
         if (safeUrl) {
           window.chief.openExternal(safeUrl);
-          return { ok: true, message: `Sent ${safeUrl} to desktop shell.` };
+          return { ok: true, message: `Opened ${safeUrl} via desktop shell.` };
         }
+      }
+      if (window.chief?.launchApp && target) {
+        const launch = await window.chief.launchApp(target);
+        if (launch.ok) {
+          return { ok: true, message: launch.message || `Launched ${target}.` };
+        }
+        return {
+          ok: false,
+          message:
+            launch.error ||
+            `"${target}" isn't in your desktop allowlist. Update Desktop Hands in Settings.`,
+        };
       }
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(target).catch(() => undefined);
       }
       return {
         ok: true,
-        message:
-          window.chief
-            ? `Prepared desktop action "${target}" (no arbitrary shell execution permitted).`
-            : `Browser sandbox cannot launch OS apps directly — copied "${target}" to clipboard.`,
+        message: window.chief
+          ? `Prepared desktop action "${target}".`
+          : `Browser sandbox cannot launch OS apps directly — copied "${target}" to clipboard.`,
       };
     }
     default:

@@ -105,6 +105,30 @@ var ArrowRight = createLucideIcon("arrow-right", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var BellRing = createLucideIcon("bell-ring", [
+	["path", {
+		d: "M10.268 21a2 2 0 0 0 3.464 0",
+		key: "vwvbt9"
+	}],
+	["path", {
+		d: "M22 8c0-2.3-.8-4.3-2-6",
+		key: "5bb3ad"
+	}],
+	["path", {
+		d: "M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326",
+		key: "11g9vi"
+	}],
+	["path", {
+		d: "M4 2C2.8 3.7 2 5.7 2 8",
+		key: "tap9e0"
+	}]
+]);
+/**
+* @license lucide-react v0.510.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Bell = createLucideIcon("bell", [["path", {
 	d: "M10.268 21a2 2 0 0 0 3.464 0",
 	key: "vwvbt9"
@@ -1187,4 +1211,4 @@ var Zap = createLucideIcon("zap", [["path", {
 	d: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
 	key: "1xq2db"
 }]]);
-export { LayoutGrid as A, Coffee as B, Play as C, Mic as D, Minimize2 as E, ExternalLink as F, Brain as G, ClipboardCopy as H, Expand as I, ArrowRight as J, Bot as K, Download as L, FolderOpen as M, Fingerprint as N, MessageSquare as O, FileText as P, Cpu as R, Plus as S, MonitorUp as T, Circle as U, Clock3 as V, Check as W, ArrowLeft as Y, ScanEye as _, Volume2 as a, RefreshCw as b, Timer as c, Sparkles as d, ShieldCheck as f, Search as g, Send as h, Waves as i, KeyRound as j, LoaderCircle as k, Terminal as l, Settings as m, X as n, TriangleAlert as o, ShieldAlert as p, Bell as q, Waypoints as r, Trash2 as s, Zap as t, Square as u, Scale as v, Pause as w, Power as x, Rss as y, Compass as z };
+export { LayoutGrid as A, Coffee as B, Play as C, Mic as D, Minimize2 as E, ExternalLink as F, Brain as G, ClipboardCopy as H, Expand as I, BellRing as J, Bot as K, Download as L, FolderOpen as M, Fingerprint as N, MessageSquare as O, FileText as P, Cpu as R, Plus as S, MonitorUp as T, Circle as U, Clock3 as V, Check as W, ArrowLeft as X, ArrowRight as Y, ScanEye as _, Volume2 as a, RefreshCw as b, Timer as c, Sparkles as d, ShieldCheck as f, Search as g, Send as h, Waves as i, KeyRound as j, LoaderCircle as k, Terminal as l, Settings as m, X as n, TriangleAlert as o, ShieldAlert as p, Bell as q, Waypoints as r, Trash2 as s, Zap as t, Square as u, Scale as v, Pause as w, Power as x, Rss as y, Compass as z };

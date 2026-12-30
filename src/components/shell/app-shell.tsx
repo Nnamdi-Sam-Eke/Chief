@@ -16,8 +16,11 @@ import { Onboarding } from "@/components/onboarding/onboarding";
 import { CaptureDialog } from "@/components/capture/capture-dialog";
 import { PresenceOrb, PresenceStatus } from "@/components/presence/orb";
 import { LiveHudStrip } from "@/components/presence/live-hud-strip";
+import { OrbStateSync } from "@/components/presence/orb-state-sync";
+import { DesktopVoiceController } from "@/components/companion/desktop-voice-controller";
 import { WakeWordListener } from "@/components/companion/wake-word-listener";
 import { AmbientController } from "@/components/ambient/ambient-controller";
+import { ProactiveCheckins } from "@/components/ambient/proactive-checkins";
 import { ScreenSaver } from "@/components/ambient/screen-saver";
 import { useCompanion } from "@/lib/companion/store";
 import { useCompanionSync } from "@/lib/companion/use-companion-sync";
@@ -145,6 +148,9 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-bg text-fg">
       {!isElectronRuntime() && <WakeWordListener />}
+      {isElectronRuntime() && <DesktopVoiceController />}
+      <OrbStateSync />
+      <ProactiveCheckins />
       <AmbientController />
       <ScreenSaver />
       <div className="mx-auto flex min-h-dvh max-w-[1400px]">

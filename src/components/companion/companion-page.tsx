@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { PresenceOrb, PresenceStatus } from "@/components/presence/orb";
+import { InlinePilotActionCard } from "@/components/companion/pilot-action-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -19,6 +20,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { askChief, interruptCurrentResponse } from "@/lib/ai/ask";
 import { suggestedPrompts } from "@/lib/companion/insights";
 import { useCompanion } from "@/lib/companion/store";
+import { isElectronRuntime } from "@/lib/electron-bridge";
+import { runPilotAction } from "@/lib/pilot/run-action";
 import { pushMicFrame } from "@/lib/voice/audio-level";
 import {
   cosineSimilarity,
@@ -27,7 +30,7 @@ import {
 } from "@/lib/voice/speaker-lock";
 import { createSpeechInput } from "@/lib/voice/speech-input";
 import type { SpeechInputHandle } from "@/lib/voice/speech-input";
-import type { ChatMessage } from "@/lib/companion/types";
+import type { ChatMessage, PilotAction } from "@/lib/companion/types";
 import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -48,7 +51,11 @@ function mergePendingTurns(messages: ChatMessage[], pendingTurns: PendingTurn[])
   return merged;
 }
 
-function renderChatMessage(message: ChatMessage) {
+function renderChatMessage(message: ChatMessage, pilotActions: PilotAction[]) {
+  const linkedActions = (message.pilotActionIds ?? [])
+    .map((id) => pilotActions.find((action) => action.id === id))
+    .filter((action): action is PilotAction => Boolean(action));
+
   return (
     <article
       key={message.id}
@@ -73,6 +80,9 @@ function renderChatMessage(message: ChatMessage) {
           ))}
         </div>
       )}
+      {linkedActions.map((action) => (
+        <InlinePilotActionCard key={action.id} action={action} />
+      ))}
       {message.draft && (
         <div className="mt-2 rounded-[var(--radius-lg)] bg-surface-2 p-3 shadow-[var(--shadow-border)]">
           <div className="text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
@@ -138,11 +148,29 @@ export function CompanionPage({ preset }: { preset?: string }) {
 
   async function captureScreen() {
     if (!world.screenContextEnabled || screenBusy) return;
+    setScreenBusy(true);
+    if (isElectronRuntime() && window.chief?.captureScreenSnapshot) {
+      try {
+        const snapshot = await window.chief.captureScreenSnapshot();
+        if (!snapshot.ok || !snapshot.dataUrl) {
+          toast.error(snapshot.error || "Enable screen capture in Settings to take snapshots.");
+          return;
+        }
+        setScreenCapture(snapshot.dataUrl);
+        toast("Desktop screenshot attached for your next message only.");
+        return;
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Screen capture failed.");
+        return;
+      } finally {
+        setScreenBusy(false);
+      }
+    }
     if (!navigator.mediaDevices?.getDisplayMedia) {
+      setScreenBusy(false);
       toast("Screen capture is not available in this environment.");
       return;
     }
-    setScreenBusy(true);
     let stream: MediaStream | null = null;
     try {
       stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
@@ -191,6 +219,34 @@ export function CompanionPage({ preset }: { preset?: string }) {
       stream?.getTracks().forEach((track) => track.stop());
       setScreenBusy(false);
     }
+  }
+
+  async function attachWorkspaceFolder() {
+    if (!world.localFileAccessEnabled) return;
+    if (isElectronRuntime() && window.chief?.listWorkspaceFiles && window.chief?.readWorkspaceFile) {
+      const list = await window.chief.listWorkspaceFiles();
+      if (list.ok && list.files && list.files.length > 0) {
+        const entries: string[] = [];
+        let remaining = 16000;
+        for (const relPath of list.files.slice(0, 12)) {
+          if (remaining <= 0) break;
+          const file = await window.chief.readWorkspaceFile(relPath);
+          if (!file.ok || !file.content) continue;
+          const snippet = file.content.slice(0, remaining);
+          entries.push(`--- ${relPath} ---\n${snippet}`);
+          remaining -= snippet.length;
+        }
+        if (entries.length > 0) {
+          setFileContext({
+            label: `${entries.length} workspace file${entries.length === 1 ? "" : "s"}`,
+            text: entries.join("\n\n"),
+          });
+          toast("Loaded files from your approved desktop workspace folder.");
+          return;
+        }
+      }
+    }
+    folderInput.current?.click();
   }
 
   async function attachFolder(files: File[]) {
@@ -397,6 +453,26 @@ export function CompanionPage({ preset }: { preset?: string }) {
             const score = cosineSimilarity(lock.vector, latest);
             if (score < lock.threshold) {
               toast(`Voiceprint mismatch (${Math.round(score * 100)}%). Ignored.`);
+              return;
+            }
+          }
+          const normalized = transcript.trim().toLowerCase().replace(/[.!]+$/, "");
+          const latestPendingPilot = (useCompanion.getState().pilotActions ?? []).find(
+            (action) => action.status === "pending" && action.source === "chat",
+          );
+          if (latestPendingPilot) {
+            if (/^(confirm|run it|approve|go ahead|yes run it|yes do it|launch it)$/.test(normalized)) {
+              void runPilotAction(latestPendingPilot).then((res) => {
+                if (res.ok) toast.success(`Voice-confirmed: ${res.message}`);
+                else toast.error(res.message);
+              });
+              return;
+            }
+            if (/^(cancel|dismiss|skip that|no cancel|reject)$/.test(normalized)) {
+              useCompanion
+                .getState()
+                .resolvePilotAction(latestPendingPilot.id, "rejected", "Dismissed by voice.");
+              toast("Action dismissed by voice.");
               return;
             }
           }
@@ -663,7 +739,7 @@ export function CompanionPage({ preset }: { preset?: string }) {
             </div>
           )}
 
-          {transcriptMessages.map(renderChatMessage)}
+          {transcriptMessages.map((message) => renderChatMessage(message, world.pilotActions ?? []))}
 
           {world.presence === "thinking" &&
             !transcriptMessages.some((message) => message.id.startsWith("stream-") && message.content) && (
@@ -697,7 +773,7 @@ export function CompanionPage({ preset }: { preset?: string }) {
               size="sm"
               variant="outline"
               disabled={!world.localFileAccessEnabled}
-              onClick={() => folderInput.current?.click()}
+              onClick={() => void attachWorkspaceFolder()}
             >
               <FolderOpen />
               Choose folder

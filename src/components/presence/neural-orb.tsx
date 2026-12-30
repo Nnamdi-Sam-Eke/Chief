@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { sampleAudioLevel } from "@/lib/voice/audio-level";
-import type { PresenceState } from "@/lib/companion/types";
+import type { OrbDisplayMode, PresenceState } from "@/lib/companion/types";
 
 const VERT_SRC = `#version 300 es
 in vec2 a_pos;
@@ -94,7 +94,7 @@ void main() {
 }`;
 
 const STATE_PALETTE: Record<
-  PresenceState,
+  OrbDisplayMode,
   { a: [number, number, number]; b: [number, number, number]; accent: [number, number, number]; speed: number }
 > = {
   idle: {
@@ -121,6 +121,18 @@ const STATE_PALETTE: Record<
     accent: [0.82, 0.98, 1.0],
     speed: 1.25,
   },
+  mission: {
+    a: [0.04, 0.28, 0.26],
+    b: [0.09, 0.72, 0.58],
+    accent: [0.48, 0.98, 0.82],
+    speed: 1.15,
+  },
+  alert: {
+    a: [0.36, 0.18, 0.04],
+    b: [0.88, 0.54, 0.12],
+    accent: [1.0, 0.84, 0.42],
+    speed: 1.35,
+  },
 };
 
 function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader | null {
@@ -141,7 +153,7 @@ function drawFallbackCanvas(
   h: number,
   t: number,
   level: number,
-  state: PresenceState,
+  state: OrbDisplayMode,
 ) {
   ctx.clearRect(0, 0, w, h);
   const cx = w / 2;
@@ -180,21 +192,24 @@ function drawFallbackCanvas(
 
 export function NeuralOrb({
   state = "idle",
+  mode,
   size = "md",
   showHudRings = false,
   audioReactive = true,
   className,
 }: {
   state?: PresenceState;
+  mode?: OrbDisplayMode;
   size?: "sm" | "md" | "lg" | "hud";
   showHudRings?: boolean;
   audioReactive?: boolean;
   className?: string;
 }) {
+  const effectiveMode: OrbDisplayMode = mode ?? state;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stateRef = useRef<PresenceState>(state);
+  const modeRef = useRef<OrbDisplayMode>(effectiveMode);
   const audioReactiveRef = useRef<boolean>(audioReactive);
-  stateRef.current = state;
+  modeRef.current = effectiveMode;
   audioReactiveRef.current = audioReactive;
 
   useEffect(() => {
@@ -227,14 +242,18 @@ export function NeuralOrb({
       let fallbackRaf = 0;
       const start = performance.now();
       const renderFallback = (now: number) => {
-        const current = stateRef.current;
+        const current = modeRef.current;
+        const audioState: PresenceState =
+          current === "mission" || current === "alert" ? "idle" : current;
         const t = (now - start) * 0.001;
         const autonomousLevel =
-          0.14 + Math.sin(t * 1.15) * 0.08 + Math.sin(t * 2.35 + 0.8) * 0.04;
+          current === "alert"
+            ? 0.24 + Math.sin(t * 2.8) * 0.14 + Math.sin(t * 5.2) * 0.05
+            : 0.14 + Math.sin(t * 1.15) * 0.08 + Math.sin(t * 2.35 + 0.8) * 0.04;
         const level = reduced
           ? 0.08
           : audioReactiveRef.current
-            ? sampleAudioLevel(current)
+            ? sampleAudioLevel(audioState)
             : autonomousLevel;
         drawFallbackCanvas(ctx, width, height, t, level, current);
         if (!reduced) fallbackRaf = requestAnimationFrame(renderFallback);
@@ -289,15 +308,19 @@ export function NeuralOrb({
     canvas.addEventListener("webglcontextlost", onContextLost);
 
     const frame = (now: number) => {
-      const current = stateRef.current;
+      const current = modeRef.current;
+      const audioState: PresenceState =
+        current === "mission" || current === "alert" ? "idle" : current;
       const palette = STATE_PALETTE[current];
       const t = (now - start) * 0.001;
       const autonomousLevel =
-        0.16 + Math.sin(t * 1.05) * 0.09 + Math.cos(t * 2.15 + 0.6) * 0.05;
+        current === "alert"
+          ? 0.26 + Math.sin(t * 2.9) * 0.14 + Math.cos(t * 4.4) * 0.06
+          : 0.16 + Math.sin(t * 1.05) * 0.09 + Math.cos(t * 2.15 + 0.6) * 0.05;
       const targetLevel = reduced
         ? 0.08
         : audioReactiveRef.current
-          ? sampleAudioLevel(current)
+          ? sampleAudioLevel(audioState)
           : autonomousLevel;
       smoothedLevel += (targetLevel - smoothedLevel) * 0.16;
 
@@ -340,17 +363,26 @@ export function NeuralOrb({
 
   const rings = showHudRings || size === "hud";
 
+  const ringColor =
+    effectiveMode === "mission"
+      ? "text-emerald-300/45"
+      : effectiveMode === "alert"
+        ? "text-amber-300/55"
+        : effectiveMode === "thinking"
+          ? "text-violet-300/45"
+          : "text-sky-300/40";
+
   return (
     <div
       className={cn("relative inline-flex shrink-0 items-center justify-center", sizeClass, className)}
-      data-state={state}
+      data-state={effectiveMode}
       role="img"
-      aria-label={`Chief neural orb (${state})`}
+      aria-label={`Chief neural orb (${effectiveMode})`}
     >
       {rings && (
         <svg
           viewBox="0 0 200 200"
-          className="pointer-events-none absolute inset-[-14%] size-[128%] text-sky-300/40"
+          className={cn("pointer-events-none absolute inset-[-14%] size-[128%] transition-colors duration-300", ringColor)}
           aria-hidden="true"
         >
           <circle

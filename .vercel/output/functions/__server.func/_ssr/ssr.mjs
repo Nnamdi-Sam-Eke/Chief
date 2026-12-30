@@ -862,7 +862,7 @@ function getSerovalPlugins(routerPlugins) {
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-DEgni59Q.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-sP9AHPgg.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -885,6 +885,10 @@ var manifest = {
 	"048e8789dd53c633a2d8c0baf481d3ed1855191d5394840a8b77d79bef11aec8": {
 		functionName: "getGoogleCalendarStatus_createServerFn_handler",
 		importer: () => import("./google-oauth-Dio0cwJ3.mjs")
+	},
+	"057dd035399bbfa11afe2c8d9699330d0b001a6c02b938be52604ce80314bd37": {
+		functionName: "getConnectorSignals_createServerFn_handler",
+		importer: () => import("./signals-BYBVtuIe.mjs")
 	},
 	"49d3036fcb948c5e93687304643f910b3a5eb34fa06cdcb9eb8d5d249911533f": {
 		functionName: "savePushSubscription_createServerFn_handler",
@@ -2102,7 +2106,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-Bm2ghBHO.mjs").then((n) => n.t),
+		import("./router-DHi8ndB5.mjs").then((n) => n.t),
 		import("./start-COmmreO7.mjs"),
 		import("./empty-plugin-adapters-CeyhLWeJ.mjs")
 	]);

@@ -17,12 +17,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { createMissionPlan } from "@/lib/ai/missions";
-import { launchParallelMission } from "@/lib/companion/mission-runner";
 import { useCompanion } from "@/lib/companion/store";
 import {
   PILOT_ACTION_KINDS,
-  type Mission,
   type PilotAction,
   type PilotActionKind,
   type PilotRiskLevel,
@@ -30,11 +27,10 @@ import {
 import {
   PILOT_KIND_META,
   createPilotAction,
-  executePilotAction,
   riskRequiresConfirmation,
   validateSafeHttpUrl,
 } from "@/lib/pilot/engine";
-import { uid } from "@/lib/utils";
+import { runPilotAction } from "@/lib/pilot/run-action";
 
 const RISK_LEVELS: PilotRiskLevel[] = ["low", "medium", "high"];
 
@@ -112,59 +108,15 @@ export function PilotPage() {
   async function runAction(action: PilotAction) {
     setBusyId(action.id);
     try {
-      const store = useCompanion.getState();
-      if (action.kind === "mission.launch") {
-        const objective = (action.params.objective || action.title || action.summary).trim();
-        if (!objective) {
-          store.resolvePilotAction(action.id, "failed", "Missing mission objective.");
-          toast.error("Mission launch needs an objective.");
-          return;
+      const result = await runPilotAction(action);
+      if (result.ok) {
+        toast.success(result.message);
+        if (result.launchedMissionId) {
+          void navigate({ to: "/missions" });
         }
-        const planRes = await createMissionPlan({
-          data: {
-            objective,
-            context: action.summary || "",
-            preferredProvider: store.modelRouting.provider,
-            allowLocalFallback: store.modelRouting.allowLocalFallback,
-          },
-        });
-        if (!planRes.ok) {
-          store.resolvePilotAction(action.id, "failed", planRes.error);
-          toast.error(planRes.error);
-          return;
-        }
-        const now = new Date().toISOString();
-        const mission: Mission = {
-          id: uid("mission"),
-          title: planRes.plan.title,
-          objective,
-          context: action.summary || "",
-          summary: planRes.plan.summary,
-          status: "ready",
-          steps: planRes.plan.steps.map((step) => ({
-            ...step,
-            id: uid("step"),
-            status: "pending",
-          })),
-          createdAt: now,
-          updatedAt: now,
-        };
-        store.upsertMission(mission);
-        store.resolvePilotAction(
-          action.id,
-          "executed",
-          `Launched parallel mission "${mission.title}".`,
-        );
-        toast.success(`Mission "${mission.title}" launched in parallel.`);
-        void launchParallelMission(mission.id);
-        void navigate({ to: "/missions" });
-        return;
+      } else {
+        toast.error(result.message);
       }
-
-      const result = await executePilotAction(action, store);
-      store.resolvePilotAction(action.id, result.ok ? "executed" : "failed", result.message);
-      if (result.ok) toast.success(result.message);
-      else toast.error(result.message);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Pilot action failed.";
       useCompanion.getState().resolvePilotAction(action.id, "failed", message);

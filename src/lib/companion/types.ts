@@ -40,6 +40,17 @@ export type IdeaStatus =
   | "parked";
 export type InsightSeverity = "info" | "attention" | "urgent";
 export type PresenceState = "idle" | "listening" | "thinking" | "speaking";
+export type OrbDisplayMode =
+  | "idle"
+  | "listening"
+  | "thinking"
+  | "speaking"
+  | "mission"
+  | "alert";
+export interface OrbStatePayload {
+  mode: OrbDisplayMode;
+  label?: string;
+}
 export const RESPONSE_STYLES = ["concise", "balanced", "detailed"] as const;
 export type ResponseStyle = (typeof RESPONSE_STYLES)[number];
 
@@ -254,6 +265,7 @@ export interface ChatMessage {
   created: string;
   mutations?: AppliedMutation[];
   draft?: Draft;
+  pilotActionIds?: string[];
 }
 
 export interface AppliedMutation {

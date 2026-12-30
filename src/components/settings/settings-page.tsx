@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ResearchWatchlist } from "@/components/ambient/research-watchlist";
 import { ModelRouterPanel } from "@/components/settings/model-router-panel";
 import { SpeakerLockPanel } from "@/components/settings/speaker-lock-panel";
+import { DesktopHandsPanel } from "@/components/settings/desktop-hands-panel";
+import { ConnectorsPanel } from "@/components/settings/connectors-panel";
 import { toast } from "sonner";
 import {
   applyThemePreference,
@@ -602,6 +604,8 @@ export function SettingsPage() {
         </div>
       </section>
 
+      <DesktopHandsPanel />
+
       <ResearchWatchlist />
 
       <section className="space-y-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
@@ -673,6 +677,8 @@ export function SettingsPage() {
           </Button>
         )}
       </section>
+
+      <ConnectorsPanel />
 
       <section className="flex items-center justify-between gap-4 rounded-[var(--radius-xl)] bg-surface p-4 shadow-[var(--shadow-border)]">
         <div>

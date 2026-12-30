@@ -122,42 +122,109 @@
     <script>
       (function () {
         const btn = document.getElementById("orbBtn");
+        const rings = btn.querySelector("svg.rings");
         const canvas = document.getElementById("orbCanvas");
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         const size = Math.round(96 * dpr);
         canvas.width = size;
         canvas.height = size;
 
+        const PALETTES = {
+          idle: {
+            a: [0.07, 0.18, 0.38],
+            b: [0.16, 0.48, 0.88],
+            accent: [0.46, 0.78, 1.0],
+            speed: 0.78,
+            ring: "rgba(125, 211, 252, 0.48)",
+          },
+          listening: {
+            a: [0.04, 0.32, 0.42],
+            b: [0.08, 0.74, 0.92],
+            accent: [0.58, 0.96, 1.0],
+            speed: 0.95,
+            ring: "rgba(125, 235, 255, 0.62)",
+          },
+          thinking: {
+            a: [0.19, 0.12, 0.44],
+            b: [0.46, 0.34, 0.95],
+            accent: [0.76, 0.68, 1.0],
+            speed: 1.45,
+            ring: "rgba(196, 181, 253, 0.56)",
+          },
+          speaking: {
+            a: [0.06, 0.36, 0.56],
+            b: [0.18, 0.82, 0.98],
+            accent: [0.82, 0.98, 1.0],
+            speed: 1.25,
+            ring: "rgba(186, 230, 253, 0.66)",
+          },
+          mission: {
+            a: [0.04, 0.28, 0.26],
+            b: [0.09, 0.72, 0.58],
+            accent: [0.48, 0.98, 0.82],
+            speed: 1.15,
+            ring: "rgba(110, 231, 183, 0.58)",
+          },
+          alert: {
+            a: [0.36, 0.18, 0.04],
+            b: [0.88, 0.54, 0.12],
+            accent: [1.0, 0.84, 0.42],
+            speed: 1.35,
+            ring: "rgba(252, 211, 77, 0.68)",
+          },
+        };
+
+        let activeMode = "idle";
+        function applyOrbState(payload) {
+          if (!payload || !payload.mode) return;
+          const next = PALETTES[payload.mode] ? payload.mode : "idle";
+          activeMode = next;
+          if (rings) rings.style.color = PALETTES[next].ring;
+          const label = payload.label ? ` · ${payload.label}` : "";
+          btn.title = `Chief${label} · Drag to move · Click to open (Ctrl+Shift+C) · Right-click for menu`;
+          btn.setAttribute(
+            "aria-label",
+            `Open Chief${label} (drag to move, right-click for menu)`,
+          );
+        }
+        window.chief?.onOrbState?.(applyOrbState);
+
         function startCanvas2D() {
           const ctx = canvas.getContext("2d");
           if (!ctx) return;
           const start = performance.now();
+          const rgba = (c, a) =>
+            `rgba(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)}, ${a})`;
           function draw(now) {
+            const p = PALETTES[activeMode] || PALETTES.idle;
             const t = (now - start) * 0.001;
-            const pulse = 1 + Math.sin(t * 1.15) * 0.06;
+            const pulse =
+              activeMode === "alert"
+                ? 1 + Math.sin(t * 2.9) * 0.1
+                : 1 + Math.sin(t * 1.15) * 0.06;
             ctx.clearRect(0, 0, size, size);
             const cx = size / 2;
             const cy = size / 2;
             const r = size * 0.34 * pulse;
             const g = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.4);
-            g.addColorStop(0, "rgba(180, 235, 255, 0.92)");
-            g.addColorStop(0.45, "rgba(42, 132, 238, 0.68)");
-            g.addColorStop(0.75, "rgba(18, 46, 102, 0.25)");
-            g.addColorStop(1, "rgba(10, 24, 60, 0)");
+            g.addColorStop(0, rgba(p.accent, 0.92));
+            g.addColorStop(0.45, rgba(p.b, 0.68));
+            g.addColorStop(0.75, rgba(p.a, 0.25));
+            g.addColorStop(1, rgba(p.a, 0));
             ctx.fillStyle = g;
             ctx.beginPath();
             ctx.arc(cx, cy, r * 1.4, 0, Math.PI * 2);
             ctx.fill();
             ctx.save();
             ctx.translate(cx, cy);
-            ctx.rotate(t * 0.8);
-            ctx.strokeStyle = "rgba(130, 210, 255, 0.72)";
+            ctx.rotate(t * p.speed);
+            ctx.strokeStyle = rgba(p.accent, 0.72);
             ctx.lineWidth = Math.max(1.2, size * 0.012);
             ctx.beginPath();
             ctx.arc(0, 0, r * 1.12, 0, Math.PI * 0.82);
             ctx.stroke();
-            ctx.rotate(-t * 1.45);
-            ctx.strokeStyle = "rgba(56, 152, 245, 0.5)";
+            ctx.rotate(-t * p.speed * 1.7);
+            ctx.strokeStyle = rgba(p.b, 0.5);
             ctx.beginPath();
             ctx.arc(0, 0, r * 1.24, Math.PI * 0.3, Math.PI * 1.12);
             ctx.stroke();
@@ -181,6 +248,10 @@ in vec2 v_uv;
 out vec4 outColor;
 uniform float u_time;
 uniform float u_level;
+uniform vec3 u_colorA;
+uniform vec3 u_colorB;
+uniform vec3 u_accent;
+uniform float u_speed;
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
 }
@@ -209,7 +280,7 @@ void main() {
   vec2 uv = (v_uv - 0.5) * 2.25;
   float r = length(uv);
   float angle = atan(uv.y, uv.x);
-  float t = u_time * 0.78;
+  float t = u_time * u_speed;
   float wobble = fbm(vec2(cos(angle) * 1.4 + t * 0.45, sin(angle) * 1.4 - t * 0.35));
   float pulse = 0.72 + u_level * 0.14 + (wobble - 0.5) * (0.09 + u_level * 0.16);
   float halo = exp(-max(0.0, r - pulse * 0.78) * 3.8) * (0.38 + u_level * 0.32);
@@ -222,11 +293,8 @@ void main() {
   float sphere = smoothstep(pulse + 0.02, pulse - 0.03, r);
   float fresnel = pow(clamp(r / max(pulse, 0.001), 0.0, 1.0), 2.4);
   float coreGlow = exp(-r * r * 2.2) * (0.7 + u_level * 0.4);
-  vec3 cA = vec3(0.07, 0.18, 0.38);
-  vec3 cB = vec3(0.16, 0.48, 0.88);
-  vec3 acc = vec3(0.46, 0.78, 1.0);
-  vec3 inner = mix(cA, cB, f2) + acc * web * (0.55 + u_level * 0.65) + acc * fresnel * 0.65 + vec3(0.95, 0.98, 1.0) * coreGlow * 0.35;
-  vec3 col = inner * sphere + mix(cB, acc, 0.5) * halo + acc * (ring1 * 0.75 + ring2 * 0.5);
+  vec3 inner = mix(u_colorA, u_colorB, f2) + u_accent * web * (0.55 + u_level * 0.65) + u_accent * fresnel * 0.65 + vec3(0.95, 0.98, 1.0) * coreGlow * 0.35;
+  vec3 col = inner * sphere + mix(u_colorB, u_accent, 0.5) * halo + u_accent * (ring1 * 0.75 + ring2 * 0.5);
   float alpha = clamp(sphere + halo * 0.9 + ring1 + ring2, 0.0, 1.0);
   col = clamp(col, vec3(0.0), vec3(alpha));
   outColor = vec4(col, alpha);
@@ -266,6 +334,10 @@ void main() {
             gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
             const uTime = gl.getUniformLocation(prog, "u_time");
             const uLevel = gl.getUniformLocation(prog, "u_level");
+            const uColorA = gl.getUniformLocation(prog, "u_colorA");
+            const uColorB = gl.getUniformLocation(prog, "u_colorB");
+            const uAccent = gl.getUniformLocation(prog, "u_accent");
+            const uSpeed = gl.getUniformLocation(prog, "u_speed");
             gl.useProgram(prog);
             gl.viewport(0, 0, size, size);
             gl.enable(gl.BLEND);
@@ -277,14 +349,33 @@ void main() {
               startCanvas2D();
             });
             const start = performance.now();
+            const curA = [0.07, 0.18, 0.38];
+            const curB = [0.16, 0.48, 0.88];
+            const curAcc = [0.46, 0.78, 1.0];
+            function lerp3(cur, dst, k) {
+              cur[0] += (dst[0] - cur[0]) * k;
+              cur[1] += (dst[1] - cur[1]) * k;
+              cur[2] += (dst[2] - cur[2]) * k;
+            }
             function frame(now) {
               if (stopped) return;
+              const p = PALETTES[activeMode] || PALETTES.idle;
+              lerp3(curA, p.a, 0.08);
+              lerp3(curB, p.b, 0.08);
+              lerp3(curAcc, p.accent, 0.08);
               const t = (now - start) * 0.001;
-              const level = 0.16 + Math.sin(t * 1.05) * 0.09 + Math.cos(t * 2.15 + 0.6) * 0.05;
+              const level =
+                activeMode === "alert"
+                  ? 0.26 + Math.sin(t * 2.9) * 0.14 + Math.cos(t * 4.4) * 0.06
+                  : 0.16 + Math.sin(t * 1.05) * 0.09 + Math.cos(t * 2.15 + 0.6) * 0.05;
               gl.clearColor(0, 0, 0, 0);
               gl.clear(gl.COLOR_BUFFER_BIT);
               gl.uniform1f(uTime, t);
               gl.uniform1f(uLevel, level);
+              gl.uniform3f(uColorA, curA[0], curA[1], curA[2]);
+              gl.uniform3f(uColorB, curB[0], curB[1], curB[2]);
+              gl.uniform3f(uAccent, curAcc[0], curAcc[1], curAcc[2]);
+              gl.uniform1f(uSpeed, p.speed);
               gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
               requestAnimationFrame(frame);
             }
