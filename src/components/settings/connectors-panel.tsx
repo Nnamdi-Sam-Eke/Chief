@@ -22,11 +22,23 @@ const STATUS_LABEL: Record<string, string> = {
 
 type ActionPanel = "none" | "github-issue" | "slack" | "calendar" | "gmail";
 
+type ConnectorsPanelProps = {
+  googleConnected?: boolean | null;
+  googleBusy?: boolean;
+  onConnectGoogle?: () => void;
+  onDisconnectGoogle?: () => void;
+};
+
 /**
  * Shows live server-side connector health (Google Calendar, GitHub, Slack,
  * Gmail) plus explicitly confirmed two-way quick actions. Zero mock sends.
  */
-export function ConnectorsPanel() {
+export function ConnectorsPanel({
+  googleConnected = null,
+  googleBusy = false,
+  onConnectGoogle,
+  onDisconnectGoogle,
+}: ConnectorsPanelProps = {}) {
   const connectors = useProactiveStore((s) => s.connectors);
   const lastCheckedAt = useProactiveStore((s) => s.lastCheckedAt);
   const loading = useProactiveStore((s) => s.loading);
@@ -202,6 +214,41 @@ export function ConnectorsPanel() {
           Refresh
         </Button>
       </div>
+
+      {(onConnectGoogle || onDisconnectGoogle) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-surface-2/60 px-3 py-2.5">
+          <div className="min-w-0">
+            <div className="text-sm font-medium">Google Calendar</div>
+            <p className="mt-0.5 text-xs text-subtle">
+              {googleConnected === null && "Checking connection…"}
+              {googleConnected === false &&
+                "Connect to see upcoming events and create events when write access is granted."}
+              {googleConnected === true &&
+                "Connected. Chief can read upcoming events and create events when write access is granted."}
+            </p>
+          </div>
+          {googleConnected ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={googleBusy}
+              onClick={() => onDisconnectGoogle?.()}
+            >
+              Disconnect
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              disabled={googleConnected === null || !onConnectGoogle}
+              onClick={() => onConnectGoogle?.()}
+            >
+              Connect
+            </Button>
+          )}
+        </div>
+      )}
 
       {connectors.length === 0 ? (
         <p className="text-xs text-subtle">

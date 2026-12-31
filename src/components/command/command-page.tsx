@@ -3,25 +3,18 @@ import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import {
   ArrowRight,
-  Bot,
   Check,
   Circle,
-  Cpu,
-  Fingerprint,
   Scale,
-  ShieldAlert,
   Sparkles,
   TriangleAlert,
-  Waves,
   X,
 } from "lucide-react";
 import { PresenceOrb, PresenceStatus } from "@/components/presence/orb";
 import { FocusSessionCard } from "@/components/ambient/focus-session-card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { LOOP, lifecycleTone, severityTone } from "@/components/status";
-import { getModelRouterStatus } from "@/lib/ai/model-router";
-import type { ProviderStatusInfo } from "@/lib/ai/model-router.server";
+import { lifecycleTone, severityTone } from "@/components/status";
 import { detectAmbientContext } from "@/lib/companion/ambient-context";
 import { summarizeAmbientState } from "@/lib/companion/ambient-summary";
 import { buildDailyBrief } from "@/lib/companion/daily-brief";
@@ -94,7 +87,6 @@ export function CommandPage() {
   const [calendarConnected, setCalendarConnected] = useState(false);
   const [calendarError, setCalendarError] = useState<string | null>(null);
   const [calendarLoading, setCalendarLoading] = useState(true);
-  const [providers, setProviders] = useState<ProviderStatusInfo[]>([]);
   // Insights mid-exit animation (see .insight-exit in styles.css): the
   // actual store mutation is deferred until the animation finishes, so the
   // item stays rendered (and visible sliding away) instead of vanishing the
@@ -181,25 +173,6 @@ export function CommandPage() {
     void refreshCalendar();
   }, [refreshCalendar]);
 
-  useEffect(() => {
-    let active = true;
-    void getModelRouterStatus()
-      .then((res) => {
-        if (active) setProviders(res.providers);
-      })
-      .catch(() => {
-        if (active) setProviders([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const configuredProviders = providers.filter((p) => p.configured).length;
-  const runningMissionsCount = world.missions.filter((m) => m.status === "running").length;
-  const pendingPilotCount = (world.pilotActions ?? []).filter((a) => a.status === "pending").length;
-  const voiceLockActive = world.speakerLock.enabled && world.speakerLock.vector.length === 16;
-
   return (
     <div className="space-y-8">
       <header
@@ -231,67 +204,61 @@ export function CommandPage() {
         <DailyBriefPanel brief={dailyBrief} />
       </div>
 
-      <div className="pop-in" style={popStyle(150)}>
-        <LoopRail />
-      </div>
-
-      <section className="pop-in grid gap-4 lg:grid-cols-[1.45fr_0.9fr]" style={popStyle(300)}>
-        <div className="lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">
-                Ambient state
-              </div>
-              <h2 className="mt-2 font-display text-2xl text-fg">What Chief sees</h2>
+      <section
+        className="pop-in lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]"
+        style={popStyle(200)}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">
+              Ambient state · {liveContext.mode}
             </div>
-            <Badge
-              tone={insights.some((i) => i.severity === "urgent") ? "danger" : "ok"}
-              className={insights.some((i) => i.severity === "urgent") ? "badge-pulse" : undefined}
-            >
-              {ambientSummary.statusLabel}
-            </Badge>
+            <h2 className="mt-2 font-display text-2xl text-fg">What Chief sees</h2>
           </div>
-          <p className="mt-3 text-sm leading-relaxed text-muted">{ambientSummary.statusText}</p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            {ambientSummary.signals.map((signal) => (
-              <div key={signal.label} className="rounded-[var(--radius-md)] bg-surface-2 p-3">
-                <div className="text-[0.65rem] tracking-[0.18em] text-subtle uppercase">
-                  {signal.label}
-                </div>
-                <div className="mt-2 text-sm text-fg">{signal.value}</div>
-              </div>
-            ))}
-          </div>
-          {world.activeWindowAwarenessEnabled && (
-            <div className="mt-3 rounded-[var(--radius-md)] bg-surface-2 p-3">
-              <div className="text-[0.65rem] tracking-[0.18em] text-subtle uppercase">
-                Foreground app · this device only
-              </div>
-              <div className="mt-2 text-sm text-fg">
-                {activeWindow
-                  ? (activeWindow.appName ?? "App name unavailable on this platform")
-                  : "Waiting for a reading"}
-              </div>
-              {activeWindow && (
-                <div className="mt-1 text-xs text-muted">
-                  In foreground {activeWindow.minutesInApp} min · idle{" "}
-                  {Math.floor(activeWindow.idleSeconds / 60)} min
-                </div>
-              )}
-            </div>
-          )}
+          <Badge
+            tone={insights.some((i) => i.severity === "urgent") ? "danger" : "ok"}
+            className={insights.some((i) => i.severity === "urgent") ? "badge-pulse" : undefined}
+          >
+            {ambientSummary.statusLabel}
+          </Badge>
         </div>
-
-        <div className="lift-on-hover rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]">
-          <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">Detected mode</div>
-          <h3 className="mt-2 font-display text-xl text-fg">{liveContext.mode}</h3>
-          <p className="mt-3 text-sm leading-relaxed text-muted">{liveContext.guidance}</p>
-          <div className="mt-4 rounded-[var(--radius-md)] bg-surface-2 p-3 text-sm text-fg">
-            {liveContext.recommendedAction}
+        <p className="mt-3 text-sm leading-relaxed text-muted">{ambientSummary.statusText}</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {ambientSummary.signals.map((signal) => (
+            <div key={signal.label} className="rounded-[var(--radius-md)] bg-surface-2 p-3">
+              <div className="text-[0.65rem] tracking-[0.18em] text-subtle uppercase">
+                {signal.label}
+              </div>
+              <div className="mt-2 text-sm text-fg">{signal.value}</div>
+            </div>
+          ))}
+        </div>
+        {world.activeWindowAwarenessEnabled && (
+          <div className="mt-3 rounded-[var(--radius-md)] bg-surface-2 p-3">
+            <div className="text-[0.65rem] tracking-[0.18em] text-subtle uppercase">
+              Foreground app · this device only
+            </div>
+            <div className="mt-2 text-sm text-fg">
+              {activeWindow
+                ? (activeWindow.appName ?? "App name unavailable on this platform")
+                : "Waiting for a reading"}
+            </div>
+            {activeWindow && (
+              <div className="mt-1 text-xs text-muted">
+                In foreground {activeWindow.minutesInApp} min · idle{" "}
+                {Math.floor(activeWindow.idleSeconds / 60)} min
+              </div>
+            )}
+          </div>
+        )}
+        <div className="mt-4 flex flex-col gap-3 rounded-[var(--radius-md)] bg-surface-2 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs leading-relaxed text-muted">{liveContext.guidance}</p>
+            <p className="mt-1 text-sm font-medium text-fg">{liveContext.recommendedAction}</p>
           </div>
           <button
             type="button"
-            className="press mt-5 inline-flex items-center justify-center rounded-[var(--radius-md)] bg-primary px-4 py-2 text-sm font-medium text-primary-fg"
+            className="press inline-flex shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-primary px-4 py-2 text-sm font-medium text-primary-fg"
             onClick={() => {
               const focus =
                 ambientSummary.focusText === "Set a primary focus" && activeProjects[0]
@@ -305,95 +272,9 @@ export function CommandPage() {
         </div>
       </section>
 
-      <div className="pop-in" style={popStyle(520)}>
+      <div className="pop-in" style={popStyle(320)}>
         <FocusSessionCard />
       </div>
-
-      <section
-        className="pop-in rounded-[var(--radius-xl)] bg-surface p-5 shadow-[var(--shadow-border)]"
-        style={popStyle(560)}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="text-[0.65rem] tracking-[0.2em] text-subtle uppercase">
-              Live systems telemetry
-            </div>
-            <h2 className="mt-1 font-display text-2xl text-fg">Active subsystems</h2>
-          </div>
-          <Badge tone={configuredProviders > 0 ? "ok" : "warn"}>
-            {providers.length > 0 ? `${configuredProviders}/${providers.length} routes ready` : "Checking routes"}
-          </Badge>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Link
-            to="/settings"
-            className="lift-on-hover rounded-[var(--radius-md)] bg-surface-2 p-3.5 transition-colors hover:bg-surface-2/80"
-          >
-            <div className="flex items-center gap-2 text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
-              <Cpu className="size-3.5 text-sky-300" />
-              Model route
-            </div>
-            <div className="mt-2 text-sm font-medium capitalize text-fg">
-              {world.modelRouting.provider}
-            </div>
-            <div className="mt-0.5 text-xs text-muted">
-              {world.modelRouting.allowLocalFallback ? "Ollama fallback on" : "Cloud route only"}
-            </div>
-          </Link>
-
-          <Link
-            to="/missions"
-            className="lift-on-hover rounded-[var(--radius-md)] bg-surface-2 p-3.5 transition-colors hover:bg-surface-2/80"
-          >
-            <div className="flex items-center gap-2 text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
-              <Bot className="size-3.5 text-sky-300" />
-              Parallel missions
-            </div>
-            <div className="mt-2 text-sm font-medium text-fg tabular-nums">
-              {runningMissionsCount} running
-            </div>
-            <div className="mt-0.5 text-xs text-muted tabular-nums">
-              {world.missions.length} saved in workspace
-            </div>
-          </Link>
-
-          <Link
-            to="/pilot"
-            className="lift-on-hover rounded-[var(--radius-md)] bg-surface-2 p-3.5 transition-colors hover:bg-surface-2/80"
-          >
-            <div className="flex items-center gap-2 text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
-              <ShieldAlert className={cn("size-3.5", pendingPilotCount > 0 ? "text-warn" : "text-ok")} />
-              Pilot queue
-            </div>
-            <div className="mt-2 text-sm font-medium text-fg tabular-nums">
-              {pendingPilotCount} pending
-            </div>
-            <div className="mt-0.5 text-xs text-muted">
-              Confirm {world.pilotSettings.confirmThreshold}+ risk
-            </div>
-          </Link>
-
-          <Link
-            to="/companion"
-            className="lift-on-hover rounded-[var(--radius-md)] bg-surface-2 p-3.5 transition-colors hover:bg-surface-2/80"
-          >
-            <div className="flex items-center gap-2 text-[0.65rem] tracking-[0.16em] text-subtle uppercase">
-              {voiceLockActive ? (
-                <Fingerprint className="size-3.5 text-sky-300" />
-              ) : (
-                <Waves className="size-3.5 text-sky-300" />
-              )}
-              Voice & lock
-            </div>
-            <div className="mt-2 text-sm font-medium text-fg">
-              {voiceLockActive ? "Voiceprint locked" : world.alwaysListening ? "Wake-word active" : "Standby"}
-            </div>
-            <div className="mt-0.5 text-xs text-muted">
-              {world.fullDuplexEnabled ? "Full-duplex barge-in on" : "Push-to-interrupt"}
-            </div>
-          </Link>
-        </div>
-      </section>
 
       <section className="pop-in grid gap-4 lg:grid-cols-3" style={popStyle(600)}>
         <Panel title="Today" hint="Commitments and next actions">
@@ -433,7 +314,7 @@ export function CommandPage() {
                 <Link to="/settings" className="text-fg underline underline-offset-4">
                   Connect Google Calendar
                 </Link>{" "}
-                for a read-only view of what’s coming up.
+                to see what’s coming up.
               </p>
             ) : calendarEvents.length === 0 ? (
               <p className="mt-2 text-sm text-muted">Nothing upcoming. Your schedule is clear.</p>
@@ -669,26 +550,6 @@ export function CommandPage() {
           ))}
         </div>
       </section>
-    </div>
-  );
-}
-
-function LoopRail() {
-  return (
-    <div className="loop-rail rounded-[var(--radius-xl)] bg-surface px-2 py-3 shadow-[var(--shadow-border)]">
-      {LOOP.map((stage, i) => (
-        <div key={stage} className="flex min-w-0 items-center">
-          <div
-            className={cn(
-              "px-3 py-1 text-[0.65rem] tracking-[0.16em] uppercase",
-              i === 0 ? "text-fg" : "text-subtle",
-            )}
-          >
-            {stage}
-          </div>
-          {i < LOOP.length - 1 && <span className="text-subtle">→</span>}
-        </div>
-      ))}
     </div>
   );
 }

@@ -116,27 +116,57 @@ export const startGuestDemo = createServerFn({ method: "POST" }).handler(
         returnHeaders: true,
       });
 
+    const signUpDemo = async (): Promise<AuthCallResult> =>
+      auth.api.signUpEmail({
+        body: { name: DEMO_NAME, email: DEMO_EMAIL, password: DEMO_PASSWORD },
+        returnHeaders: true,
+      });
+
+    const { getSql } = await import("@/lib/db");
+    const sql = await getSql();
+    const existingUsers = await sql<{ id: string }>`
+      select "id" from "user" where "email" = ${DEMO_EMAIL} limit 1
+    `;
+
     let result: AuthCallResult | null = null;
 
-    try {
-      result = await signInOnce();
-    } catch (firstError) {
-      console.warn("[demo] Initial demo sign-in failed, attempting create/repair:", firstError);
+    if (existingUsers.length === 0) {
       try {
-        result = await auth.api.signUpEmail({
-          body: { name: DEMO_NAME, email: DEMO_EMAIL, password: DEMO_PASSWORD },
-          returnHeaders: true,
-        });
+        result = await signUpDemo();
       } catch (signUpError) {
-        console.warn("[demo] Demo sign-up failed, attempting credential repair:", signUpError);
+        // Handle a concurrent first-visit sign-up or partially created row cleanly.
+        try {
+          result = await signInOnce();
+        } catch {
+          try {
+            const repaired = await repairDemoCredentialAccount();
+            if (repaired) {
+              result = await signInOnce();
+            } else {
+              const detail =
+                signUpError instanceof Error ? signUpError.message : "Account creation failed.";
+              console.error("[demo] Demo account creation failed:", signUpError);
+              return { ok: false, error: `Couldn't start guest demo: ${detail}` };
+            }
+          } catch (repairError) {
+            const detail =
+              repairError instanceof Error ? repairError.message : "Sign-in failed.";
+            console.error("[demo] Demo credential repair failed:", repairError);
+            return { ok: false, error: `Couldn't sign in to the guest demo: ${detail}` };
+          }
+        }
+      }
+    } else {
+      try {
+        result = await signInOnce();
+      } catch {
+        // Self-heal stale demo credential rows silently (strictly scoped to DEMO_EMAIL).
         try {
           const repaired = await repairDemoCredentialAccount();
           if (repaired) {
             result = await signInOnce();
           } else {
-            const detail =
-              signUpError instanceof Error ? signUpError.message : "Account creation failed.";
-            return { ok: false, error: `Couldn't start guest demo: ${detail}` };
+            result = await signUpDemo();
           }
         } catch (repairError) {
           const detail =

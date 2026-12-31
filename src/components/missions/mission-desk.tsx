@@ -177,11 +177,11 @@ export function MissionDesk() {
   return (
     <div className="space-y-7">
       <header className="max-w-3xl">
-        <p className="text-xs tracking-[0.28em] text-muted uppercase">Phase 5 · supervised agents</p>
+        <p className="text-xs tracking-[0.28em] text-muted uppercase">Supervised agents</p>
         <h1 className="mt-2 font-display text-4xl">Mission Desk</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          Turn an objective into a short specialist workflow. You review the plan and start each
-          step yourself; agents cannot browse, call tools, or change your workspace.
+          Turn an objective into a short specialist workflow. Review the plan, run steps one by one
+          or in parallel; agents cannot browse or change your workspace.
         </p>
       </header>
 

@@ -275,7 +275,6 @@ function DraftsList() {
 function MemoryList() {
   const world = useCompanion();
   const [kind, setKind] = useState<MemoryKind | "all">("all");
-  const [query, setQuery] = useState("");
   const kinds: Array<MemoryKind | "all"> = [
     "all",
     "episodic",
@@ -284,28 +283,10 @@ function MemoryList() {
     "preference",
     "relationship",
   ];
-  const normalizedQuery = query.trim().toLocaleLowerCase();
-  const items = world.memories.filter((memory) => {
-    if (kind !== "all" && memory.kind !== kind) return false;
-    if (!normalizedQuery) return true;
-    return [
-      memory.content,
-      memory.source,
-      memory.confidence,
-      memory.kind,
-      ...memory.tags,
-    ].some((value) => value.toLocaleLowerCase().includes(normalizedQuery));
-  });
+  const items = world.memories.filter((memory) => kind === "all" || memory.kind === kind);
 
   return (
     <div>
-      <Input
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search memory, source, confidence, or tags"
-        aria-label="Search memory"
-        className="mb-4"
-      />
       <div className="mb-4 flex flex-wrap gap-2">
         {kinds.map((k) => (
           <button

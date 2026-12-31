@@ -12,7 +12,6 @@ import {
   Power,
   Settings,
   Terminal,
-  Waypoints,
 } from "lucide-react";
 import { Onboarding } from "@/components/onboarding/onboarding";
 import { CaptureDialog } from "@/components/capture/capture-dialog";
@@ -39,11 +38,11 @@ import { cn } from "@/lib/utils";
 
 const SPLASH_EXIT_DELAY_MS = 2400;
 const SPLASH_DURATION_MS = 3000;
+const SPLASH_SEEN_KEY = "chief:splash-seen";
 
 const NAV = [
   { to: "/", label: "Command", icon: LayoutGrid },
   { to: "/companion", label: "Talk", icon: MessageSquare },
-  { to: "/world", label: "World", icon: Waypoints },
   { to: "/work", label: "Work", icon: Compass },
   { to: "/missions", label: "Missions", icon: Bot },
   { to: "/pilot", label: "Pilot", icon: Terminal },
@@ -55,6 +54,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [splashPhase, setSplashPhase] = useState<"enter" | "exit" | "complete">("enter");
 
   useEffect(() => {
+    try {
+      if (sessionStorage.getItem(SPLASH_SEEN_KEY) === "1") {
+        setSplashPhase("complete");
+        return;
+      }
+      sessionStorage.setItem(SPLASH_SEEN_KEY, "1");
+    } catch {
+      // sessionStorage unavailable — fall through to normal splash once
+    }
     const exitTimeout = window.setTimeout(() => setSplashPhase("exit"), SPLASH_EXIT_DELAY_MS);
     const completeTimeout = window.setTimeout(() => setSplashPhase("complete"), SPLASH_DURATION_MS);
     return () => {
@@ -63,8 +71,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (pathname === "/demo") return <>{children}</>;
-  if (pathname !== "/orb" && splashPhase !== "complete") {
+  if (pathname === "/demo" || pathname === "/login" || pathname === "/orb") {
+    return <>{children}</>;
+  }
+  if (splashPhase !== "complete") {
     return <StartupSplash phase={splashPhase === "enter" ? "enter" : "exit"} />;
   }
 
@@ -194,7 +204,9 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
               const active =
                 item.to === "/"
                   ? pathname === "/"
-                  : pathname === item.to || pathname.startsWith(`${item.to}/`);
+                  : item.to === "/work"
+                    ? pathname === "/work" || pathname.startsWith("/work/") || pathname === "/world"
+                    : pathname === item.to || pathname.startsWith(`${item.to}/`);
               return (
                 <Link
                   key={item.to}
@@ -323,12 +335,14 @@ function AuthenticatedAppShell({ children }: { children: ReactNode }) {
       )}
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/95 md:hidden">
-        <div className="grid grid-cols-7">
+        <div className="grid grid-cols-6">
           {NAV.map((item) => {
             const active =
               item.to === "/"
                 ? pathname === "/"
-                : pathname === item.to || pathname.startsWith(`${item.to}/`);
+                : item.to === "/work"
+                  ? pathname === "/work" || pathname.startsWith("/work/") || pathname === "/world"
+                  : pathname === item.to || pathname.startsWith(`${item.to}/`);
             return (
               <Link
                 key={item.to}

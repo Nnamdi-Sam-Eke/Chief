@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ClipboardPaste,
   Expand,
   FolderOpen,
-  MessageSquare,
   Mic,
   MonitorUp,
   Send,
   Square,
   Trash2,
   Volume2,
-  X,
 } from "lucide-react";
 import { PresenceOrb, PresenceStatus } from "@/components/presence/orb";
 import { InlinePilotActionCard } from "@/components/companion/pilot-action-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { askChief, interruptCurrentResponse } from "@/lib/ai/ask";
 import { suggestedPrompts } from "@/lib/companion/insights";
@@ -32,25 +30,8 @@ import {
 import { createSpeechInput } from "@/lib/voice/speech-input";
 import type { SpeechInputHandle } from "@/lib/voice/speech-input";
 import type { ChatMessage, PilotAction } from "@/lib/companion/types";
-import { cn, uid } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-
-type PendingTurn = {
-  userMessage: ChatMessage;
-  assistantMessageId: string;
-};
-
-function mergePendingTurns(messages: ChatMessage[], pendingTurns: PendingTurn[]) {
-  const merged = messages.filter(
-    (message) => !(message.id.startsWith("stream-") && !message.content),
-  );
-  for (const turn of pendingTurns) {
-    if (merged.some((message) => message.id === turn.userMessage.id)) continue;
-    const assistantIndex = merged.findIndex((message) => message.id === turn.assistantMessageId);
-    merged.splice(assistantIndex < 0 ? merged.length : assistantIndex, 0, turn.userMessage);
-  }
-  return merged;
-}
 
 function renderChatMessage(message: ChatMessage, pilotActions: PilotAction[]) {
   const linkedActions = (message.pilotActionIds ?? [])
@@ -118,28 +99,28 @@ function renderChatMessage(message: ChatMessage, pilotActions: PilotAction[]) {
 
 export function CompanionPage({ preset }: { preset?: string }) {
   const world = useCompanion();
+  const navigate = useNavigate();
   const [text, setText] = useState(preset ?? "");
   const [error, setError] = useState<string | null>(null);
   const [screenCapture, setScreenCapture] = useState<string | null>(null);
   const [screenBusy, setScreenBusy] = useState(false);
   const [fileContext, setFileContext] = useState<{ label: string; text: string } | null>(null);
-  const [viewChoiceOpen, setViewChoiceOpen] = useState(true);
-  const [facefulMode, setFacefulMode] = useState(false);
-  const [pendingTurns, setPendingTurns] = useState<PendingTurn[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const speechHandleRef = useRef<SpeechInputHandle | null>(null);
   const micMonitorRef = useRef<LiveMicMonitorHandle | null>(null);
   const responseAbortRef = useRef<AbortController | null>(null);
   const prompts = suggestedPrompts(world);
-  const transcriptMessages = mergePendingTurns(world.messages, pendingTurns);
+  const transcriptMessages = world.messages.filter(
+    (message) => !(message.id.startsWith("stream-") && !message.content),
+  );
 
   useEffect(() => {
     scroller.current?.scrollTo({
       top: scroller.current.scrollHeight,
       behavior: world.presence === "thinking" ? "auto" : "smooth",
     });
-  }, [world.messages, world.presence, pendingTurns, facefulMode]);
+  }, [world.messages, world.presence]);
 
   useEffect(() => {
     if (preset) setText(preset);
@@ -156,7 +137,6 @@ export function CompanionPage({ preset }: { preset?: string }) {
   useEffect(() => {
     const applySnapshot = (dataUrl: string) => {
       if (!dataUrl) return;
-      setViewChoiceOpen(false);
       setScreenCapture(dataUrl);
       setText((prev) => (prev.trim() ? prev : "What's on my screen?"));
       toast("Quick screenshot attached — hit Send to explain.");
@@ -354,18 +334,6 @@ export function CompanionPage({ preset }: { preset?: string }) {
     const contextText = fileContext?.text;
     const imageDataUrl = screenCapture ?? undefined;
     const streamingAssistantId = `stream-${Date.now()}`;
-    const pendingTurn: PendingTurn | null = facefulMode
-      ? {
-          userMessage: {
-            id: uid("msg"),
-            role: "user",
-            content: displayMessage,
-            created: new Date().toISOString(),
-          },
-          assistantMessageId: streamingAssistantId,
-        }
-      : null;
-    if (pendingTurn) setPendingTurns((turns) => [...turns, pendingTurn]);
     setText("");
     setError(null);
     setScreenCapture(null);
@@ -420,31 +388,15 @@ export function CompanionPage({ preset }: { preset?: string }) {
         store.ingestReply(
           displayMessage,
           partialReply.trim() ? `${partialReply.trimEnd()}\n\n[Interrupted]` : "I stopped to listen.",
-          undefined,
-          undefined,
-          pendingTurn?.userMessage,
         );
-        if (pendingTurn) {
-          setPendingTurns((turns) =>
-            turns.filter((turn) => turn.userMessage.id !== pendingTurn.userMessage.id),
-          );
-        }
         setError(null);
         return;
       }
       setError(res.error);
       store.ingestReply(
-        pendingTurn?.userMessage.content ?? message,
+        displayMessage,
         "I couldn't reach the reasoning layer. Your world model is still here — try again in a moment.",
-        undefined,
-        undefined,
-        pendingTurn?.userMessage,
       );
-      if (pendingTurn) {
-        setPendingTurns((turns) =>
-          turns.filter((turn) => turn.userMessage.id !== pendingTurn.userMessage.id),
-        );
-      }
       return;
     }
 
@@ -453,12 +405,7 @@ export function CompanionPage({ preset }: { preset?: string }) {
     }));
     useCompanion
       .getState()
-      .ingestReply(displayMessage, res.reply, res.mutations, res.parseFailed, pendingTurn?.userMessage);
-    if (pendingTurn) {
-      setPendingTurns((turns) =>
-        turns.filter((turn) => turn.userMessage.id !== pendingTurn.userMessage.id),
-      );
-    }
+      .ingestReply(displayMessage, res.reply, res.mutations, res.parseFailed);
   }
 
   const sendRef = useRef(send);
@@ -534,12 +481,6 @@ export function CompanionPage({ preset }: { preset?: string }) {
           }
           void sendRef.current(transcript);
         },
-        onSpeechActivity: (active) => {
-          if (!facefulMode) return;
-          const companion = useCompanion.getState();
-          if (active) companion.setPresence("listening");
-          else if (companion.presence === "listening") companion.setPresence("idle");
-        },
         onError: (message, terminal) => {
           toast(`Conversation mode stopped: ${message}`);
           if (terminal) {
@@ -558,7 +499,7 @@ export function CompanionPage({ preset }: { preset?: string }) {
       }
       speechHandleRef.current = handle;
       handle.start();
-      useCompanion.getState().setPresence(facefulMode ? "idle" : "listening");
+      useCompanion.getState().setPresence("listening");
       return true;
     }
 
@@ -591,7 +532,7 @@ export function CompanionPage({ preset }: { preset?: string }) {
       speechHandleRef.current?.stop();
       speechHandleRef.current = null;
     };
-  }, [conversationMode, conversationPaused, facefulMode]);
+  }, [conversationMode, conversationPaused]);
 
   useEffect(() => {
     if (!conversationMode) {
@@ -678,68 +619,8 @@ export function CompanionPage({ preset }: { preset?: string }) {
     useCompanion.getState().setPresence("idle");
   }
 
-  function enterFacefulMode() {
-    setViewChoiceOpen(false);
-    setFacefulMode(true);
-    if (!conversationMode) toggleConversationMode(false);
-  }
-
-  function exitFacefulMode() {
-    setFacefulMode(false);
-    if (conversationMode) toggleConversationMode(false);
-    else useCompanion.getState().setVoiceInputMode(null);
-  }
-
-  if (facefulMode) {
-    const facefulHint =
-      world.presence === "thinking"
-        ? "Thinking through your request"
-        : world.presence === "speaking"
-          ? "Chief is speaking"
-          : world.presence === "listening"
-            ? "Go ahead. Chief is listening."
-            : conversationMode
-              ? "Say something whenever you’re ready."
-              : "Listening is paused.";
-
-    return (
-      <main className="faceful-mode" data-state={world.presence} aria-label="Faceful conversation">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="faceful-exit"
-          aria-label="Exit Faceful mode"
-          title="Exit Faceful mode"
-          onClick={exitFacefulMode}
-        >
-          <X />
-        </Button>
-        <div className="faceful-center">
-          <PresenceOrb state={world.presence} size="hud" showHudRings className="faceful-orb" />
-          <PresenceStatus state={world.presence} className="faceful-status" />
-          <p className="faceful-hint" aria-live="polite">
-            {facefulHint}
-          </p>
-        </div>
-        {world.presence === "thinking" || world.presence === "speaking" ? (
-          <Button type="button" className="faceful-listen" onClick={interruptAndListen}>
-            <Mic />
-            Interrupt & speak
-          </Button>
-        ) : !conversationMode ? (
-          <Button type="button" className="faceful-listen" onClick={() => toggleConversationMode()}>
-            <Mic />
-            Start listening
-          </Button>
-        ) : null}
-      </main>
-    );
-  }
-
   return (
-    <>
-      <div className="mx-auto flex h-[calc(100dvh-7.5rem)] max-w-3xl flex-col md:h-[calc(100dvh-4rem)]">
+    <div className="mx-auto flex h-[calc(100dvh-7.5rem)] max-w-3xl flex-col md:h-[calc(100dvh-4rem)]">
         <header className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <PresenceOrb state={world.presence} size="sm" />
@@ -814,36 +695,51 @@ export function CompanionPage({ preset }: { preset?: string }) {
 
         <div className="mt-3 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!world.screenContextEnabled || screenBusy}
-              onClick={() => void captureScreen()}
-            >
-              <MonitorUp />
-              {screenBusy ? "Capturing…" : "Capture screen"}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!world.localFileAccessEnabled}
-              onClick={() => void attachWorkspaceFolder()}
-            >
-              <FolderOpen />
-              Choose folder
-            </Button>
+            {world.screenContextEnabled && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={screenBusy}
+                title="Sent to Chief's AI provider only with this message; not saved to memory."
+                onClick={() => void captureScreen()}
+              >
+                <MonitorUp />
+                {screenBusy ? "Capturing…" : "Capture screen"}
+              </Button>
+            )}
+            {world.localFileAccessEnabled && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                title="Read-only selection sent only with this message; not saved to memory."
+                onClick={() => void attachWorkspaceFolder()}
+              >
+                <FolderOpen />
+                Choose folder
+              </Button>
+            )}
             {isElectronRuntime() && window.chief?.readClipboardText && (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
+                title="Attached only for your next message; not saved to memory."
                 onClick={() => void attachClipboardText()}
               >
                 <ClipboardPaste />
                 Clipboard
               </Button>
+            )}
+            {(!world.screenContextEnabled || !world.localFileAccessEnabled) && (
+              <Link
+                to="/settings"
+                className="text-xs text-subtle underline-offset-4 hover:text-fg hover:underline"
+                title="Enable screen capture or folder context in Settings"
+              >
+                Context settings
+              </Link>
             )}
             <input
               ref={folderInput}
@@ -899,10 +795,6 @@ export function CompanionPage({ preset }: { preset?: string }) {
               )}
             </div>
           )}
-          <p className="text-xs text-subtle">
-            Selected content is sent to Chief’s configured AI provider only when you send a message;
-            it is not saved to your world memory.
-          </p>
         </div>
 
         <form
@@ -916,9 +808,9 @@ export function CompanionPage({ preset }: { preset?: string }) {
             type="button"
             variant="outline"
             size="icon"
-            aria-label="Enter Faceful mode"
-            title="Enter Faceful mode"
-            onClick={enterFacefulMode}
+            aria-label="Open full-screen Voice HUD"
+            title="Open full-screen Voice HUD"
+            onClick={() => void navigate({ to: "/voice" })}
           >
             <Expand />
           </Button>
@@ -977,54 +869,6 @@ export function CompanionPage({ preset }: { preset?: string }) {
             <Send />
           </Button>
         </form>
-      </div>
-      <Dialog open={viewChoiceOpen} onOpenChange={setViewChoiceOpen}>
-        <DialogContent
-          title="Choose your Talk experience"
-          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
-        >
-          <p className="-mt-2 mb-4 text-sm leading-relaxed text-muted">
-            Choose the way you want to talk with Chief. Switch to Faceful anytime with the expand
-            button beside the microphone.
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <section className="flex flex-col rounded-[var(--radius-lg)] bg-surface-2 p-4">
-              <p className="text-[0.65rem] font-semibold tracking-[0.18em] text-subtle uppercase">
-                Faceless
-              </p>
-              <h3 className="mt-2 font-display text-xl">Keep the chat view</h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
-                Stay with messages and the keyboard. Voice stays optional, just as it is now.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-4"
-                onClick={() => setViewChoiceOpen(false)}
-              >
-                <MessageSquare />
-                Continue in chat
-              </Button>
-            </section>
-            <section className="flex flex-col rounded-[var(--radius-lg)] bg-surface-2 p-4">
-              <p className="text-[0.65rem] font-semibold tracking-[0.18em] text-sky-300 uppercase">
-                Faceful
-              </p>
-              <h3 className="mt-2 font-display text-xl">Meet through the orb</h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
-                A quiet, full-screen view with Chief’s animated orb. Your conversation stays in
-                Talk and is available when you exit. Hands-free listening starts when you enter,
-                pauses while Chief speaks, then resumes. Your browser or desktop speech service may
-                process microphone audio; the recognized text goes to Chief.
-              </p>
-              <Button type="button" className="mt-4" onClick={enterFacefulMode}>
-                <Mic />
-                Enter Faceful
-              </Button>
-            </section>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
+    </div>
   );
 }

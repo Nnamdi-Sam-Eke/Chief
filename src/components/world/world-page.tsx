@@ -30,7 +30,7 @@ function shortLabel(s: string, n = 18) {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 }
 
-export function WorldPage() {
+export function WorldPage({ embedded = false }: { embedded?: boolean }) {
   const world = useCompanion();
   const [selected, setSelected] = useState<string>("you");
 
@@ -98,13 +98,15 @@ export function WorldPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-xs tracking-[0.28em] text-muted uppercase">Knowledge graph</p>
-        <h1 className="mt-2 font-display text-4xl leading-tight">Your world</h1>
-        <p className="mt-2 max-w-xl text-sm text-muted">
-          Relationships, not a junk drawer. Click a node. Chief reasons across these links.
-        </p>
-      </header>
+      {!embedded && (
+        <header>
+          <p className="text-xs tracking-[0.28em] text-muted uppercase">Knowledge graph</p>
+          <h1 className="mt-2 font-display text-4xl leading-tight">Your world</h1>
+          <p className="mt-2 max-w-xl text-sm text-muted">
+            Relationships, not a junk drawer. Click a node. Chief reasons across these links.
+          </p>
+        </header>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
         <div className="overflow-x-auto rounded-[var(--radius-xl)] bg-surface p-2 shadow-[var(--shadow-border)]">

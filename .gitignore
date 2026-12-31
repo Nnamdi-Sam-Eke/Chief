@@ -38,11 +38,18 @@ npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
 
-# Frontend builds
+# Frontend & Vercel builds
 .next/
 .nuxt/
-.vercel/Chief_zip.zip 
-.vercel/output/.vercel/ 
+.output/
+.tanstack/
+.vercel/
 
+# Electron artifacts
+electron/node_modules/
+electron/dist/
+
+# Local artifacts
+screenshots/
 Chief.zip
 '.vercel/' 

@@ -1,4 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { WorldPage } from "@/components/world/world-page";
+import { WorkPage } from "@/components/work/work-page";
 
-export const Route = createFileRoute("/world")({ component: WorldPage });
+function WorldRoute() {
+  return <WorkPage initialView="graph" />;
+}
+
+export const Route = createFileRoute("/world")({ component: WorldRoute });

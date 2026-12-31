@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { clearBearerToken } from "@/lib/auth/client";
 import { blankWorld } from "./seed";
 import { loadCompanionWorld, saveCompanionWorld } from "./persist";
 import { toSyncedWorld, useCompanion } from "./store";
@@ -10,6 +11,21 @@ type SyncState = {
   status: "idle" | "loading" | "ready" | "error";
   error?: string;
 };
+
+function isUnauthorizedError(error: unknown): boolean {
+  return error instanceof Error && error.message === "Unauthorized";
+}
+
+function handleUnauthorized(): void {
+  clearBearerToken();
+  if (
+    typeof window !== "undefined" &&
+    window.location.pathname !== "/login" &&
+    window.location.pathname !== "/demo"
+  ) {
+    window.location.replace("/login");
+  }
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The workspace could not sync.";
@@ -88,13 +104,23 @@ export function useCompanionSync(userId: string | null) {
                 );
               })
               .catch((error: unknown) => {
-                if (active) setSync({ userId, status: "ready", error: errorMessage(error) });
+                if (!active) return;
+                if (isUnauthorizedError(error)) {
+                  handleUnauthorized();
+                  return;
+                }
+                setSync({ userId, status: "ready", error: errorMessage(error) });
               });
           }, SAVE_DEBOUNCE_MS);
         });
       })
       .catch((error: unknown) => {
-        if (active) setSync({ userId, status: "error", error: errorMessage(error) });
+        if (!active) return;
+        if (isUnauthorizedError(error)) {
+          handleUnauthorized();
+          return;
+        }
+        setSync({ userId, status: "error", error: errorMessage(error) });
       });
 
     return () => {
@@ -117,6 +143,10 @@ export function useCompanionSync(userId: string | null) {
         else setSync({ userId, status: "ready", error: result.error });
       })
       .catch((error: unknown) => {
+        if (isUnauthorizedError(error)) {
+          handleUnauthorized();
+          return;
+        }
         setSync({ userId, status: "ready", error: errorMessage(error) });
       });
   }, [sync.status, sync.userId, userId]);
