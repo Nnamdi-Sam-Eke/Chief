@@ -933,30 +933,82 @@ function toggleMainWindow() {
   }
 }
 
+function quoteWinArg(value) {
+  if (process.platform !== "win32") return value;
+  const str = String(value);
+  if (!/[\s"]/.test(str)) return str;
+  return `"${str.replace(/"/g, '\\"').replace(/(\\+)$/, "$1$1")}"`;
+}
+
+function buildLoginItemSettings(enabled) {
+  const appPath = path.resolve(app.getAppPath());
+  const args = app.isPackaged
+    ? ["--hidden"]
+    : [process.platform === "win32" ? quoteWinArg(appPath) : appPath, "--hidden"];
+  const settings = {
+    path: app.getPath("exe"),
+    args,
+  };
+  if (enabled !== undefined) {
+    settings.openAtLogin = Boolean(enabled);
+    settings.openAsHidden = true;
+  }
+  return settings;
+}
+
+function buildLegacyWindowsLoginItemSettings(enabled) {
+  if (process.platform !== "win32" || app.isPackaged) return null;
+  const rawAppPath = app.getAppPath();
+  const quotedAppPath = quoteWinArg(path.resolve(rawAppPath));
+  if (quotedAppPath === rawAppPath) return null;
+  const settings = {
+    path: app.getPath("exe"),
+    args: [rawAppPath, "--hidden"],
+  };
+  if (enabled !== undefined) {
+    settings.openAtLogin = Boolean(enabled);
+    settings.openAsHidden = true;
+  }
+  return settings;
+}
+
+function isLegacyWindowsLoginItemEnabled() {
+  if (typeof app.getLoginItemSettings !== "function") return false;
+  const legacyRead = buildLegacyWindowsLoginItemSettings();
+  if (!legacyRead) return false;
+  return Boolean(app.getLoginItemSettings(legacyRead).openAtLogin);
+}
+
+function repairLegacyWindowsLoginItem() {
+  if (typeof app.setLoginItemSettings !== "function") return;
+  try {
+    if (isLegacyWindowsLoginItemEnabled()) {
+      updateLaunchOnStartup(true);
+    }
+  } catch (error) {
+    console.warn("[chief-shell] Could not repair legacy Windows startup entry:", error);
+  }
+}
+
 function updateLaunchOnStartup(enabled) {
   if (typeof app.setLoginItemSettings !== "function") return false;
 
-  const appPath = app.getAppPath();
-  const settings = {
-    openAtLogin: Boolean(enabled),
-    openAsHidden: true,
-    path: app.getPath("exe"),
-    args: app.isPackaged ? ["--hidden"] : [appPath, "--hidden"],
-  };
+  const desired = Boolean(enabled);
+  const legacyRead = buildLegacyWindowsLoginItemSettings();
+  if (legacyRead && (!desired || isLegacyWindowsLoginItemEnabled())) {
+    app.setLoginItemSettings(buildLegacyWindowsLoginItemSettings(false));
+  }
 
-  app.setLoginItemSettings(settings);
+  app.setLoginItemSettings(buildLoginItemSettings(desired));
 
-  return Boolean(app.getLoginItemSettings(settings).openAtLogin) === Boolean(enabled);
+  if (typeof app.getLoginItemSettings !== "function") return desired;
+  return Boolean(app.getLoginItemSettings(buildLoginItemSettings()).openAtLogin) === desired;
 }
 
 function getLaunchOnStartup() {
   if (typeof app.getLoginItemSettings !== "function") return false;
-  const appPath = app.getAppPath();
-  const settings = {
-    path: app.getPath("exe"),
-    args: app.isPackaged ? ["--hidden"] : [appPath, "--hidden"],
-  };
-  return Boolean(app.getLoginItemSettings(settings).openAtLogin);
+  if (app.getLoginItemSettings(buildLoginItemSettings()).openAtLogin) return true;
+  return isLegacyWindowsLoginItemEnabled();
 }
 
 const ACTIVE_WINDOW_TIMEOUT_MS = 1500;
@@ -1069,6 +1121,7 @@ app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
 
   const initialSettings = loadDeviceState();
+  repairLegacyWindowsLoginItem();
 
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
     let trustedApp = false;
